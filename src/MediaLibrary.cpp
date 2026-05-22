@@ -96,13 +96,8 @@
 #include "LibvlcCacher.h"
 
 #include <vlcpp/vlc.hpp>
-#if LIBVLC_VERSION_INT >= LIBVLC_VERSION(4, 0, 0, 0)
 #include "thumbnails/CoreThumbnailer.h"
 using ThumbnailerType = medialibrary::CoreThumbnailer;
-#else
-#include "thumbnails/VmemThumbnailer.h"
-using ThumbnailerType = medialibrary::VmemThumbnailer;
-#endif
 #endif
 
 #include "medialibrary/filesystem/IDevice.h"
