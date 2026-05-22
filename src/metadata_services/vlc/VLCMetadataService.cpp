@@ -38,14 +38,6 @@
 
 #include "medialibrary/parser/Parser.h"
 
-#ifdef FORCE_ATTACHMENTS_API
-# include "utils/Defer.h"
-#endif
-
-#if LIBVLC_VERSION_INT < LIBVLC_VERSION(4, 0, 0, 0) && !defined(FORCE_ATTACHMENTS_API)
-# include "utils/File.h"
-#endif
-
 namespace medialibrary
 {
 namespace parser
@@ -56,21 +48,6 @@ bool VLCMetadataService::initialize( IMediaLibrary* )
     return true;
 }
 
-#if defined(FORCE_ATTACHMENTS_API)
-
-void VLCMetadataService::onAttachedThumbnailsFound( const libvlc_event_t* e, void* data )
-{
-    assert( e->type == libvlc_MediaAttachedThumbnailsFound );
-    auto item = reinterpret_cast<IItem*>( data );
-    auto pictureList = e->u.media_attached_thumbnails_found.thumbnails;
-    if ( libvlc_picture_list_count( pictureList ) == 0 )
-        return;
-    item->addEmbeddedThumbnail( std::make_shared<VLCEmbeddedThumbnailForced>(
-                                    libvlc_picture_list_at( pictureList, 0 ) ) );
-}
-
-#endif
-
 Status VLCMetadataService::run( IItem& item )
 {
     auto mrl = item.mrl();
@@ -78,11 +55,7 @@ Status VLCMetadataService::run( IItem& item )
     // Having a valid media means we're re-executing this parser after the thumbnailer,
     // which isn't expected, as we always mark this task as completed.
     auto instance = VLCInstance::get();
-#if LIBVLC_VERSION_INT >= LIBVLC_VERSION(4, 0, 0, 0)
     VLC::Media vlcMedia{ mrl, VLC::Media::FromType::FromLocation };
-#else
-    VLC::Media vlcMedia{ instance, mrl, VLC::Media::FromType::FromLocation };
-#endif
     vlcMedia.addOption( ":no-lua" );
 
     VLC::Media::ParsedStatus status;
@@ -101,7 +74,6 @@ Status VLCMetadataService::run( IItem& item )
             done = true;
             m_cond.notify_all();
         });
-#if LIBVLC_VERSION_INT >= LIBVLC_VERSION(4, 0, 0, 0)
         em.onAttachedThumbnailsFound( [&item]( const std::vector<VLC::Picture>& pics ) {
             if ( pics.empty() == false )
             {
@@ -109,23 +81,6 @@ Status VLCMetadataService::run( IItem& item )
                             std::make_shared<VLCEmbeddedThumbnail4_0>( pics[0] ) );
             }
         });
-#elif defined(FORCE_ATTACHMENTS_API)
-        /*
-         * We can force the use of the 4.0 attachment API if the patches have
-         * been backported to 3.0, however libvlcpp doesn't expose it so we have
-         * to fallback to the C API
-         */
-        if ( libvlc_event_attach( em, libvlc_MediaAttachedThumbnailsFound,
-                             &onAttachedThumbnailsFound, &item ) != 0 )
-        {
-            LOG_ERROR( "Failed to attach to thumbnail found event" );
-            return Status::Fatal;
-        }
-        auto unregister = utils::make_defer([&em, &item]() {
-            libvlc_event_detach( em, libvlc_MediaAttachedThumbnailsFound,
-                                 &onAttachedThumbnailsFound, &item );
-        });
-#endif
 
         {
             // We need m_currentMedia to be updated from a locked context
@@ -137,14 +92,9 @@ Status VLCMetadataService::run( IItem& item )
             m_currentInstance = std::move( instance );
         }
 
-#if LIBVLC_VERSION_INT >= LIBVLC_VERSION(4, 0, 0, 0)
         if ( vlcMedia.parseRequest( m_currentInstance,
                                     VLC::Media::ParseFlags::Local |
                                     VLC::Media::ParseFlags::Network, 5000 ) == false )
-#else
-        if ( vlcMedia.parseWithOptions( VLC::Media::ParseFlags::Local |
-                                        VLC::Media::ParseFlags::Network, 5000 ) == false )
-#endif
         {
             std::unique_lock<compat::Mutex> lock( m_mutex );
             m_currentInstance = VLC::Instance{};
@@ -170,22 +120,6 @@ Status VLCMetadataService::run( IItem& item )
                    " with no subitem: ", mrl );
         return Status::Fatal;
     }
-#if LIBVLC_VERSION_INT < LIBVLC_VERSION(4, 0, 0, 0) && !defined(FORCE_ATTACHMENTS_API)
-    auto artworkMrl = vlcMedia.meta( libvlc_meta_ArtworkURL );
-    if ( artworkMrl.empty() == false )
-    {
-        if ( utils::url::schemeIs( "attachment://", artworkMrl ) == true )
-        {
-            LOG_WARN( "Artwork for ", mrl, " is an attachment. Falling back to playback" );
-            VLC::MediaPlayer mp( vlcMedia );
-            auto res = MetadataCommon::startPlayback( vlcMedia, mp, m_mutex, m_cond );
-            if ( res == false )
-                return Status::Fatal;
-        }
-        item.addEmbeddedThumbnail( std::make_shared<VLCEmbeddedThumbnail3_0>(
-            utils::url::toLocalPath( vlcMedia.meta( libvlc_meta_ArtworkURL ) ) ) );
-    }
-#endif
     mediaToItem( vlcMedia, item );
     return Status::Success;
 }
@@ -212,13 +146,7 @@ void VLCMetadataService::stop()
 {
     std::lock_guard<compat::Mutex> lock{ m_mutex };
     if ( m_currentMedia.isValid() )
-    {
-#if LIBVLC_VERSION_INT >= LIBVLC_VERSION(4, 0, 0, 0)
         m_currentMedia.parseStop( m_currentInstance );
-#else
-        m_currentMedia.parseStop();
-#endif
-    }
 }
 
 void VLCMetadataService::mediaToItem( VLC::Media& media, IItem& item )
@@ -253,9 +181,6 @@ void VLCMetadataService::mediaToItem( VLC::Media& media, IItem& item )
                   media.meta( libvlc_meta_Rating ) );
     item.setDuration( media.duration() );
 
-#if LIBVLC_VERSION_INT < LIBVLC_VERSION(4, 0, 0, 0)
-    auto tracks = media.tracks();
-#else
     std::vector<VLC::MediaTrack> tracks;
     auto trackList = media.tracks( VLC::MediaTrack::Type::Audio );
     std::move( begin( trackList ), end( trackList ), std::back_inserter( tracks ) );
@@ -263,7 +188,6 @@ void VLCMetadataService::mediaToItem( VLC::Media& media, IItem& item )
     std::move( begin( trackList ), end( trackList ), std::back_inserter( tracks ) );
     trackList = media.tracks( VLC::MediaTrack::Type::Subtitle );
     std::move( begin( trackList ), end( trackList ), std::back_inserter( tracks ) );
-#endif
     for ( const auto& track : tracks )
     {
         IItem::Track t;
@@ -321,8 +245,6 @@ void VLCMetadataService::mediaToItem( VLC::Media& media, IItem& item )
     }
 }
 
-#if LIBVLC_VERSION_INT >= LIBVLC_VERSION(4, 0, 0, 0)
-
 VLCEmbeddedThumbnail4_0::VLCEmbeddedThumbnail4_0( VLC::Picture pic )
     : m_pic( std::move( pic ) )
 {
@@ -361,82 +283,6 @@ std::string VLCEmbeddedThumbnail4_0::extension() const
     assert( !"Invalid thumbnail type" );
     return {};
 }
-
-#elif defined(FORCE_ATTACHMENTS_API)
-
-VLCEmbeddedThumbnailForced::VLCEmbeddedThumbnailForced( libvlc_picture_t *pic )
-    : m_pic( pic )
-{
-    libvlc_picture_retain( m_pic );
-}
-
-VLCEmbeddedThumbnailForced::~VLCEmbeddedThumbnailForced()
-{
-    libvlc_picture_release( m_pic );
-}
-
-bool VLCEmbeddedThumbnailForced::save( const std::string& path )
-{
-    return libvlc_picture_save( m_pic, path.c_str() ) == 0;
-}
-
-size_t VLCEmbeddedThumbnailForced::size() const
-{
-    size_t size;
-    libvlc_picture_get_buffer( m_pic, &size );
-    return size;
-}
-
-std::string VLCEmbeddedThumbnailForced::hash() const
-{
-    size_t size;
-    auto buff = libvlc_picture_get_buffer( m_pic, &size );
-    return utils::hash::toString( utils::hash::xxFromBuff( buff, size ) );
-}
-
-std::string VLCEmbeddedThumbnailForced::extension() const
-{
-    switch ( libvlc_picture_type( m_pic ) )
-    {
-    case libvlc_picture_Argb:
-        return "bmp";
-    case libvlc_picture_Jpg:
-        return "jpg";
-    case libvlc_picture_Png:
-        return "png";
-    }
-    assert( !"Invalid thumbnail type" );
-    return nullptr;
-}
-
-#else
-
-VLCEmbeddedThumbnail3_0::VLCEmbeddedThumbnail3_0( std::string path )
-    : m_thumbnailPath( std::move( path ) )
-{
-}
-
-bool VLCEmbeddedThumbnail3_0::save( const std::string& path )
-{
-    return utils::fs::copy( m_thumbnailPath, path );
-}
-
-size_t VLCEmbeddedThumbnail3_0::size() const
-{
-    return utils::fs::fileSize( m_thumbnailPath );
-}
-
-std::string VLCEmbeddedThumbnail3_0::hash() const
-{
-    return utils::hash::toString( utils::hash::xxFromFile( m_thumbnailPath ) );
-}
-
-std::string VLCEmbeddedThumbnail3_0::extension() const
-{
-    return utils::file::extension( m_thumbnailPath );
-}
-
-#endif
 
 }
 }

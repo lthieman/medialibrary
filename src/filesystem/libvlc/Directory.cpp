@@ -71,13 +71,8 @@ const std::string& Directory::mrl() const
 
 void Directory::read() const
 {
-#if LIBVLC_VERSION_INT >= LIBVLC_VERSION(4, 0, 0, 0)
     VLC::Media media( m_mrl, VLC::Media::FromLocation );
     assert( media.parsedStatus( VLCInstance::get() ) != VLC::Media::ParsedStatus::Done );
-#else
-    VLC::Media media( VLCInstance::get(), m_mrl, VLC::Media::FromLocation );
-    assert( media.parsedStatus() != VLC::Media::ParsedStatus::Done );
-#endif
 
     compat::Mutex mutex;
     compat::ConditionVariable cond;
@@ -98,13 +93,8 @@ void Directory::read() const
     bool success;
     {
         std::unique_lock<compat::Mutex> lock( mutex );
-#if LIBVLC_VERSION_INT >= LIBVLC_VERSION(4, 0, 0, 0)
         media.parseRequest( VLCInstance::get(), VLC::Media::ParseFlags::Network |
                             VLC::Media::ParseFlags::Local, -1 );
-#else
-        media.parseWithOptions( VLC::Media::ParseFlags::Network |
-                                VLC::Media::ParseFlags::Local, -1 );
-#endif
         success = cond.wait_for( lock, std::chrono::seconds{ 5 }, [&res]() {
             return res != VLC::Media::ParsedStatus::Skipped;
         });
@@ -138,14 +128,10 @@ void Directory::read() const
             m_dirs.push_back( std::make_shared<Directory>( m->mrl(), m_fsFactory ) );
         else
         {
-            int64_t fileSize = 0;
-            int64_t fileMtime = 0;
-#if LIBVLC_VERSION_INT >= LIBVLC_VERSION(4, 0, 0, 0)
             auto fileSizeTpl = m->fileStat( VLC::Media::FileStat::Size );
             auto fileMtimeTpl = m->fileStat( VLC::Media::FileStat::Mtime );
-            fileSize = std::get<1>( fileSizeTpl );
-            fileMtime = std::get<1>( fileMtimeTpl );
-#endif
+            int64_t fileSize = std::get<1>( fileSizeTpl );
+            int64_t fileMtime = std::get<1>( fileMtimeTpl );
             addFile( m->mrl(), IFile::LinkedFileType::None, {}, fileMtime, fileSize );
             for ( const auto& am : m->slaves() )
             {

@@ -45,17 +45,10 @@ bool LibvlcCacher::cache( const std::string& inputMrl,
 {
     LOG_INFO( "Caching ", inputMrl, " to ", outputPath );
 
-#if LIBVLC_VERSION_INT >= LIBVLC_VERSION(4, 0, 0, 0)
     VLC::Media m{ inputMrl, VLC::Media::FromLocation };
     m.addOption( ":demux=dump" );
     m.addOption( ":demuxdump-file=" + outputPath );
     VLC::MediaPlayer mp{ VLCInstance::get(), m };
-#else
-    VLC::Media m{ VLCInstance::get(), inputMrl, VLC::Media::FromLocation };
-    m.addOption( ":demux=dump" );
-    m.addOption( ":demuxdump-file=" + outputPath );
-    VLC::MediaPlayer mp{ m };
-#endif
 
     std::unique_lock<compat::Mutex> lock{ m_mutex };
     m_currentMp = &mp;
@@ -98,13 +91,7 @@ void LibvlcCacher::interrupt()
 void LibvlcCacher::stop()
 {
     if ( m_currentMp != nullptr )
-    {
-#if LIBVLC_VERSION_INT >= LIBVLC_VERSION(4, 0, 0, 0)
         m_currentMp->stopAsync();
-#else
-        m_currentMp->stop();
-#endif
-    }
 }
 
 }
