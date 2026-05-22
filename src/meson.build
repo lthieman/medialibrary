@@ -86,18 +86,10 @@ if not libxxhash_dep.found()
 endif
 
 if libvlcpp_dep.found()
-  if libvlc_dep.version().version_compare('>=4.0')
-    medialib_src += [
-        'thumbnails/CoreThumbnailer.cpp',
-        'thumbnails/CoreThumbnailer.h',
-    ]
-  else
-    medialib_src += [
-        'thumbnails/VmemThumbnailer.cpp',
-        'thumbnails/VmemThumbnailer.h',
-        'thumbnails/imagecompressors/JpegCompressor.cpp',
-    ]
-  endif
+  medialib_src += [
+    'thumbnails/CoreThumbnailer.cpp',
+    'thumbnails/CoreThumbnailer.h',
+  ]
   medialib_src += [
     'metadata_services/vlc/VLCMetadataService.cpp',
     'metadata_services/vlc/Common.cpp',
@@ -134,7 +126,6 @@ endif
 medialib = library('medialibrary', medialib_src,
     dependencies: [
         sqlite_dep,
-        libjpeg_dep,
         libvlcpp_dep,
         threads_dep,
         libxxhash_dep,

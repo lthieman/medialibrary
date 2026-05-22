@@ -104,39 +104,11 @@ sqlite_dep = dependency('sqlite3', version: '>= 3.33.0',
 libvlc_dep = []
 libvlcpp_dep = dependency('libvlcpp', required: get_option('libvlc'))
 if libvlcpp_dep.found()
-  libvlc_dep = dependency('libvlc', version: '>= 3.0')
+  libvlc_dep = dependency('libvlc', version: '>= 4.0')
   cdata.set('HAVE_LIBVLC', 1)
 endif
 
-# We only require libjpeg when using the 3.0 thumbnailer, using vmem
-if libvlcpp_dep.found() and libvlc_dep.version().version_compare('< 4.0')
-  libjpeg_dep = dependency('libjpeg', required: false)
-  if not libjpeg_dep.found()
-    jpegprefix = get_option('libjpeg_prefix')
-    if not cxx.has_header('jpeglib.h', args: '-I' + jpegprefix / 'include')
-      error('libjpeg was not found')
-    endif
-    libjpeg_dep = declare_dependency(
-      include_directories: include_directories(jpegprefix / 'include'),
-      link_args: ['-L' + jpegprefix / 'lib', '-ljpeg']
-    )
-  endif
-  cdata.set('HAVE_JPEG', 1)
-else
-  libjpeg_dep = []
-endif
-
 libxxhash_dep = dependency('libxxhash', required: false)
-
-if get_option('force_attachment_api')
-  if not libvlcpp_dep.found()
-    warning('Invalid option \'force_attachment_api\' provided without libvlc enabled')
-  elif libvlc_dep.version().version_compare('>=4.0')
-    warning('Invalid option \'force_attachment_api\' provided with libvlc >=4.x')
-  else
-    cdata.set('FORCE_ATTACHMENTS_API', 1)
-  endif
-endif
 
 if get_option('fuzz')
   if not cxx.has_argument('-fsanitize=fuzzer-no-link')
