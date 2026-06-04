@@ -1,6 +1,5 @@
 variables:
   GIT_SUBMODULE_STRATEGY: normal
-  MEDIALIBRARY_30_IMAGE: registry.videolan.org/medialibrary-3.0:20260605052828
   MEDIALIBRARY_40_IMAGE: registry.videolan.org/medialibrary-4.0:20260602043151
   MEDIALIBRARY_WIN32_IMG: registry.videolan.org/medialibrary-win32:20260602043151
   MEDIALIBRARY_WIN64_IMG: registry.videolan.org/medialibrary-win64:20260602043151
@@ -21,7 +20,7 @@ default:
   interruptible: true
 
 build:novlc:
-  image: $MEDIALIBRARY_30_IMAGE
+  image: $MEDIALIBRARY_40_IMAGE
   stage: build
   rules:
     - if: $CI_MERGE_REQUEST_IID
@@ -47,8 +46,8 @@ build:arch:
     - meson setup build
     - cd build && ninja
 
-.test:debian.base:
-  image: $MEDIALIBRARY_30_IMAGE
+test:debian:
+  image: $MEDIALIBRARY_40_IMAGE
   rules:
     - if: $CI_MERGE_REQUEST_IID
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
@@ -68,14 +67,6 @@ build:arch:
       - $CI_PROJECT_DIR/build/meson-logs/testlog.txt
       - $CI_PROJECT_DIR/$CI_JOB_NAME.cov.json
     when: always
-
-test:debian-3.0:
-  extends: .test:debian.base
-  image: $MEDIALIBRARY_30_IMAGE
-
-test:debian-4.0:
-  extends: .test:debian.base
-  image: $MEDIALIBRARY_40_IMAGE
 
 test:win32:
   image: $MEDIALIBRARY_WIN32_IMG
@@ -210,7 +201,6 @@ asan-ubsan:
 
 test:tsan:
   extends: .base-sanitizer
-  image: $MEDIALIBRARY_30_IMAGE
   variables:
     TSAN_OPTIONS: 'suppressions=$CI_PROJECT_DIR/ci/tsan_suppress_file'
     SANITIZERS: thread
@@ -223,7 +213,7 @@ test:asan-ubsan:
     MESON_SANITIZER_EXTRA_ARGS: '-Dcpp_args=-fno-sanitize=pointer-overflow'
 
 gen-test-db:
-  image: $MEDIALIBRARY_30_IMAGE
+  image: $MEDIALIBRARY_40_IMAGE
   stage: generate
   dependencies: []
   rules:
@@ -252,9 +242,9 @@ gen-test-db:
 
 # Combine multiple coverage output into a single coverage artifact
 gen-coverage:
-  image: $MEDIALIBRARY_30_IMAGE
+  image: $MEDIALIBRARY_40_IMAGE
   stage: generate
-  needs: ["test:debian-3.0", "test:debian-4.0"]
+  needs: ["test:debian"]
   rules:
     - if: $CI_MERGE_REQUEST_IID
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
