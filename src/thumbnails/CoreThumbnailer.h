@@ -43,8 +43,7 @@ public:
 
 private:
     compat::Mutex m_mutex;
-    VLC::Media m_vlcMedia;
-    VLC::Media::ThumbnailRequest* m_request;
+    VLC::Parser m_parser;
 };
 
 }

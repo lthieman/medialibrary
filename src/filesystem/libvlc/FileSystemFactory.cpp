@@ -34,10 +34,13 @@
 #include "utils/Filename.h"
 #include "MediaLibrary.h"
 #include "logging/Logger.h"
+#include "utils/VLCInstance.h"
 
 #include <algorithm>
 #include <cstring>
 #include <cassert>
+
+#include <vlcpp/vlc.hpp>
 
 namespace medialibrary
 {
@@ -46,9 +49,12 @@ namespace fs
 namespace libvlc
 {
 
+static constexpr auto DIRECTORY_PARSE_TIMEOUT = std::chrono::seconds( 5 );
+
 FileSystemFactory::FileSystemFactory( const std::string& scheme )
     : m_scheme( scheme )
     , m_cb( nullptr )
+    , m_parser( VLCInstance::get(), VLC::Parser::Config().setTimeout( DIRECTORY_PARSE_TIMEOUT ) )
 {
     m_isNetwork = strncasecmp( m_scheme.c_str(), "file://",
                                m_scheme.length() ) != 0;
@@ -62,7 +68,7 @@ bool FileSystemFactory::initialize( const IMediaLibrary* ml )
 
 std::shared_ptr<fs::IDirectory> FileSystemFactory::createDirectory( const std::string& mrl )
 {
-    return std::make_shared<Directory>( mrl, *this );
+    return std::make_shared<Directory>( mrl, *this, m_parser );
 }
 
 std::shared_ptr<fs::IFile> FileSystemFactory::createFile( const std::string& mrl )

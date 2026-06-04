@@ -29,6 +29,8 @@
 #include "Types.h"
 #include <vector>
 
+#include <vlcpp/vlc.hpp>
+
 namespace medialibrary
 {
 
@@ -75,6 +77,7 @@ private:
     std::shared_ptr<IDeviceLister> m_deviceLister;
     fs::IFileSystemFactoryCb* m_cb;
     bool m_isNetwork;
+    VLC::Parser m_parser;
 };
 
 }

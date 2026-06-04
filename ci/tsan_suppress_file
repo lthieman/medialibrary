@@ -2,5 +2,6 @@ race:libavcodec.so
 race:libavutil.so
 race:std::__1::ios_base::width
 race:libvlccore.so
-race:EventManager.hpp
+race:common.hpp
 race:libtag.so
+race:libdvdcss.c

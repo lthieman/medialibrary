@@ -33,8 +33,10 @@
 namespace medialibrary
 {
 
+static constexpr auto TIMEOUT = std::chrono::seconds(3);
+
 CoreThumbnailer::CoreThumbnailer()
-    : m_request( nullptr )
+    : m_parser( VLCInstance::get(), VLC::Parser::Config().setTimeout(TIMEOUT) )
 {
 }
 
@@ -46,33 +48,25 @@ bool CoreThumbnailer::generate( const IMedia&, const std::string& mrl,
     auto done = false;
     VLC::Picture thumbnail;
     {
-        m_vlcMedia = VLC::Media{ mrl, VLC::Media::FromType::FromLocation };
-        auto em = m_vlcMedia.eventManager();
+        VLC::Media media(mrl, VLC::Media::FromType::FromLocation);
 
-        em.onThumbnailGenerated([this, &cond, &thumbnail, &done]( const VLC::Picture* p ) {
-            {
+        VLC::Parser::ThumbnailerRequest req(media);
+        req.setSize(desiredWidth, desiredHeight, true)
+            .setPictureType(VLC::Picture::Type::Jpg)
+            .setSeekPosition(position, VLC::Parser::ThumbnailSeekSpeed::Fast);
+
+        VLC::Parser::ThumbnailerCallbacks thumbCbs(
+            [&]( VLC::Parser::Task&&, const VLC::Picture& picture ) {
                 std::unique_lock<compat::Mutex> l{ m_mutex };
-                if( p != nullptr )
-                    thumbnail = *p;
+                thumbnail = picture;
                 done = true;
-            }
-            cond.notify_all();
-        });
-        m_request = m_vlcMedia.thumbnailRequestByPos( VLCInstance::get(), position, VLC::Media::ThumbnailSeekSpeed::Fast,
-                                                      desiredWidth, desiredHeight,
-                                                      desiredWidth != 0 && desiredHeight != 0,
-                                                      VLC::Picture::Type::Jpg, 3000 );
-        if ( m_request == nullptr )
-        {
-            m_vlcMedia = VLC::Media{};
-            return false;
-        }
+                cond.notify_all();
+            });
+
+        m_parser.queueThumbnailing( req, thumbCbs );
+
         std::unique_lock<compat::Mutex> l{ m_mutex };
         cond.wait( l, [&done]() { return done == true; } );
-
-        m_vlcMedia.thumbnailRequestDestroy( m_request );
-        m_request = nullptr;
-        m_vlcMedia = VLC::Media{};
     }
     if ( thumbnail.isValid() == false )
         return false;
@@ -82,9 +76,7 @@ bool CoreThumbnailer::generate( const IMedia&, const std::string& mrl,
 
 void CoreThumbnailer::stop()
 {
-    std::lock_guard<compat::Mutex> lock{ m_mutex };
-    if ( m_request != nullptr )
-        m_vlcMedia.thumbnailRequestDestroy( m_request );
+    m_parser.cancelAll();
 }
 
 }

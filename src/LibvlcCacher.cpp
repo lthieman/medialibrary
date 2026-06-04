@@ -48,29 +48,29 @@ bool LibvlcCacher::cache( const std::string& inputMrl,
     VLC::Media m{ inputMrl, VLC::Media::FromLocation };
     m.addOption( ":demux=dump" );
     m.addOption( ":demuxdump-file=" + outputPath );
-    VLC::MediaPlayer mp{ VLCInstance::get(), m };
 
     std::unique_lock<compat::Mutex> lock{ m_mutex };
-    m_currentMp = &mp;
     auto done = false;
     auto success = false;
+
+    VLC::MediaPlayer::Callbacks cbs;
+    cbs.onStateChanged( [this, &done, &success]( VLC::MediaPlayer::LibvlcState state ) {
+        if ( state != VLC::MediaPlayer::LibvlcState::Stopped &&
+             state != VLC::MediaPlayer::LibvlcState::Error )
+            return;
+        std::unique_lock<compat::Mutex> lock{ m_mutex };
+        done = true;
+        success = ( state == VLC::MediaPlayer::LibvlcState::Stopped );
+        m_cond.notify_one();
+    } );
+
+    VLC::MediaPlayer mp{ VLCInstance::get(), m, cbs };
+    m_currentMp = &mp;
 
     auto d = utils::make_defer([this]() {
         /* /!\ The lock is already held /!\ */
         stop();
         m_currentMp = nullptr;
-    });
-    auto em = mp.eventManager();
-    em.onStopped([this, &done, &success](){
-        std::unique_lock<compat::Mutex> lock{ m_mutex };
-        done = true;
-        success = true;
-        m_cond.notify_one();
-    });
-    em.onEncounteredError([this, &done](){
-        std::unique_lock<compat::Mutex> lock{ m_mutex };
-        done = true;
-        m_cond.notify_one();
     });
 
     mp.play();

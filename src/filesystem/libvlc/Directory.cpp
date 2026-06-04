@@ -32,7 +32,6 @@
 #include "File.h"
 #include "utils/Filename.h"
 #include "utils/Url.h"
-#include "utils/VLCInstance.h"
 #include "medialibrary/filesystem/Errors.h"
 #include "logging/Logger.h"
 #include "medialibrary/filesystem/IFileSystemFactory.h"
@@ -42,6 +41,8 @@
 
 #include <sys/types.h>
 #include <sys/stat.h>
+
+#include "utils/VLCInstance.h"
 
 #ifdef _WIN32
 # include "utils/Charsets.h"
@@ -56,11 +57,12 @@ namespace fs
 namespace libvlc
 {
 
-Directory::Directory( std::string mrl, fs::IFileSystemFactory& fsFactory )
+Directory::Directory( std::string mrl, fs::IFileSystemFactory& fsFactory, VLC::Parser& parser )
     : CommonDirectory( fsFactory )
     , m_mrl( utils::file::toFolderPath(
                  utils::url::encode(
                      utils::url::decode( std::move( mrl ) ) ) ) )
+    , m_parser( parser )
 {
 }
 
@@ -72,45 +74,46 @@ const std::string& Directory::mrl() const
 void Directory::read() const
 {
     VLC::Media media( m_mrl, VLC::Media::FromLocation );
-    assert( media.parsedStatus( VLCInstance::get() ) != VLC::Media::ParsedStatus::Done );
+    assert( !media.isParsed() );
 
     compat::Mutex mutex;
     compat::ConditionVariable cond;
-    VLC::Media::ParsedStatus res = VLC::Media::ParsedStatus::Skipped;
+    VLC::Parser::Status res = VLC::Parser::Status::Failed;
+    bool done = false;
 
     media.addOption( ":show-hiddenfiles=true" );
     media.addOption( ":ignore-filetypes=''" );
     media.addOption( ":sub-autodetect-fuzzy=2" );
     media.addOption( ":no-lua" );
 
-    auto eventHandler = media.eventManager().onParsedChanged(
-        [&mutex, &cond, &res]( VLC::Media::ParsedStatus status) {
-            std::lock_guard<compat::Mutex> lock( mutex );
-            res = status;
-            cond.notify_all();
-        });
+    VLC::Parser::Request req( media );
 
-    bool success;
+    VLC::Parser::Callbacks cbs( [&]( VLC::Parser::Task&&, VLC::Parser::Status status ) {
+        std::lock_guard<compat::Mutex> lock( mutex );
+        res = status;
+        done = true;
+        cond.notify_all();
+    });
+
     {
         std::unique_lock<compat::Mutex> lock( mutex );
-        media.parseRequest( VLCInstance::get(), VLC::Media::ParseFlags::Network |
-                            VLC::Media::ParseFlags::Local, -1 );
-        success = cond.wait_for( lock, std::chrono::seconds{ 5 }, [&res]() {
-            return res != VLC::Media::ParsedStatus::Skipped;
+        m_parser.queue( req, cbs );
+        cond.wait( lock, [&done]() {
+            return done == true;
         });
     }
-    eventHandler->unregister();
-    if ( success == false )
+
+    if ( res == VLC::Parser::Status::Timeout )
         throw errors::System{ ETIMEDOUT,
                               "Failed to browse network directory: Network is too slow" };
-    if ( res == VLC::Media::ParsedStatus::Failed )
+    else if ( res == VLC::Parser::Status::Failed )
         throw errors::System{ EIO,
                               "Failed to browse network directory: Unknown error" };
     auto subItems = media.subitems();
     for ( auto i = 0; i < subItems->count(); ++i )
     {
         auto m = subItems->itemAtIndex( i );
-        auto fileName = utils::file::fileName( m->mrl() );
+        auto fileName = utils::file::fileName( m.mrl() );
         if ( fileName[0] == '.' )
         {
             /*
@@ -124,16 +127,16 @@ void Directory::read() const
                  fileName.compare( 0, 2, ".." ) != 0 )
                 continue;
         }
-        if ( m->type() == VLC::Media::Type::Directory )
-            m_dirs.push_back( std::make_shared<Directory>( m->mrl(), m_fsFactory ) );
+        if ( m.type() == VLC::Media::Type::Directory )
+            m_dirs.push_back( std::make_shared<Directory>( m.mrl(), m_fsFactory, m_parser ) );
         else
         {
-            auto fileSizeTpl = m->fileStat( VLC::Media::FileStat::Size );
-            auto fileMtimeTpl = m->fileStat( VLC::Media::FileStat::Mtime );
-            int64_t fileSize = std::get<1>( fileSizeTpl );
-            int64_t fileMtime = std::get<1>( fileMtimeTpl );
-            addFile( m->mrl(), IFile::LinkedFileType::None, {}, fileMtime, fileSize );
-            for ( const auto& am : m->slaves() )
+            const auto fileSizeTpl = m.fileStat( VLC::Media::FileStat::Size );
+            const auto fileMtimeTpl = m.fileStat( VLC::Media::FileStat::Mtime );
+            const int64_t fileSize = std::get<1>( fileSizeTpl );
+            const int64_t fileMtime = std::get<1>( fileMtimeTpl );
+            addFile( m.mrl(), IFile::LinkedFileType::None, {}, fileMtime, fileSize );
+            for ( const auto& am : m.slaves() )
             {
                 IFile::LinkedFileType linkedType;
                 if ( am.type() == VLC::MediaSlave::Type::Audio )
@@ -143,7 +146,7 @@ void Directory::read() const
                     assert( am.type() == VLC::MediaSlave::Type::Subtitle );
                     linkedType = IFile::LinkedFileType::Subtitles;
                 }
-                addFile( am.uri(), linkedType, m->mrl(), 0, 0 );
+                addFile( am.uri(), linkedType, m.mrl(), 0, 0 );
             }
         }
     }

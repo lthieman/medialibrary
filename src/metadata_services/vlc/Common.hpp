@@ -32,9 +32,6 @@ namespace medialibrary
 
 struct MetadataCommon
 {
-    static bool startPlayback( VLC::Media& media, VLC::MediaPlayer& mp,
-                               compat::Mutex& mutex,
-                               compat::ConditionVariable& cond );
 };
 
 }

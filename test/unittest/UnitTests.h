@@ -30,7 +30,6 @@
 #include "MediaLibraryTester.h"
 #include "medialibrary/filesystem/IDirectory.h"
 #include "utils/Directory.h"
-#include "filesystem/libvlc/FileSystemFactory.h"
 #include "logging/Logger.h"
 #include "logging/IostreamLogger.h"
 

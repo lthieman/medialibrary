@@ -43,6 +43,11 @@ namespace medialibrary
 namespace parser
 {
 
+static constexpr auto TIMEOUT = std::chrono::seconds(5);
+
+VLCMetadataService::VLCMetadataService()
+    : m_parser(VLCInstance::get(), VLC::Parser::Config().setTimeout(TIMEOUT)) {}
+
 bool VLCMetadataService::initialize( IMediaLibrary* )
 {
     return true;
@@ -54,61 +59,37 @@ Status VLCMetadataService::run( IItem& item )
 
     // Having a valid media means we're re-executing this parser after the thumbnailer,
     // which isn't expected, as we always mark this task as completed.
-    auto instance = VLCInstance::get();
     VLC::Media vlcMedia{ mrl, VLC::Media::FromType::FromLocation };
     vlcMedia.addOption( ":no-lua" );
 
-    VLC::Media::ParsedStatus status;
+    VLC::Parser::Status status = VLC::Parser::Status::Failed;
     bool done = false;
 
-    {
-        /*
-         * Store a copy of the event manager. When the instance falls out of
-         * scope, all events registered through it will be unregistered
-         * automatically
-         */
-        auto em = vlcMedia.eventManager();
-        em.onParsedChanged( [this, &status, &done](VLC::Media::ParsedStatus s ) {
+    VLC::Parser::Request req( vlcMedia );
+
+    VLC::Parser::Callbacks callbacks(
+        [&]( VLC::Parser::Task&&, VLC::Parser::Status s ) {
             std::lock_guard<compat::Mutex> lock( m_mutex );
             status = s;
             done = true;
             m_cond.notify_all();
         });
-        em.onAttachedThumbnailsFound( [&item]( const std::vector<VLC::Picture>& pics ) {
-            if ( pics.empty() == false )
+
+    callbacks.onAttachmentsAdded(
+        [&]( VLC::Parser::TaskIdentifier, const VLC::Picture::List& pics ) {
+            if ( pics.count() != 0 )
             {
                 item.addEmbeddedThumbnail(
-                            std::make_shared<VLCEmbeddedThumbnail4_0>( pics[0] ) );
+                    std::make_shared<VLCEmbeddedThumbnail4_0>( pics.at( 0 ) ) );
             }
         });
 
-        {
-            // We need m_currentMedia to be updated from a locked context
-            // but we also need parseWithOption to be called with the lock
-            // unlocked, to avoid a potential lock inversion with VLC's internal
-            // mutexes.
-            std::unique_lock<compat::Mutex> lock( m_mutex );
-            m_currentMedia = vlcMedia;
-            m_currentInstance = std::move( instance );
-        }
+    m_parser.queue( req, callbacks );
 
-        if ( vlcMedia.parseRequest( m_currentInstance,
-                                    VLC::Media::ParseFlags::Local |
-                                    VLC::Media::ParseFlags::Network, 5000 ) == false )
-        {
-            std::unique_lock<compat::Mutex> lock( m_mutex );
-            m_currentInstance = VLC::Instance{};
-            m_currentMedia = VLC::Media{};
-            return Status::Fatal;
-        }
-        std::unique_lock<compat::Mutex> lock( m_mutex );
-        m_cond.wait( lock, [&done]() {
-            return done == true;
-        });
-        m_currentInstance = VLC::Instance{};
-        m_currentMedia = VLC::Media{};
-    }
-    if ( status == VLC::Media::ParsedStatus::Failed || status == VLC::Media::ParsedStatus::Timeout )
+    std::unique_lock<compat::Mutex> lock( m_mutex );
+    m_cond.wait( lock, [&done]() { return done == true; } );
+
+    if ( status == VLC::Parser::Status::Failed || status == VLC::Parser::Status::Timeout )
         return Status::Fatal;
     if ( ( item.fileType() == IFile::Type::Playlist ||
            item.fileType() == IFile::Type::Subscription ) &&
@@ -145,8 +126,7 @@ Step VLCMetadataService::targetedStep() const
 void VLCMetadataService::stop()
 {
     std::lock_guard<compat::Mutex> lock{ m_mutex };
-    if ( m_currentMedia.isValid() )
-        m_currentMedia.parseStop( m_currentInstance );
+    m_parser.cancelAll();
 }
 
 void VLCMetadataService::mediaToItem( VLC::Media& media, IItem& item )
@@ -179,7 +159,7 @@ void VLCMetadataService::mediaToItem( VLC::Media& media, IItem& item )
                   media.meta( libvlc_meta_Description ) );
     item.setMeta( IItem::Metadata::Rating,
                   media.meta( libvlc_meta_Rating ) );
-    item.setDuration( media.duration() );
+    item.setDuration( std::chrono::duration_cast<std::chrono::milliseconds>(media.duration()).count() );
 
     std::vector<VLC::MediaTrack> tracks;
     auto trackList = media.tracks( VLC::MediaTrack::Type::Audio );
@@ -236,11 +216,11 @@ void VLCMetadataService::mediaToItem( VLC::Media& media, IItem& item )
         {
             auto vlcMedia = subItems->itemAtIndex( i );
             assert( vlcMedia != nullptr );
-            auto mrl = vlcMedia->mrl();
+            auto mrl = vlcMedia.mrl();
             mrl = utils::url::encode( utils::url::decode( mrl ) );
             IItem& subItem = item.createLinkedItem( mrl,
                                                     IFile::Type::Main, i );
-            mediaToItem( *vlcMedia, subItem );
+            mediaToItem( vlcMedia, subItem );
         }
     }
 }
@@ -279,6 +259,10 @@ std::string VLCEmbeddedThumbnail4_0::extension() const
         return "jpg";
     case VLC::Picture::Type::Png:
         return "png";
+    case VLC::Picture::Type::Rgba:
+        return "rgba";
+    case VLC::Picture::Type::WebP:
+        return "webp";
     }
     assert( !"Invalid thumbnail type" );
     return {};

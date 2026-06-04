@@ -69,9 +69,6 @@ bool DeviceLister::start( IDeviceListerCb *cb )
     {
         if ( sd.name == "upnp" || sd.name == "sap" )
             continue;
-        auto& em = sd.discoverer.mediaList()->eventManager();
-        em.onItemAdded( [this]( VLC::MediaPtr m, int ) { onDeviceAdded( std::move( m ) ); } );
-        em.onItemDeleted( [this]( VLC::MediaPtr m, int ) { onDeviceRemoved( std::move( m ) ); } );
         LOG_DEBUG( "Starting Service Discovery ", sd.name );
         if ( sd.discoverer.start() == false )
             LOG_WARN( "Failed to start SD ", sd.name );
@@ -97,30 +94,41 @@ void DeviceLister::stop()
 
 void DeviceLister::addSD( const std::string& name )
 {
+    const auto onMediaAdded = [this]( VLC::Media&&, VLC::Media&& media ) {
+        this->onDeviceAdded( std::move( media ) );
+    };
+    const auto onMediaRemoved = [this]( VLC::Media&& media ) {
+        this->onDeviceRemoved( std::move( media ) );
+    };
+
+    const auto callbacks = VLC::MediaDiscoverer::Callbacks()
+                         .onMediaAdded( onMediaAdded )
+                         .onMediaRemoved( onMediaRemoved );
+
     m_sds.push_back( SD{
         name,
-        VLC::MediaDiscoverer{ VLCInstance::get(), name }
+        VLC::MediaDiscoverer{ VLCInstance::get(), name, callbacks }
     } );
 }
 
-void DeviceLister::onDeviceAdded( VLC::MediaPtr media )
+void DeviceLister::onDeviceAdded( VLC::Media media )
 {
-    const auto& mrl = media->mrl();
+    const auto& mrl = media.mrl();
     if ( utils::url::scheme( mrl ) != m_protocol )
         return;
 
-    auto uuid = media->meta( libvlc_meta_Title );
+    auto uuid = media.meta( libvlc_meta_Title );
     LOG_DEBUG( "Mountpoint added: ", mrl, " from device ", uuid );
     m_cb->onDeviceMounted( uuid, utils::file::toFolderPath( mrl ), true );
 }
 
-void DeviceLister::onDeviceRemoved( VLC::MediaPtr media )
+void DeviceLister::onDeviceRemoved( VLC::Media media )
 {
-    const auto& mrl = media->mrl();
+    const auto& mrl = media.mrl();
     if ( utils::url::scheme( mrl ) != m_protocol )
         return;
 
-    auto uuid = media->meta( libvlc_meta_Title );
+    auto uuid = media.meta( libvlc_meta_Title );
     LOG_DEBUG( "Mountpoint removed: ", mrl, " from device ", uuid );
 
     m_cb->onDeviceUnmounted( uuid, utils::file::toFolderPath( mrl ) );

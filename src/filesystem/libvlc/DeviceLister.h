@@ -54,8 +54,8 @@ public:
     void addSD( const std::string& name );
 
 private:
-    void onDeviceAdded( VLC::MediaPtr media );
-    void onDeviceRemoved( VLC::MediaPtr media );
+    void onDeviceAdded( VLC::Media media );
+    void onDeviceRemoved( VLC::Media media );
     virtual void onInstanceReplaced( VLC::Instance& inst ) override;
 
 private:

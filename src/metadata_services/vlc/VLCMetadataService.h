@@ -23,10 +23,11 @@
 #pragma once
 
 #include "compat/ConditionVariable.h"
-#include <vlcpp/vlc.hpp>
 
 #include "medialibrary/parser/IItem.h"
 #include "medialibrary/parser/IParserService.h"
+
+#include <vlcpp/vlc.hpp>
 
 namespace medialibrary
 {
@@ -49,7 +50,7 @@ private:
 class VLCMetadataService : public IParserService
 {
 public:
-    VLCMetadataService() = default;
+    VLCMetadataService();
 
 private:
     virtual bool initialize( IMediaLibrary* ml ) override;
@@ -65,8 +66,7 @@ private:
 private:
     compat::Mutex m_mutex;
     compat::ConditionVariable m_cond;
-    VLC::Media m_currentMedia;
-    VLC::Instance m_currentInstance;
+    VLC::Parser m_parser;
 };
 
 }

@@ -25,6 +25,8 @@
 #include "filesystem/common/CommonDirectory.h"
 #include "medialibrary/filesystem/IFile.h"
 
+#include <vlcpp/vlc.hpp>
+
 namespace medialibrary
 {
 namespace fs
@@ -35,7 +37,7 @@ namespace libvlc
 class Directory : public CommonDirectory
 {
 public:
-    Directory( std::string mrl, fs::IFileSystemFactory& fsFactory );
+    Directory( std::string mrl, fs::IFileSystemFactory& fsFactory, VLC::Parser& parser );
     virtual const std::string& mrl() const override;
 
 private:
@@ -48,6 +50,7 @@ private:
 
 private:
     std::string m_mrl;
+    VLC::Parser& m_parser;
 };
 
 }
