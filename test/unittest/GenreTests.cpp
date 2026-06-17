@@ -401,7 +401,7 @@ static void WithThumbnail( GenreTests* T )
     auto m = std::static_pointer_cast<Media>( T->ml->addMedia( "track1.mp3", IMedia::Type::Audio ) );
     auto res = a1->addTrack( m, 1, 1, 0, T->g.get() );
     ASSERT_TRUE( res );
-    m->setThumbnail( "file:///path/to/thumbnail.png", ThumbnailSizeType::Thumbnail );
+    m->setThumbnail( "file:///path/to/thumbnail.png", ThumbnailSizeType::Thumbnail, false );
 
     auto m2 = std::static_pointer_cast<Media>( T->ml->addMedia( "track2.mp3", IMedia::Type::Audio ) );
     res = a1->addTrack( m2, 1, 1, 0, T->g.get() );

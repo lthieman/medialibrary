@@ -236,8 +236,8 @@ class Media : public IMedia,
         std::shared_ptr<Thumbnail> thumbnail( ThumbnailSizeType sizeType ) const;
         virtual const std::string& thumbnailMrl( ThumbnailSizeType sizeType ) const override;
         virtual ThumbnailStatus thumbnailStatus( ThumbnailSizeType sizeType ) const override;
-        virtual bool setThumbnail( const std::string &thumbnail,
-                                   ThumbnailSizeType sizeType ) override;
+        virtual bool setThumbnail( const std::string& mrl, ThumbnailSizeType sizeType,
+                                   bool takeOwnership ) override;
         bool setThumbnail( std::shared_ptr<Thumbnail> thumbnail );
         virtual bool removeThumbnail( ThumbnailSizeType sizeType ) override;
         virtual unsigned int insertionDate() const override;
