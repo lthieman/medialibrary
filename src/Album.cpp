@@ -33,6 +33,7 @@
 #include "Thumbnail.h"
 #include "utils/Enums.h"
 #include "utils/ModificationsNotifier.h"
+#include "utils/Url.h"
 #include "Deprecated.h"
 
 #include "database/SqliteTools.h"
@@ -215,6 +216,36 @@ bool Album::setThumbnail( std::shared_ptr<Thumbnail> newThumbnail )
     if ( currentThumbnail == nullptr )
         return false;
     m_thumbnails[thumbnailIdx] = std::move( currentThumbnail );
+    auto notifier = m_ml->getNotifier();
+    if ( notifier != nullptr )
+        notifier->notifyAlbumModification( m_id );
+    return true;
+}
+
+bool Album::setThumbnail( const std::string& mrl, ThumbnailSizeType sizeType,
+                          bool takeOwnership )
+{
+    if ( takeOwnership == true &&
+         utils::url::schemeIs( "file://", mrl ) == false )
+        return false;
+    auto thumbnailIdx = Thumbnail::SizeToInt( sizeType );
+    if ( setThumbnail( std::make_shared<Thumbnail>( m_ml, mrl,
+                            Thumbnail::Origin::UserProvided, sizeType, false ) ) == false )
+        return false;
+    if ( takeOwnership == true )
+        return m_thumbnails[thumbnailIdx]->relocate();
+    return true;
+}
+
+bool Album::removeThumbnail( ThumbnailSizeType sizeType )
+{
+    auto t = thumbnail( sizeType );
+    if ( t == nullptr )
+        return true;
+    auto res = t->unlinkThumbnail( m_id, Thumbnail::EntityType::Album );
+    if ( res == false )
+        return false;
+    m_thumbnails[Thumbnail::SizeToInt( sizeType )] = nullptr;
     auto notifier = m_ml->getNotifier();
     if ( notifier != nullptr )
         notifier->notifyAlbumModification( m_id );
