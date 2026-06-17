@@ -103,7 +103,8 @@ public:
      */
     bool setThumbnail( std::shared_ptr<Thumbnail> newThumbnail );
     virtual bool setThumbnail( const std::string& thumbnailMrl,
-                               ThumbnailSizeType sizeType  ) override;
+                               ThumbnailSizeType sizeType, bool takeOwnership ) override;
+    virtual bool removeThumbnail( ThumbnailSizeType sizeType ) override;
     std::shared_ptr<Album> unknownAlbum();
     std::shared_ptr<Album> createUnknownAlbum();
     virtual const std::string& musicBrainzId() const override;
