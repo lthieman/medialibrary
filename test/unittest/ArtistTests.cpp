@@ -65,7 +65,7 @@ static void ArtworkMrl( Tests* T )
                a->thumbnailStatus( ThumbnailSizeType::Thumbnail ) );
 
     std::string artwork("file:///tmp/otter.png");
-    a->setThumbnail( artwork, ThumbnailSizeType::Thumbnail );
+    a->setThumbnail( artwork, ThumbnailSizeType::Thumbnail, false );
     ASSERT_EQ( a->thumbnailMrl( ThumbnailSizeType::Thumbnail ), artwork );
     ASSERT_EQ( ThumbnailStatus::Available,
                a->thumbnailStatus( ThumbnailSizeType::Thumbnail ) );
@@ -84,7 +84,7 @@ static void GetThumbnail( Tests* T )
     ASSERT_EQ( nullptr, t );
 
     std::string mrl = "file:///path/to/sea/otter/artwork.png";
-    auto res = a->setThumbnail( mrl, ThumbnailSizeType::Thumbnail );
+    auto res = a->setThumbnail( mrl, ThumbnailSizeType::Thumbnail, false );
     ASSERT_TRUE( res );
 
     t = a->thumbnail( ThumbnailSizeType::Thumbnail );

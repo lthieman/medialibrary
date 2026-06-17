@@ -61,14 +61,21 @@ public:
     /**
      * @brief setThumbnail Assign a thumbnail to the artist
      * @param thumbnailMrl An mrl pointing to the thumbnail
+     * @param sizeType The targeted thumbnail size type
+     * @param takeOwnership If true, the medialibrary will copy the thumbnail
+     *        into its own thumbnail directory and will manage its lifetime.
+     *        Otherwise it is the application responsibility to ensure the file
+     *        remains available, or to invalidate the thumbnail if it gets moved.
      * @return true in case of success, false otherwise
-     *
-     * @note The medialibrary does not take ownership of the thumbnail. It is
-     * application responsibility to ensure that it will always be available
-     * or that a later call will invalidate the thumbnail if it gets (re)moved
      */
     virtual bool setThumbnail( const std::string& thumbnailMrl,
-                               ThumbnailSizeType sizeType ) = 0;
+                               ThumbnailSizeType sizeType, bool takeOwnership ) = 0;
+    /**
+     * @brief removeThumbnail Clear this artist's thumbnail
+     * @param sizeType The thumbnail size type
+     * @return true if the thumbnail was successfully cleared, false otherwise
+     */
+    virtual bool removeThumbnail( ThumbnailSizeType sizeType ) = 0;
     virtual const std::string& musicBrainzId() const = 0;
     /**
      * @brief nbAlbums
