@@ -92,7 +92,7 @@ static void GetThumbnail( Tests* T )
 
     std::string newThumbnail( "file:///path/to/thumbnail" );
 
-    f->setThumbnail( newThumbnail, ThumbnailSizeType::Thumbnail );
+    f->setThumbnail( newThumbnail, ThumbnailSizeType::Thumbnail, false );
     ASSERT_EQ( f->thumbnailMrl( ThumbnailSizeType::Thumbnail ), newThumbnail );
 
     auto f2 = T->ml->media( f->id() );
@@ -1708,7 +1708,7 @@ static void FlushUserProvidedThumbnails( Tests* T )
     ASSERT_EQ( t, nullptr );
     ASSERT_EQ( t2, nullptr );
 
-    auto res = m->setThumbnail( "file:///path/to/thumb.jpg", ThumbnailSizeType::Thumbnail );
+    auto res = m->setThumbnail( "file:///path/to/thumb.jpg", ThumbnailSizeType::Thumbnail, false );
     ASSERT_TRUE( res );
 
     std::string ownedThumbnailMrl = utils::file::toMrl( T->ml->thumbnailPath() + "thumb.jpg" );

@@ -48,7 +48,7 @@ static void MediaSetThumbnail( Tests* T )
     std::string mrl = "file:///path/to/thumbnail.png";
     auto m = T->ml->addMedia( "/path/to/media.mp3", IMedia::Type::Audio );
     ASSERT_EQ( ThumbnailStatus::Missing, m->thumbnailStatus( ThumbnailSizeType::Thumbnail ) );
-    auto res = m->setThumbnail( mrl, ThumbnailSizeType::Thumbnail );
+    auto res = m->setThumbnail( mrl, ThumbnailSizeType::Thumbnail, false );
     ASSERT_TRUE( res );
     ASSERT_EQ( ThumbnailStatus::Available, m->thumbnailStatus( ThumbnailSizeType::Thumbnail ) );
     ASSERT_EQ( m->thumbnailMrl( ThumbnailSizeType::Thumbnail ), mrl );
@@ -235,7 +235,7 @@ static void UnshareArtist( Tests* T )
 
     // Now let's re-update the media thumbnail, and check that it was only updated
     auto newMrl = std::string{ "file:///tmp/super_duper_new_thumbnail.png" };
-    auto res = a->setThumbnail( newMrl, ThumbnailSizeType::Thumbnail );
+    auto res = a->setThumbnail( newMrl, ThumbnailSizeType::Thumbnail, false );
     ASSERT_TRUE( res );
 
     ASSERT_EQ( 2u, T->ml->countNbThumbnails() );
@@ -274,7 +274,7 @@ static void CheckMultipleSizes( Tests* T )
     auto m = std::static_pointer_cast<Media>( T->ml->addMedia( "media.asf", IMedia::Type::Video ) );
     std::string smallMrl = "http://small_thumbnail.png";
     std::string largeMrl = "http://large_thumbnail.png";
-    auto res = m->setThumbnail( smallMrl, ThumbnailSizeType::Thumbnail );
+    auto res = m->setThumbnail( smallMrl, ThumbnailSizeType::Thumbnail, false );
     ASSERT_TRUE( res );
     ASSERT_EQ( ThumbnailStatus::Available, m->thumbnailStatus( ThumbnailSizeType::Thumbnail ) );
     ASSERT_EQ( ThumbnailStatus::Missing, m->thumbnailStatus( ThumbnailSizeType::Banner ) );
@@ -285,7 +285,7 @@ static void CheckMultipleSizes( Tests* T )
     ASSERT_EQ( nullptr, banner );
     ASSERT_EQ( 1u, T->ml->countNbThumbnails() );
 
-    res = m->setThumbnail( largeMrl, ThumbnailSizeType::Banner );
+    res = m->setThumbnail( largeMrl, ThumbnailSizeType::Banner, false );
     ASSERT_TRUE( res );
     banner = m->thumbnail( ThumbnailSizeType::Banner );
     ASSERT_NE( nullptr, banner );
@@ -324,10 +324,10 @@ static void AutoDelete( Tests* T )
     auto m3 = std::static_pointer_cast<Media>( T->ml->addMedia( "media3.mkv", IMedia::Type::Video ) );
 
     auto res = m->setThumbnail( "https://thumbnail.org/otter.gif",
-                                ThumbnailSizeType::Thumbnail );
+                                ThumbnailSizeType::Thumbnail, false );
     ASSERT_TRUE( res );
     res = m2->setThumbnail( "https://thumbnail.org/cutter_otter.gif",
-                            ThumbnailSizeType::Thumbnail );
+                            ThumbnailSizeType::Thumbnail, false );
     ASSERT_TRUE( res );
     auto thumbnail = m->thumbnail( ThumbnailSizeType::Thumbnail );
     ASSERT_NE( nullptr, thumbnail );
@@ -355,11 +355,11 @@ static void AutoDeleteAfterEntityRemoved( Tests* T )
     auto m = std::static_pointer_cast<Media>( T->ml->addMedia( "test.mkv", IMedia::Type::Video ) );
     auto alb = std::static_pointer_cast<Album>( T->ml->createAlbum( "album" ) );
     auto art = std::static_pointer_cast<Artist>( T->ml->createArtist( "artist" ) );
-    m->setThumbnail( "https://otters.org/fluffy.png", ThumbnailSizeType::Thumbnail );
+    m->setThumbnail( "https://otters.org/fluffy.png", ThumbnailSizeType::Thumbnail, false );
     alb->setThumbnail( std::make_shared<Thumbnail>( T->ml.get(), "https://thumbnail.org",
                                                     Thumbnail::Origin::CoverFile,
                                                     ThumbnailSizeType::Thumbnail, false ) );
-    art->setThumbnail( "http://thumbnail.org/pangolin.png", ThumbnailSizeType::Thumbnail );
+    art->setThumbnail( "http://thumbnail.org/pangolin.png", ThumbnailSizeType::Thumbnail, false );
 
     ASSERT_EQ( 3u, T->ml->countNbThumbnails() );
 
@@ -381,9 +381,9 @@ static void ShareThumbnail( Tests* T )
      */
     auto m1 = std::static_pointer_cast<Media>( T->ml->addMedia( "test.mkv", IMedia::Type::Video ) );
     auto m2 = std::static_pointer_cast<Media>( T->ml->addMedia( "test2.mkv", IMedia::Type::Video ) );
-    auto res = m1->setThumbnail( "https://fluffy.org/otters.png", ThumbnailSizeType::Thumbnail );
+    auto res = m1->setThumbnail( "https://fluffy.org/otters.png", ThumbnailSizeType::Thumbnail, false );
     ASSERT_TRUE( res );
-    res = m2->setThumbnail( "https://cute.org/otters.png", ThumbnailSizeType::Thumbnail );
+    res = m2->setThumbnail( "https://cute.org/otters.png", ThumbnailSizeType::Thumbnail, false );
     ASSERT_TRUE( res );
 
     ASSERT_EQ( 2u, T->ml->countNbThumbnails() );
@@ -402,7 +402,7 @@ static void ShareThumbnail( Tests* T )
 static void AutoDeleteAfterUnlink( Tests* T )
 {
     auto m = std::static_pointer_cast<Media>( T->ml->addMedia( "test.asf", IMedia::Type::Video ) );
-    m->setThumbnail( "https://otters.org/jugglingotter.png", ThumbnailSizeType::Thumbnail );
+    m->setThumbnail( "https://otters.org/jugglingotter.png", ThumbnailSizeType::Thumbnail, false );
     ASSERT_EQ( 1u, T->ml->countNbThumbnails() );
     auto t = m->thumbnail( ThumbnailSizeType::Thumbnail );
     t->unlinkThumbnail( m->id(), Thumbnail::EntityType::Media );
@@ -462,7 +462,7 @@ static void OverridePersistentFailure( Tests* T )
     // Now, let's update the media thumbnail with a valid one, even though it failed
     // multiple times before.
     // We expect that thumbnail to be updated, and its status to be Success
-    res = media->setThumbnail( "file:///path/to/thumbnail.jpg", ThumbnailSizeType::Banner );
+    res = media->setThumbnail( "file:///path/to/thumbnail.jpg", ThumbnailSizeType::Banner, false );
     ASSERT_TRUE( res );
     auto t2 = media->thumbnail( ThumbnailSizeType::Banner );
     ASSERT_NE( nullptr, t2 );
@@ -505,7 +505,7 @@ static void UpdateAfterSuccessAndFailure( Tests* T )
     // The mrl & ownership will be the same, but we used to reject the update
     // request, causing the status not to be updated as well, and the thumbnail
     // status would be stuck to Failure, while the generation succeeded
-    media->setThumbnail( mrl, ThumbnailSizeType::Thumbnail );
+    media->setThumbnail( mrl, ThumbnailSizeType::Thumbnail, false );
     t = media->thumbnail( ThumbnailSizeType::Thumbnail );
     ASSERT_EQ( ThumbnailStatus::Available, t->status() );
     ASSERT_EQ( mrl, t->mrl() );

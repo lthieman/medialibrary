@@ -290,12 +290,17 @@ public:
     /// \brief setThumbnail Sets a thumbnail for the current media
     /// \param mrl A mrl pointing the the thumbnail file.
     /// \param sizeType The targeted thumbnail size type
+    /// \param takeOwnership If true, the medialibrary will copy the thumbnail
+    ///        into its own thumbnail directory and will manage its lifetime.
+    ///        Otherwise it is the application responsibility to ensure the file
+    ///        remains available, or to invalidate the thumbnail if it gets moved.
     /// \return true in case the thumbnail was successfully stored to database
     ///         false otherwise
     /// This is intended to be used by applications that have their own way
     /// of computing thumbnails.
     ///
-    virtual bool setThumbnail( const std::string& mrl, ThumbnailSizeType sizeType ) = 0;
+    virtual bool setThumbnail( const std::string& mrl, ThumbnailSizeType sizeType,
+                               bool takeOwnership ) = 0;
 
     ///
     /// \brief requestThumbnail Queues a thumbnail generation request for

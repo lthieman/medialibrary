@@ -1161,11 +1161,19 @@ bool Media::removeThumbnail( ThumbnailSizeType sizeType )
     return true;
 }
 
-bool Media::setThumbnail( const std::string& thumbnailMrl, ThumbnailSizeType sizeType )
+bool Media::setThumbnail( const std::string& thumbnailMrl, ThumbnailSizeType sizeType,
+                          bool takeOwnership )
 {
-    return setThumbnail( std::make_shared<Thumbnail>( m_ml, thumbnailMrl,
-                                                      Thumbnail::Origin::UserProvided,
-                                                      sizeType, false ) );
+    if ( takeOwnership == true &&
+         utils::url::schemeIs( "file://", thumbnailMrl ) == false )
+        return false;
+    auto thumbnailIdx = Thumbnail::SizeToInt( sizeType );
+    if ( setThumbnail( std::make_shared<Thumbnail>( m_ml, thumbnailMrl,
+                            Thumbnail::Origin::UserProvided, sizeType, false ) ) == false )
+        return false;
+    if ( takeOwnership == true )
+        return m_thumbnails[thumbnailIdx]->relocate();
+    return true;
 }
 
 std::shared_ptr<File> Media::addFile( const fs::IFile& fileFs, int64_t parentFolderId,
