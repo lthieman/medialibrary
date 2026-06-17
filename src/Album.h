@@ -94,6 +94,9 @@ class Album : public IAlbum, public DatabaseHelpers<Album>
         virtual const std::string& thumbnailMrl( ThumbnailSizeType sizeType ) const override;
         std::shared_ptr<Thumbnail> thumbnail( ThumbnailSizeType sizeType ) const;
         bool setThumbnail(std::shared_ptr<Thumbnail> thumbnail );
+        virtual bool setThumbnail( const std::string& mrl, ThumbnailSizeType sizeType,
+                                   bool takeOwnership ) override;
+        virtual bool removeThumbnail( ThumbnailSizeType sizeType ) override;
         virtual Query<IMedia> tracks( const QueryParameters* params ) const override;
         virtual Query<IMedia> tracks( GenrePtr genre, const QueryParameters* params ) const override;
         ///
