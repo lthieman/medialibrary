@@ -19,11 +19,20 @@ default:
     - amd64
   interruptible: true
 
+.rules:mr:
+  rules:
+    - if: $CI_MERGE_REQUEST_IID
+
+.rules:mr-and-default:
+  rules:
+    - !reference [.rules:mr, rules]
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
 build:novlc:
   image: $MEDIALIBRARY_40_IMAGE
   stage: build
   rules:
-    - if: $CI_MERGE_REQUEST_IID
+    - !reference [.rules:mr, rules]
   script:
     - meson setup -Dlibvlc=disabled --buildtype=release build
     - cd build && ninja
@@ -32,7 +41,7 @@ build:alpine:
   image: $MEDIALIBRARY_ALPINE_IMG
   stage: build
   rules:
-    - if: $CI_MERGE_REQUEST_IID
+    - !reference [.rules:mr, rules]
   script:
     - meson setup build
     - cd build && ninja
@@ -41,7 +50,7 @@ build:arch:
   image: $MEDIALIBRARY_ARCH_IMG
   stage: build
   rules:
-    - if: $CI_MERGE_REQUEST_IID
+    - !reference [.rules:mr, rules]
   script:
     - meson setup build
     - cd build && ninja
@@ -49,9 +58,7 @@ build:arch:
 test:debian:
   image: $MEDIALIBRARY_40_IMAGE
   rules:
-    - if: $CI_MERGE_REQUEST_IID
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-    - if: '$CI_PIPELINE_SOURCE == "schedule" && $MEDIALIB_MANUAL_JOB_NAME == null'
+    - !reference [.rules:mr-and-default, rules]
   stage: test
   script:
     - cd $CI_PROJECT_DIR
@@ -74,10 +81,7 @@ test:debian:
   variables:
     MESON_TESTTHREADS: 8
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "$CI_DEFAULT_BRANCH@videolan/medialibrary"'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      when: never
+    - !reference [.rules:mr-and-default, rules]
   script:
     - >
       meson setup
@@ -156,8 +160,7 @@ asan-ubsan:
 .base-sanitizer:
   image: $MEDIALIBRARY_40_IMAGE
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "$CI_DEFAULT_BRANCH@videolan/medialibrary"'
+    - !reference [.rules:mr-and-default, rules]
   stage: test
   script:
     - cd $CI_PROJECT_DIR
@@ -227,9 +230,7 @@ gen-coverage:
   stage: generate
   needs: ["test:debian"]
   rules:
-    - if: $CI_MERGE_REQUEST_IID
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-    - if: '$CI_PIPELINE_SOURCE == "schedule" && $MEDIALIB_MANUAL_JOB_NAME == null'
+    - !reference [.rules:mr-and-default, rules]
   script:
     - mkdir html
     - >
