@@ -119,7 +119,7 @@ test:win64:
     WINEPREFIX: /home/videolan/.wine64
     MESON_CROSS_FILE: /opt/crossfiles/x86_64-w64-mingw32.meson
 
-asan-ubsan:
+vlc-nightly:
   image: $VLC_DEBIAN_UNSTABLE_IMG
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $MEDIALIB_MANUAL_JOB_NAME == null'
