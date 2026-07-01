@@ -190,35 +190,35 @@ void Tests::InitTestCase( const std::string& testName )
     auto ret = fread( buff, sizeof(buff[0]), sizeof(buff), f.get() );
     ASSERT_NE( 0u, ret );
     buff[ret] = 0;
-    doc.Parse( buff );
+    doc = nlohmann::json::parse( buff );
 
     /*
      * We don't support subscriptions + regular input for now, and since
      * subscriptions don't have an associated discovery phase, we have to cheat
      * a little and force the discovery to be considered as completed.
      */
-    ASSERT_TRUE( doc.HasMember( "input" ) != doc.HasMember( "subscriptions" ) );
+    ASSERT_TRUE( doc.contains( "input" ) != doc.contains( "subscriptions" ) );
 
-    if ( doc.HasMember( "banned" ) == true )
+    if ( doc.contains( "banned" ) == true )
     {
         const auto& banned = doc["banned"];
-        for ( auto i = 0u; i < banned.Size(); ++i )
+        for ( auto i = 0u; i < banned.size(); ++i )
         {
-            auto bannedDir = Directory + "samples/" + banned[i].GetString();
+            auto bannedDir = Directory + "samples/" + banned[i].get<std::string>();
             ASSERT_TRUE( utils::fs::isDirectory( bannedDir ) );
             bannedDir = utils::fs::toAbsolute( bannedDir );
             m_ml->banFolder( utils::file::toMrl( bannedDir ) );
         }
     }
 
-    ASSERT_TRUE( doc.HasMember( "input" ) || doc.HasMember( "subscriptions" ) );
-    if ( doc.HasMember( "input" ) )
+    ASSERT_TRUE( doc.contains( "input" ) || doc.contains( "subscriptions" ) );
+    if ( doc.contains( "input" ) )
     {
         input = doc["input"];
-        for ( auto i = 0u; i < input.Size(); ++i )
+        for ( auto i = 0u; i < input.size(); ++i )
         {
             // Quick and dirty check to ensure we're discovering something that exists
-            auto samplesDir = Directory + "samples/" + input[i].GetString();
+            auto samplesDir = Directory + "samples/" + input[i].get<std::string>();
             ASSERT_TRUE( utils::fs::isDirectory( samplesDir ) );
             samplesDir = utils::fs::toAbsolute( samplesDir );
 
@@ -226,15 +226,15 @@ void Tests::InitTestCase( const std::string& testName )
         }
     }
 
-    if ( doc.HasMember( "subscriptions" ) )
+    if ( doc.contains( "subscriptions" ) )
     {
         subscriptions = doc["subscriptions"];
-        for ( auto i = 0u; i < subscriptions.Size(); ++i )
+        for ( auto i = 0u; i < subscriptions.size(); ++i )
         {
             auto& sub = subscriptions[i];
-            ASSERT_TRUE( sub.HasMember( "service" ) && sub.HasMember( "mrl" ) );
-            addSubscription( static_cast<IService::Type>( sub["service"].GetUint() ),
-                    sub["mrl"].GetString() );
+            ASSERT_TRUE( sub.contains( "service" ) && sub.contains( "mrl" ) );
+            addSubscription( static_cast<IService::Type>( sub["service"].get<unsigned int>() ),
+                    sub["mrl"].get<std::string>() );
         }
         m_cb->onDiscoveryCompleted();
     }
@@ -323,44 +323,44 @@ void Tests::addSubscription( IService::Type s, std::string mrl )
 
 void Tests::runChecks()
 {
-    if ( doc.HasMember( "expected" ) == false )
+    if ( doc.contains( "expected" ) == false )
     {
         // That's a lousy test case with no assumptions, but ok.
         return;
     }
     const auto& expected = doc["expected"];
 
-    if ( expected.HasMember( "albums" ) == true )
+    if ( expected.contains( "albums" ) == true )
     {
         checkAlbums( expected["albums" ], m_ml->albums( nullptr )->all() );
     }
-    if ( expected.HasMember( "media" ) == true )
+    if ( expected.contains( "media" ) == true )
         checkMedias( expected["media"] );
-    if ( expected.HasMember( "nbVideos" ) == true )
+    if ( expected.contains( "nbVideos" ) == true )
     {
         const auto videos = m_ml->videoFiles( nullptr )->all();
-        ASSERT_EQ( expected["nbVideos"].GetUint(), videos.size() );
+        ASSERT_EQ( expected["nbVideos"].get<unsigned int>(), videos.size() );
     }
-    if ( expected.HasMember( "nbAudios" ) == true )
+    if ( expected.contains( "nbAudios" ) == true )
     {
         const auto audios = m_ml->audioFiles( nullptr )->all();
-        ASSERT_EQ( expected["nbAudios"].GetUint(), audios.size() );
+        ASSERT_EQ( expected["nbAudios"].get<unsigned int>(), audios.size() );
     }
-    if ( expected.HasMember( "nbPlaylists" ) == true )
+    if ( expected.contains( "nbPlaylists" ) == true )
     {
         const auto playlists = m_ml->playlists( PlaylistType::All, nullptr )->all();
-        ASSERT_EQ( expected["nbPlaylists"].GetUint(), playlists.size() );
+        ASSERT_EQ( expected["nbPlaylists"].get<unsigned int>(), playlists.size() );
     }
-    if ( expected.HasMember( "playlists" ) == true )
+    if ( expected.contains( "playlists" ) == true )
     {
         checkPlaylists( expected["playlists"], m_ml->playlists( PlaylistType::All,
                                                                 nullptr )->all() );
     }
-    if ( expected.HasMember( "artists" ) )
+    if ( expected.contains( "artists" ) )
     {
         checkArtists( expected["artists"], m_ml->artists( ArtistIncluded::All, nullptr )->all() );
     }
-    if ( expected.HasMember( "nbThumbnails" ) )
+    if ( expected.contains( "nbThumbnails" ) )
     {
         auto ml = static_cast<MediaLibrary*>( m_ml.get() );
         OPEN_READ_CONTEXT( ctx, ml->getConn() );
@@ -371,18 +371,18 @@ void Tests::runChecks()
         stmt.execute();
         auto row = stmt.row();
         row >> nbThumbnails;
-        ASSERT_EQ( expected["nbThumbnails"].GetUint(), nbThumbnails );
+        ASSERT_EQ( expected["nbThumbnails"].get<unsigned int>(), nbThumbnails );
     }
-    if ( expected.HasMember( "shows" ) == true )
+    if ( expected.contains( "shows" ) == true )
     {
         checkShows( expected["shows"], m_ml->shows( nullptr )->all() );
     }
-    if ( expected.HasMember( "mediaGroups" ) == true )
+    if ( expected.contains( "mediaGroups" ) == true )
     {
         checkMediaGroups( expected["mediaGroups"],
                 m_ml->mediaGroups( IMedia::Type::Unknown, nullptr )->all() );
     }
-    if ( expected.HasMember( "subscriptions" ) == true )
+    if ( expected.contains( "subscriptions" ) == true )
     {
         auto service = m_ml->service( IService::Type::Podcast );
         checkSubscriptions( expected["subscriptions"],
@@ -390,33 +390,33 @@ void Tests::runChecks()
     }
 }
 
-void Tests::checkVideoTracks( const rapidjson::Value& expectedTracks, const std::vector<VideoTrackPtr>& tracks )
+void Tests::checkVideoTracks( const nlohmann::json& expectedTracks, const std::vector<VideoTrackPtr>& tracks )
 {
     // There is no reliable way of discriminating between tracks, so we just assume the test case will
     // only check for simple cases... like a single track?
-    ASSERT_TRUE( expectedTracks.IsArray() );
-    ASSERT_EQ( expectedTracks.Size(), tracks.size() );
-    for ( auto i = 0u; i < expectedTracks.Size(); ++i )
+    ASSERT_TRUE( expectedTracks.is_array() );
+    ASSERT_EQ( expectedTracks.size(), tracks.size() );
+    for ( auto i = 0u; i < expectedTracks.size(); ++i )
     {
         const auto& track = tracks[i];
         const auto& expectedTrack = expectedTracks[i];
-        ASSERT_TRUE( expectedTrack.IsObject() );
-        if ( expectedTrack.HasMember( "codec" ) )
+        ASSERT_TRUE( expectedTrack.is_object() );
+        if ( expectedTrack.contains( "codec" ) )
         {
-            ASSERT_EQ( strcasecmp( expectedTrack["codec"].GetString(),
+            ASSERT_EQ( strcasecmp( expectedTrack["codec"].get<std::string>().c_str(),
                                    track->codec().c_str() ), 0 );
         }
-        if ( expectedTrack.HasMember( "width" ) )
+        if ( expectedTrack.contains( "width" ) )
         {
-            ASSERT_EQ( expectedTrack["width"].GetUint(), track->width() );
+            ASSERT_EQ( expectedTrack["width"].get<unsigned int>(), track->width() );
         }
-        if ( expectedTrack.HasMember( "height" ) )
+        if ( expectedTrack.contains( "height" ) )
         {
-            ASSERT_EQ( expectedTrack["height"].GetUint(), track->height() );
+            ASSERT_EQ( expectedTrack["height"].get<unsigned int>(), track->height() );
         }
-        if ( expectedTrack.HasMember( "fps" ) )
+        if ( expectedTrack.contains( "fps" ) )
         {
-            ASSERT_EQ( expectedTrack["fps"].GetDouble(), track->fps() );
+            ASSERT_EQ( expectedTrack["fps"].get<double>(), track->fps() );
         }
     }
 }
@@ -435,79 +435,79 @@ static bool isInStringList( const std::string& val, const std::string& strList )
     return false;
 }
 
-void Tests::checkAudioTracks(const rapidjson::Value& expectedTracks, const std::vector<AudioTrackPtr>& tracks)
+void Tests::checkAudioTracks(const nlohmann::json& expectedTracks, const std::vector<AudioTrackPtr>& tracks)
 {
-    ASSERT_TRUE( expectedTracks.IsArray() );
-    ASSERT_EQ( expectedTracks.Size(), tracks.size() );
-    for ( auto i = 0u; i < expectedTracks.Size(); ++i )
+    ASSERT_TRUE( expectedTracks.is_array() );
+    ASSERT_EQ( expectedTracks.size(), tracks.size() );
+    for ( auto i = 0u; i < expectedTracks.size(); ++i )
     {
         const auto& track = tracks[i];
         const auto& expectedTrack = expectedTracks[i];
-        ASSERT_TRUE( expectedTrack.IsObject() );
-        if ( expectedTrack.HasMember( "codec" ) )
+        ASSERT_TRUE( expectedTrack.is_object() );
+        if ( expectedTrack.contains( "codec" ) )
         {
             // XXX: There should be no need to check against a list here. Unfortunately codecs are
             // returned nonhomogeneously between libvlc3 and 4 for some mp3 audio tracks
             // exclusively.
             // TODO: This should be reverted back to a simple string check once we drop libvlc3
             // support.
-            ASSERT_TRUE( isInStringList( track->codec(), expectedTrack["codec"].GetString() ) );
+            ASSERT_TRUE( isInStringList( track->codec(), expectedTrack["codec"].get<std::string>() ) );
         }
-        if ( expectedTrack.HasMember( "sampleRate" ) )
+        if ( expectedTrack.contains( "sampleRate" ) )
         {
-            ASSERT_EQ( expectedTrack["sampleRate"].GetUint(), track->sampleRate() );
+            ASSERT_EQ( expectedTrack["sampleRate"].get<unsigned int>(), track->sampleRate() );
         }
-        if ( expectedTrack.HasMember( "nbChannels" ) )
+        if ( expectedTrack.contains( "nbChannels" ) )
         {
-            ASSERT_EQ( expectedTrack["nbChannels"].GetUint(), track->nbChannels() );
+            ASSERT_EQ( expectedTrack["nbChannels"].get<unsigned int>(), track->nbChannels() );
         }
-        if ( expectedTrack.HasMember( "bitrate" ) )
+        if ( expectedTrack.contains( "bitrate" ) )
         {
-            ASSERT_EQ( expectedTrack["bitrate"].GetUint(), track->bitrate() );
+            ASSERT_EQ( expectedTrack["bitrate"].get<unsigned int>(), track->bitrate() );
         }
     }
 }
 
-void Tests::checkSubtitleTracks( const rapidjson::Value& expectedTracks,
+void Tests::checkSubtitleTracks( const nlohmann::json& expectedTracks,
                                  const std::vector<SubtitleTrackPtr>& tracks )
 {
-    ASSERT_TRUE( expectedTracks.IsArray() );
-    ASSERT_EQ( expectedTracks.Size(), tracks.size() );
-    for ( auto i = 0u; i < expectedTracks.Size(); ++i )
+    ASSERT_TRUE( expectedTracks.is_array() );
+    ASSERT_EQ( expectedTracks.size(), tracks.size() );
+    for ( auto i = 0u; i < expectedTracks.size(); ++i )
     {
         const auto& track = tracks[i];
         const auto& expectedTrack = expectedTracks[i];
-        ASSERT_TRUE( expectedTrack.IsObject() );
-        if ( expectedTrack.HasMember( "codec" ) )
+        ASSERT_TRUE( expectedTrack.is_object() );
+        if ( expectedTrack.contains( "codec" ) )
         {
-            ASSERT_EQ( strcasecmp( expectedTrack["codec"].GetString(),
+            ASSERT_EQ( strcasecmp( expectedTrack["codec"].get<std::string>().c_str(),
                                    track->codec().c_str() ), 0 );
         }
-        if ( expectedTrack.HasMember( "encoding" ) )
+        if ( expectedTrack.contains( "encoding" ) )
         {
-            ASSERT_EQ( strcasecmp( expectedTrack["encoding"].GetString(),
+            ASSERT_EQ( strcasecmp( expectedTrack["encoding"].get<std::string>().c_str(),
                                    track->encoding().c_str() ), 0 );
         }
     }
 }
 
-void Tests::checkMediaFiles( const IMedia *media, const rapidjson::Value& expectedFiles )
+void Tests::checkMediaFiles( const IMedia *media, const nlohmann::json& expectedFiles )
 {
-    ASSERT_TRUE( expectedFiles.IsArray() );
+    ASSERT_TRUE( expectedFiles.is_array() );
     auto files = media->files();
-    ASSERT_EQ( expectedFiles.Size(), files.size() );
-    for ( auto i = 0u; i < expectedFiles.Size(); ++i )
+    ASSERT_EQ( expectedFiles.size(), files.size() );
+    for ( auto i = 0u; i < expectedFiles.size(); ++i )
     {
         const auto& expectedFile = expectedFiles[i];
-        ASSERT_TRUE( expectedFile.HasMember( "filename" ) );
+        ASSERT_TRUE( expectedFile.contains( "filename" ) );
         auto it = std::find_if( begin( files ), end( files ), [&expectedFile]( FilePtr f ) {
-            return utils::file::fileName( f->mrl() ) == expectedFile["filename"].GetString();
+            return utils::file::fileName( f->mrl() ) == expectedFile["filename"].get<std::string>();
         });
         ASSERT_TRUE( it != end( files ) );
 
-        if ( expectedFile.HasMember( "type" ) )
+        if ( expectedFile.contains( "type" ) )
         {
-            auto expectedType = expectedFile["type"].GetInt();
+            auto expectedType = expectedFile["type"].get<int>();
             ASSERT_EQ( expectedType,
                        static_cast<std::underlying_type_t<IFile::Type>>( (*it)->type() ) );
         }
@@ -515,80 +515,80 @@ void Tests::checkMediaFiles( const IMedia *media, const rapidjson::Value& expect
 }
 }
 
-void Tests::checkSubscriptions( const rapidjson::Value& expectedSubscriptions,
+void Tests::checkSubscriptions( const nlohmann::json& expectedSubscriptions,
                                 std::vector<SubscriptionPtr> subscriptions )
 {
-    ASSERT_TRUE( expectedSubscriptions.IsArray() );
-    for ( auto i = 0u; i < expectedSubscriptions.Size(); ++i )
+    ASSERT_TRUE( expectedSubscriptions.is_array() );
+    for ( auto i = 0u; i < expectedSubscriptions.size(); ++i )
     {
         const auto& expectedSubscription = expectedSubscriptions[i];
-        ASSERT_TRUE( expectedSubscription.HasMember( "name" ) );
+        ASSERT_TRUE( expectedSubscription.contains( "name" ) );
         auto it = std::find_if( begin( subscriptions ), end( subscriptions ),
                                 [&expectedSubscription]( SubscriptionPtr s ) {
-            return s->name() == expectedSubscription["name"].GetString();
+            return s->name() == expectedSubscription["name"].get<std::string>();
         });
         ASSERT_TRUE( it != end( subscriptions ) );
-        if ( expectedSubscription.HasMember( "nbItems" ) )
+        if ( expectedSubscription.contains( "nbItems" ) )
         {
-            ASSERT_EQ( expectedSubscription["nbItems"].GetUint64(),
+            ASSERT_EQ( expectedSubscription["nbItems"].get<uint64_t>(),
                        (*it)->media( nullptr )->count() );
         }
         subscriptions.erase( it );
     }
 }
 
-void Tests::checkMedias(const rapidjson::Value& expectedMediaList)
+void Tests::checkMedias(const nlohmann::json& expectedMediaList)
 {
-    ASSERT_TRUE( expectedMediaList.IsArray() );
+    ASSERT_TRUE( expectedMediaList.is_array() );
     auto media_list = m_ml->audioFiles( nullptr )->all();
     auto videos = m_ml->videoFiles( nullptr )->all();
     media_list.insert( begin( media_list ), begin( videos ), end( videos ) );
-    for ( auto i = 0u; i < expectedMediaList.Size(); ++i )
+    for ( auto i = 0u; i < expectedMediaList.size(); ++i )
     {
         const auto& expectedMedia = expectedMediaList[i];
-        ASSERT_TRUE( expectedMedia.HasMember( "title" ) );
-        const auto expectedTitle = expectedMedia["title"].GetString();
+        ASSERT_TRUE( expectedMedia.contains( "title" ) );
+        const auto expectedTitle = expectedMedia["title"].get<std::string>();
         auto it = std::find_if( begin( media_list ), end( media_list ), [expectedTitle](const MediaPtr& m) {
-            return strcasecmp( expectedTitle, m->title().c_str() ) == 0;
+            return strcasecmp( expectedTitle.c_str(), m->title().c_str() ) == 0;
         });
         ASSERT_TRUE( end( media_list ) != it );
         const auto media = *it;
         media_list.erase( it );
-        if ( expectedMedia.HasMember( "nbVideoTracks" ) || expectedMedia.HasMember( "videoTracks" ) )
+        if ( expectedMedia.contains( "nbVideoTracks" ) || expectedMedia.contains( "videoTracks" ) )
         {
             auto videoTracks = media->videoTracks()->all();
-            if ( expectedMedia.HasMember( "nbVideoTracks" ) )
+            if ( expectedMedia.contains( "nbVideoTracks" ) )
             {
-                ASSERT_EQ( expectedMedia[ "nbVideoTracks" ].GetUint(), videoTracks.size() );
+                ASSERT_EQ( expectedMedia[ "nbVideoTracks" ].get<unsigned int>(), videoTracks.size() );
             }
-            if ( expectedMedia.HasMember( "videoTracks" ) )
+            if ( expectedMedia.contains( "videoTracks" ) )
             {
                 checkVideoTracks( expectedMedia["videoTracks"], videoTracks );
             }
         }
-        if ( expectedMedia.HasMember( "nbAudioTracks" ) || expectedMedia.HasMember( "audioTracks" ) )
+        if ( expectedMedia.contains( "nbAudioTracks" ) || expectedMedia.contains( "audioTracks" ) )
         {
             auto audioTracks = media->audioTracks()->all();
-            if ( expectedMedia.HasMember( "nbAudioTracks" ) )
+            if ( expectedMedia.contains( "nbAudioTracks" ) )
             {
-                ASSERT_EQ( expectedMedia[ "nbAudioTracks" ].GetUint(), audioTracks.size() );
+                ASSERT_EQ( expectedMedia[ "nbAudioTracks" ].get<unsigned int>(), audioTracks.size() );
             }
-            if ( expectedMedia.HasMember( "audioTracks" ) )
+            if ( expectedMedia.contains( "audioTracks" ) )
                 checkAudioTracks( expectedMedia[ "audioTracks" ], audioTracks );
         }
-        if ( expectedMedia.HasMember( "nbSubtitleTracks" ) || expectedMedia.HasMember( "subtitleTracks" ) )
+        if ( expectedMedia.contains( "nbSubtitleTracks" ) || expectedMedia.contains( "subtitleTracks" ) )
         {
             auto subtitleTracks = media->subtitleTracks()->all();
-            if ( expectedMedia.HasMember( "nbSubtitleTracks" ) )
+            if ( expectedMedia.contains( "nbSubtitleTracks" ) )
             {
-                ASSERT_EQ( expectedMedia[ "nbSubtitleTracks" ].GetUint(), subtitleTracks.size() );
+                ASSERT_EQ( expectedMedia[ "nbSubtitleTracks" ].get<unsigned int>(), subtitleTracks.size() );
             }
-            if ( expectedMedia.HasMember( "subtitleTracks" ) )
+            if ( expectedMedia.contains( "subtitleTracks" ) )
                 checkSubtitleTracks( expectedMedia[ "subtitleTracks" ], subtitleTracks );
         }
-        if ( expectedMedia.HasMember( "snapshotExpected" ) == true )
+        if ( expectedMedia.contains( "snapshotExpected" ) == true )
         {
-            auto snapshotExpected = expectedMedia["snapshotExpected"].GetBool();
+            auto snapshotExpected = expectedMedia["snapshotExpected"].get<bool>();
             if ( snapshotExpected && media->thumbnailMrl( ThumbnailSizeType::Thumbnail ).empty() == true )
             {
                 m_cb->prepareWaitForThumbnail( media );
@@ -598,23 +598,23 @@ void Tests::checkMedias(const rapidjson::Value& expectedMediaList)
             }
             ASSERT_EQ( !snapshotExpected, media->thumbnailMrl( ThumbnailSizeType::Thumbnail ).empty() );
         }
-        if ( expectedMedia.HasMember( "files" ) )
+        if ( expectedMedia.contains( "files" ) )
         {
             checkMediaFiles( media.get(), expectedMedia["files"] );
         }
     }
 }
 
-void Tests::checkPlaylists( const rapidjson::Value& expectedPlaylists, std::vector<PlaylistPtr> playlists )
+void Tests::checkPlaylists( const nlohmann::json& expectedPlaylists, std::vector<PlaylistPtr> playlists )
 {
-    ASSERT_TRUE( expectedPlaylists.IsArray() );
-    for ( auto i = 0u; i < expectedPlaylists.Size(); ++i )
+    ASSERT_TRUE( expectedPlaylists.is_array() );
+    for ( auto i = 0u; i < expectedPlaylists.size(); ++i )
     {
         const auto& expectedPlaylist = expectedPlaylists[i];
-        ASSERT_TRUE( expectedPlaylist.HasMember( "name" ) );
-        const auto expectedName = expectedPlaylist["name"].GetString();
+        ASSERT_TRUE( expectedPlaylist.contains( "name" ) );
+        const auto expectedName = expectedPlaylist["name"].get<std::string>();
         auto it = std::find_if( begin( playlists ), end( playlists ), [expectedName](const PlaylistPtr& p) {
-            return strcasecmp( expectedName, p->name().c_str() ) == 0;
+            return strcasecmp( expectedName.c_str(), p->name().c_str() ) == 0;
         });
         ASSERT_TRUE( end( playlists ) != it );
 
@@ -625,35 +625,35 @@ void Tests::checkPlaylists( const rapidjson::Value& expectedPlaylists, std::vect
         ASSERT_TRUE( playlist->isReadOnly() );
         ASSERT_FALSE( playlist->mrl().empty() );
 
-        if ( expectedPlaylist.HasMember( "nbItems" ) )
+        if ( expectedPlaylist.contains( "nbItems" ) )
         {
-            ASSERT_EQ( expectedPlaylist["nbItems"].GetUint(), items.size() );
+            ASSERT_EQ( expectedPlaylist["nbItems"].get<unsigned int>(), items.size() );
         }
-        if ( expectedPlaylist.HasMember( "nbAudio" ) )
+        if ( expectedPlaylist.contains( "nbAudio" ) )
         {
-            ASSERT_EQ( expectedPlaylist["nbAudio"].GetUint(), playlist->nbAudio() );
+            ASSERT_EQ( expectedPlaylist["nbAudio"].get<unsigned int>(), playlist->nbAudio() );
         }
-        if ( expectedPlaylist.HasMember( "nbDurationUnknown" ) )
+        if ( expectedPlaylist.contains( "nbDurationUnknown" ) )
         {
-            ASSERT_EQ( expectedPlaylist["nbDurationUnknown"].GetUint(),
+            ASSERT_EQ( expectedPlaylist["nbDurationUnknown"].get<unsigned int>(),
                     playlist->nbDurationUnknown() );
         }
 
-        if ( expectedPlaylist.HasMember( "items" ) )
+        if ( expectedPlaylist.contains( "items" ) )
         {
-            ASSERT_TRUE( expectedPlaylist["items"].IsArray() );
-            ASSERT_EQ( items.size(), expectedPlaylist["items"].Size() );
+            ASSERT_TRUE( expectedPlaylist["items"].is_array() );
+            ASSERT_EQ( items.size(), expectedPlaylist["items"].size() );
             for ( auto j = 0u; j < items.size(); ++j )
             {
-                if ( expectedPlaylist["items"][j].HasMember( "index" ) )
+                if ( expectedPlaylist["items"][j].contains( "index" ) )
                 {
-                    ASSERT_EQ( expectedPlaylist["items"][j]["index"].GetUint(), j );
+                    ASSERT_EQ( expectedPlaylist["items"][j]["index"].get<unsigned int>(), j );
                 }
-                if ( expectedPlaylist["items"][j].HasMember( "title" ) )
+                if ( expectedPlaylist["items"][j].contains( "title" ) )
                 {
-                    ASSERT_EQ( expectedPlaylist["items"][j]["title"].GetString(), items[j]->title() );
+                    ASSERT_EQ( expectedPlaylist["items"][j]["title"].get<std::string>(), items[j]->title() );
                 }
-                if ( expectedPlaylist["items"][j].HasMember( "mrl" ) )
+                if ( expectedPlaylist["items"][j].contains( "mrl" ) )
                 {
                     auto files = items[j]->files();
                     auto mainFileIt = std::find_if( cbegin( files ), cend( files ),
@@ -661,7 +661,7 @@ void Tests::checkPlaylists( const rapidjson::Value& expectedPlaylists, std::vect
                             return f->isMain() == true;
                     });
                     ASSERT_TRUE( mainFileIt != cend( files ) );
-                    ASSERT_EQ( expectedPlaylist["items"][j]["mrl"].GetString(),
+                    ASSERT_EQ( expectedPlaylist["items"][j]["mrl"].get<std::string>(),
                             (*mainFileIt)->mrl() );
                 }
             }
@@ -669,59 +669,59 @@ void Tests::checkPlaylists( const rapidjson::Value& expectedPlaylists, std::vect
     }
 }
 
-void Tests::checkAlbums( const rapidjson::Value& expectedAlbums, std::vector<AlbumPtr> albums )
+void Tests::checkAlbums( const nlohmann::json& expectedAlbums, std::vector<AlbumPtr> albums )
 {
-    ASSERT_TRUE( expectedAlbums.IsArray() );
-    ASSERT_EQ( expectedAlbums.Size(), albums.size() );
-    for ( auto i = 0u; i < expectedAlbums.Size(); ++i )
+    ASSERT_TRUE( expectedAlbums.is_array() );
+    ASSERT_EQ( expectedAlbums.size(), albums.size() );
+    for ( auto i = 0u; i < expectedAlbums.size(); ++i )
     {
         const auto& expectedAlbum = expectedAlbums[i];
-        ASSERT_TRUE( expectedAlbum.HasMember( "title" ) );
+        ASSERT_TRUE( expectedAlbum.contains( "title" ) );
         // Start by checking if the album was found
         auto it = std::find_if( begin( albums ), end( albums ), [this, &expectedAlbum](const AlbumPtr& a) {
-            const auto expectedTitle = expectedAlbum["title"].GetString();
-            if ( strcasecmp( a->title().c_str(), expectedTitle ) != 0 )
+            const auto expectedTitle = expectedAlbum["title"].get<std::string>();
+            if ( strcasecmp( a->title().c_str(), expectedTitle.c_str() ) != 0 )
                 return false;
-            if ( expectedAlbum.HasMember( "artist" ) )
+            if ( expectedAlbum.contains( "artist" ) )
             {
-                const auto expectedArtist = expectedAlbum["artist"].GetString();
+                const auto expectedArtist = expectedAlbum["artist"].get<std::string>();
                 auto artist = a->albumArtist();
-                if ( artist != nullptr && strcasecmp( artist->name().c_str(), expectedArtist ) != 0 )
+                if ( artist != nullptr && strcasecmp( artist->name().c_str(), expectedArtist.c_str() ) != 0 )
                     return false;
             }
-            if ( expectedAlbum.HasMember( "artists" ) )
+            if ( expectedAlbum.contains( "artists" ) )
             {
                 const auto& expectedArtists = expectedAlbum["artists"];
                 auto artists = a->artists( nullptr )->all();
-                if ( expectedArtists.Size() != artists.size() )
+                if ( expectedArtists.size() != artists.size() )
                     return false;
-                for ( auto i = 0u; i < expectedArtists.Size(); ++i )
+                for ( auto i = 0u; i < expectedArtists.size(); ++i )
                 {
-                    auto expectedArtist = expectedArtists[i].GetString();
+                    auto expectedArtist = expectedArtists[i].get<std::string>();
                     auto it = std::find_if( begin( artists ), end( artists), [expectedArtist](const ArtistPtr& a) {
-                        return strcasecmp( expectedArtist, a->name().c_str() ) == 0;
+                        return strcasecmp( expectedArtist.c_str(), a->name().c_str() ) == 0;
                     });
                     if ( it == end( artists ) )
                         return false;
                 }
             }
-            if ( expectedAlbum.HasMember( "hasArtwork" ) )
+            if ( expectedAlbum.contains( "hasArtwork" ) )
             {
-                if ( expectedAlbum["hasArtwork"].GetBool() ==
+                if ( expectedAlbum["hasArtwork"].get<bool>() ==
                      a->thumbnailMrl( ThumbnailSizeType::Thumbnail ).empty() ||
                      a->thumbnailMrl( ThumbnailSizeType::Thumbnail )
                         .compare( 0, 13, "attachment://") == 0 )
                     return false;
             }
-            if ( expectedAlbum.HasMember( "nbTracks" ) || expectedAlbum.HasMember( "tracks" ) )
+            if ( expectedAlbum.contains( "nbTracks" ) || expectedAlbum.contains( "tracks" ) )
             {
                 const auto tracks = a->tracks( nullptr )->all();
-                if ( expectedAlbum.HasMember( "nbTracks" ) )
+                if ( expectedAlbum.contains( "nbTracks" ) )
                 {
-                    if ( expectedAlbum["nbTracks"].GetUint() != tracks.size() )
+                    if ( expectedAlbum["nbTracks"].get<unsigned int>() != tracks.size() )
                         return false;
                 }
-                if ( expectedAlbum.HasMember( "tracks" ) )
+                if ( expectedAlbum.contains( "tracks" ) )
                 {
                     bool tracksOk = false;
                     checkAlbumTracks( a.get(), tracks, expectedAlbum["tracks"], tracksOk );
@@ -729,15 +729,15 @@ void Tests::checkAlbums( const rapidjson::Value& expectedAlbums, std::vector<Alb
                         return false;
                 }
             }
-            if ( expectedAlbum.HasMember( "releaseYear" ) )
+            if ( expectedAlbum.contains( "releaseYear" ) )
             {
-                const auto releaseYear = expectedAlbum["releaseYear"].GetUint();
+                const auto releaseYear = expectedAlbum["releaseYear"].get<unsigned int>();
                 if ( a->releaseYear() != releaseYear )
                     return false;
             }
-            if ( expectedAlbum.HasMember( "nbDiscs" ) )
+            if ( expectedAlbum.contains( "nbDiscs" ) )
             {
-                const auto nbDiscs = expectedAlbum["nbDiscs"].GetUint();
+                const auto nbDiscs = expectedAlbum["nbDiscs"].get<unsigned int>();
                 if ( a->nbDiscs() != nbDiscs )
                     return false;
             }
@@ -748,47 +748,47 @@ void Tests::checkAlbums( const rapidjson::Value& expectedAlbums, std::vector<Alb
     }
 }
 
-void Tests::checkArtists(const rapidjson::Value& expectedArtists, std::vector<ArtistPtr> artists)
+void Tests::checkArtists(const nlohmann::json& expectedArtists, std::vector<ArtistPtr> artists)
 {
-    ASSERT_TRUE( expectedArtists.IsArray() );
-    ASSERT_EQ( expectedArtists.Size(), artists.size() );
-    for ( auto i = 0u; i < expectedArtists.Size(); ++i )
+    ASSERT_TRUE( expectedArtists.is_array() );
+    ASSERT_EQ( expectedArtists.size(), artists.size() );
+    for ( auto i = 0u; i < expectedArtists.size(); ++i )
     {
         const auto& expectedArtist = expectedArtists[i];
         auto it = std::find_if( begin( artists ), end( artists ), [&expectedArtist, this](const ArtistPtr& artist) {
-            if ( expectedArtist.HasMember( "name" ) )
+            if ( expectedArtist.contains( "name" ) )
             {
-                if ( strcasecmp( expectedArtist["name"].GetString(), artist->name().c_str() ) != 0 )
+                if ( strcasecmp( expectedArtist["name"].get<std::string>().c_str(), artist->name().c_str() ) != 0 )
                     return false;
             }
-            if ( expectedArtist.HasMember( "id" ) )
+            if ( expectedArtist.contains( "id" ) )
             {
-                if ( expectedArtist["id"].GetUint() != artist->id() )
+                if ( expectedArtist["id"].get<unsigned int>() != artist->id() )
                     return false;
             }
-            if ( expectedArtist.HasMember( "nbAlbums" ) )
+            if ( expectedArtist.contains( "nbAlbums" ) )
             {
-                if ( artist->nbAlbums() != expectedArtist["nbAlbums"].GetUint() )
+                if ( artist->nbAlbums() != expectedArtist["nbAlbums"].get<unsigned int>() )
                     return false;
             }
-            if ( expectedArtist.HasMember( "albums" ) )
+            if ( expectedArtist.contains( "albums" ) )
             {
                 auto albums = artist->albums( nullptr )->all();
                 checkAlbums( expectedArtist["albums"], albums );
             }
-            if ( expectedArtist.HasMember( "nbTracks" ) )
+            if ( expectedArtist.contains( "nbTracks" ) )
             {
-                auto expectedNbTracks = expectedArtist["nbTracks"].GetUint();
+                auto expectedNbTracks = expectedArtist["nbTracks"].get<unsigned int>();
                 auto tracks = artist->tracks( nullptr )->all();
                 if ( expectedNbTracks != tracks.size() )
                     return false;
                 if ( expectedNbTracks != artist->nbTracks() )
                     return false;
             }
-            if ( expectedArtist.HasMember( "hasArtwork" ) )
+            if ( expectedArtist.contains( "hasArtwork" ) )
             {
                 auto artwork = artist->thumbnailMrl( ThumbnailSizeType::Thumbnail );
-                if ( artwork.empty() == expectedArtist["hasArtwork"].GetBool() ||
+                if ( artwork.empty() == expectedArtist["hasArtwork"].get<bool>() ||
                      artwork.compare( 0, 13, "attachment://" ) == 0 )
                     return false;
             }
@@ -798,45 +798,45 @@ void Tests::checkArtists(const rapidjson::Value& expectedArtists, std::vector<Ar
     }
 }
 
-void Tests::checkAlbumTracks( const IAlbum* album, const std::vector<MediaPtr>& tracks, const rapidjson::Value& expectedTracks, bool& found ) const
+void Tests::checkAlbumTracks( const IAlbum* album, const std::vector<MediaPtr>& tracks, const nlohmann::json& expectedTracks, bool& found ) const
 {
     found = false;
     // Don't mandate all tracks to be defined
-    for ( auto i = 0u; i < expectedTracks.Size(); ++i )
+    for ( auto i = 0u; i < expectedTracks.size(); ++i )
     {
         const auto& expectedTrack = expectedTracks[i];
-        ASSERT_TRUE( expectedTrack.HasMember( "title" ) );
-        auto expectedTitle = expectedTrack["title"].GetString();
+        ASSERT_TRUE( expectedTrack.contains( "title" ) );
+        auto expectedTitle = expectedTrack["title"].get<std::string>();
         auto it = std::find_if( begin( tracks ), end( tracks ), [expectedTitle](const MediaPtr& media) {
-            return strcasecmp( expectedTitle, media->title().c_str() ) == 0;
+            return strcasecmp( expectedTitle.c_str(), media->title().c_str() ) == 0;
         });
         if ( it == end( tracks ) )
             return ;
         const auto track = *it;
         ASSERT_NE( nullptr, track );
-        if ( expectedTrack.HasMember( "number" ) )
+        if ( expectedTrack.contains( "number" ) )
         {
-            if ( expectedTrack["number"].GetUint() != track->trackNumber() )
+            if ( expectedTrack["number"].get<unsigned int>() != track->trackNumber() )
                 return ;
         }
-        if ( expectedTrack.HasMember( "artist" ) )
+        if ( expectedTrack.contains( "artist" ) )
         {
             auto artist = track->artist();
             if ( artist == nullptr )
                 return ;
-            if ( strlen( expectedTrack["artist"].GetString() ) == 0 &&
+            if ( expectedTrack["artist"].get<std::string>().empty() &&
                  artist->id() != UnknownArtistID )
                 return ;
-            else if ( strcasecmp( expectedTrack["artist"].GetString(), artist->name().c_str() ) != 0 )
+            else if ( strcasecmp( expectedTrack["artist"].get<std::string>().c_str(), artist->name().c_str() ) != 0 )
                 return ;
         }
-        if ( expectedTrack.HasMember( "genre" ) )
+        if ( expectedTrack.contains( "genre" ) )
         {
             auto genre = track->genre();
-            if ( genre == nullptr || strcasecmp( expectedTrack["genre"].GetString(), genre->name().c_str() ) != 0 )
+            if ( genre == nullptr || strcasecmp( expectedTrack["genre"].get<std::string>().c_str(), genre->name().c_str() ) != 0 )
                 return ;
         }
-        if ( expectedTrack.HasMember( "releaseYear" ) )
+        if ( expectedTrack.contains( "releaseYear" ) )
         {
             auto releaseDate = track->releaseDate();
             unsigned int releaseYear = 0;
@@ -846,17 +846,17 @@ void Tests::checkAlbumTracks( const IAlbum* album, const std::vector<MediaPtr>& 
                 gmtime_r(&releaseDate, &t);
                 releaseYear = t.tm_year + 1900u;
             }
-            if ( releaseYear != expectedTrack["releaseYear"].GetUint() )
+            if ( releaseYear != expectedTrack["releaseYear"].get<unsigned int>() )
                 return;
         }
-        if ( expectedTrack.HasMember( "cd" ) )
+        if ( expectedTrack.contains( "cd" ) )
         {
-            if ( expectedTrack["cd"].GetUint() != track->discNumber() )
+            if ( expectedTrack["cd"].get<unsigned int>() != track->discNumber() )
                 return;
         }
-        if ( expectedTrack.HasMember( "hasArtwork" ) )
+        if ( expectedTrack.contains( "hasArtwork" ) )
         {
-            ASSERT_EQ( expectedTrack["hasArtwork"].GetBool(),
+            ASSERT_EQ( expectedTrack["hasArtwork"].get<bool>(),
                        track->thumbnailMrl( ThumbnailSizeType::Thumbnail ).empty() == false );
             ASSERT_TRUE( track->thumbnailMrl( ThumbnailSizeType::Thumbnail )
                                     .compare(0, 13, "attachment://") != 0 );
@@ -870,26 +870,26 @@ void Tests::checkAlbumTracks( const IAlbum* album, const std::vector<MediaPtr>& 
     found = true;
 }
 
-void Tests::checkShows(const rapidjson::Value& expectedShows, std::vector<ShowPtr> shows)
+void Tests::checkShows(const nlohmann::json& expectedShows, std::vector<ShowPtr> shows)
 {
-    for ( auto i = 0u; i < expectedShows.Size(); ++i )
+    for ( auto i = 0u; i < expectedShows.size(); ++i )
     {
         auto& expectedShow = expectedShows[i];
-        ASSERT_TRUE( expectedShow.HasMember( "name" ) );
-        auto showName = expectedShow["name"].GetString();
+        ASSERT_TRUE( expectedShow.contains( "name" ) );
+        auto showName = expectedShow["name"].get<std::string>();
         auto showIt = std::find_if( cbegin( shows ), cend( shows ),
                                   [showName]( const ShowPtr& s ) {
-            if ( strlen( showName ) == 0 )
+            if ( showName.empty() )
                 return s->id() == UnknownShowID;
             return s->title() == showName;
         });
         ASSERT_TRUE( showIt != cend( shows ) );
         auto show = *showIt;
-        if ( expectedShow.HasMember( "nbEpisodes" ) == true )
+        if ( expectedShow.contains( "nbEpisodes" ) == true )
         {
-            ASSERT_EQ( expectedShow["nbEpisodes"].GetUint(), show->nbEpisodes() );
+            ASSERT_EQ( expectedShow["nbEpisodes"].get<unsigned int>(), show->nbEpisodes() );
         }
-        if ( expectedShow.HasMember( "episodes" ) == true )
+        if ( expectedShow.contains( "episodes" ) == true )
         {
             auto episodes = show->episodes( nullptr )->all();
             ASSERT_FALSE( episodes.empty() );
@@ -898,16 +898,16 @@ void Tests::checkShows(const rapidjson::Value& expectedShows, std::vector<ShowPt
     }
 }
 
-void Tests::checkShowEpisodes( const rapidjson::Value& expectedEpisodes,
+void Tests::checkShowEpisodes( const nlohmann::json& expectedEpisodes,
                                std::vector<MediaPtr> episodes )
 {
-    for ( auto i = 0u; i < expectedEpisodes.Size(); ++i )
+    for ( auto i = 0u; i < expectedEpisodes.size(); ++i )
     {
         auto& expectedEpisode = expectedEpisodes[i];
-        ASSERT_TRUE( expectedEpisode.HasMember( "seasonId" ) );
-        ASSERT_TRUE( expectedEpisode.HasMember( "episodeId" ) );
-        auto seasonId = expectedEpisode["seasonId"].GetUint();
-        auto episodeId = expectedEpisode["episodeId"].GetUint();
+        ASSERT_TRUE( expectedEpisode.contains( "seasonId" ) );
+        ASSERT_TRUE( expectedEpisode.contains( "episodeId" ) );
+        auto seasonId = expectedEpisode["seasonId"].get<unsigned int>();
+        auto episodeId = expectedEpisode["episodeId"].get<unsigned int>();
         auto episodeIt = std::find_if( cbegin( episodes ), cend( episodes ),
                                        [seasonId, episodeId](const MediaPtr m) {
             auto showEp = m->showEpisode();
@@ -918,42 +918,42 @@ void Tests::checkShowEpisodes( const rapidjson::Value& expectedEpisodes,
         ASSERT_TRUE( episodeIt != cend( episodes ) );
         auto media = *episodeIt;
         auto showEp = media->showEpisode();
-        if ( expectedEpisode.HasMember( "title" ) == true )
+        if ( expectedEpisode.contains( "title" ) == true )
         {
-            ASSERT_EQ( expectedEpisode["title"].GetString(), showEp->title() );
+            ASSERT_EQ( expectedEpisode["title"].get<std::string>(), showEp->title() );
         }
-        if ( expectedEpisode.HasMember( "mediaTitle" ) == true )
+        if ( expectedEpisode.contains( "mediaTitle" ) == true )
         {
-            ASSERT_EQ( expectedEpisode["mediaTitle"].GetString(), media->title() );
+            ASSERT_EQ( expectedEpisode["mediaTitle"].get<std::string>(), media->title() );
         }
     }
 }
 
-void Tests::checkMediaGroups( const rapidjson::Value &expectedMediaGroups,
+void Tests::checkMediaGroups( const nlohmann::json &expectedMediaGroups,
                               std::vector<MediaGroupPtr> mediaGroups)
 {
-    ASSERT_EQ( expectedMediaGroups.Size(), mediaGroups.size() );
-    for ( auto i = 0u; i < expectedMediaGroups.Size(); ++i )
+    ASSERT_EQ( expectedMediaGroups.size(), mediaGroups.size() );
+    for ( auto i = 0u; i < expectedMediaGroups.size(); ++i )
     {
         auto& expectedGroup = expectedMediaGroups[i];
-        ASSERT_TRUE( expectedGroup.HasMember( "name" ) );
+        ASSERT_TRUE( expectedGroup.contains( "name" ) );
         auto it = std::find_if( cbegin( mediaGroups ), cend( mediaGroups ),
                                 [&expectedGroup]( const MediaGroupPtr grp ) {
-            return strcasecmp( grp->name().c_str(), expectedGroup["name"].GetString() ) == 0;
+            return strcasecmp( grp->name().c_str(), expectedGroup["name"].get<std::string>().c_str() ) == 0;
         });
         ASSERT_TRUE( cend( mediaGroups ) != it );
         auto group = *it;
-        if ( expectedGroup.HasMember( "nbAudio" ) )
+        if ( expectedGroup.contains( "nbAudio" ) )
         {
-            ASSERT_EQ( expectedGroup["nbAudio"].GetUint(), group->nbPresentAudio() );
+            ASSERT_EQ( expectedGroup["nbAudio"].get<unsigned int>(), group->nbPresentAudio() );
         }
-        if ( expectedGroup.HasMember( "nbVideo" ) )
+        if ( expectedGroup.contains( "nbVideo" ) )
         {
-            ASSERT_EQ( expectedGroup["nbVideo"].GetUint(), group->nbPresentVideo() );
+            ASSERT_EQ( expectedGroup["nbVideo"].get<unsigned int>(), group->nbPresentVideo() );
         }
-        if ( expectedGroup.HasMember( "nbUnknown" ) )
+        if ( expectedGroup.contains( "nbUnknown" ) )
         {
-            ASSERT_EQ( expectedGroup["nbUnknown"].GetUint(), group->nbPresentUnknown() );
+            ASSERT_EQ( expectedGroup["nbUnknown"].get<unsigned int>(), group->nbPresentUnknown() );
         }
     }
 }

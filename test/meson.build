@@ -5,12 +5,8 @@ if get_option('fuzz')
 else
   subdir('unittest')
 
-  rapidjson_dep = dependency('RapidJSON', required: false)
-  if rapidjson_dep.found()
-    subdir('samples')
-  else
-    warning('RapidJSON not found, disabling functional tests.')
-  endif
+  json_dep = dependency('nlohmann_json', required: true)
+  subdir('samples')
 
   subdir('discoverer')
   subdir('sqlite_load')

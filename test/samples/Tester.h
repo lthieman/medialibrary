@@ -25,7 +25,7 @@
 
 #include <condition_variable>
 #include <mutex>
-#include <rapidjson/document.h>
+#include <nlohmann/json.hpp>
 
 #include "common/Tests.h"
 #include "common/util.h"
@@ -113,9 +113,9 @@ struct Tests
     std::unique_ptr<MockCallback> m_cb;
     std::unique_ptr<IMediaLibrary> m_ml;
 
-    rapidjson::Document doc;
-    rapidjson::GenericValue<rapidjson::UTF8<>> input;
-    rapidjson::GenericValue<rapidjson::UTF8<>> subscriptions;
+    nlohmann::json doc;
+    nlohmann::json input;
+    nlohmann::json subscriptions;
 
     static const std::string Directory;
 
@@ -126,20 +126,20 @@ struct Tests
     void addSubscription( IService::Type s, std::string mrl );
     void runChecks();
 
-    void checkVideoTracks( const rapidjson::Value& expectedTracks, const std::vector<VideoTrackPtr>& tracks );
-    void checkAudioTracks(const rapidjson::Value& expectedTracks, const std::vector<AudioTrackPtr>& tracks );
-    void checkSubtitleTracks( const rapidjson::Value& expectedTracks, const std::vector<SubtitleTrackPtr>& tracks );
-    void checkMedias( const rapidjson::Value& expectedMedias );
-    void checkPlaylists( const rapidjson::Value& expectedPlaylists, std::vector<PlaylistPtr> playlists );
-    void checkAlbums(const rapidjson::Value& expectedAlbums, std::vector<AlbumPtr> albums);
-    void checkArtists( const rapidjson::Value& expectedArtists, std::vector<ArtistPtr> artists );
-    void checkAlbumTracks(const IAlbum* album, const std::vector<MediaPtr>& tracks, const rapidjson::Value& expectedTracks , bool& found) const;
-    void checkShows( const rapidjson::Value& expectedShows, std::vector<ShowPtr> shows );
-    void checkShowEpisodes( const rapidjson::Value& expectedEpisodes, std::vector<MediaPtr> episodes );
-    void checkMediaGroups( const rapidjson::Value& expectedMediaGroups,
+    void checkVideoTracks( const nlohmann::json& expectedTracks, const std::vector<VideoTrackPtr>& tracks );
+    void checkAudioTracks(const nlohmann::json& expectedTracks, const std::vector<AudioTrackPtr>& tracks );
+    void checkSubtitleTracks( const nlohmann::json& expectedTracks, const std::vector<SubtitleTrackPtr>& tracks );
+    void checkMedias( const nlohmann::json& expectedMedias );
+    void checkPlaylists( const nlohmann::json& expectedPlaylists, std::vector<PlaylistPtr> playlists );
+    void checkAlbums(const nlohmann::json& expectedAlbums, std::vector<AlbumPtr> albums);
+    void checkArtists( const nlohmann::json& expectedArtists, std::vector<ArtistPtr> artists );
+    void checkAlbumTracks(const IAlbum* album, const std::vector<MediaPtr>& tracks, const nlohmann::json& expectedTracks , bool& found) const;
+    void checkShows( const nlohmann::json& expectedShows, std::vector<ShowPtr> shows );
+    void checkShowEpisodes( const nlohmann::json& expectedEpisodes, std::vector<MediaPtr> episodes );
+    void checkMediaGroups( const nlohmann::json& expectedMediaGroups,
                            std::vector<MediaGroupPtr> mediaGroups );
-    void checkMediaFiles( const IMedia* media, const rapidjson::Value &expectedFiles );
-    void checkSubscriptions( const rapidjson::Value& expectedSubscriptions,
+    void checkMediaFiles( const IMedia* media, const nlohmann::json &expectedFiles );
+    void checkSubscriptions( const nlohmann::json& expectedSubscriptions,
                              std::vector<SubscriptionPtr> subscriptions );
 
 protected:

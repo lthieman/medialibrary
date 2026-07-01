@@ -12,7 +12,7 @@ If you want to disable libvlc, you can do so by passing `-Dlibvlc=disabled` to m
 * libvlcpp (available as a git submodule)
 * libsqlite3 (>= 3.33.0)
 * libjpeg (only when using libvlc 3)
-* rapidjson when building the functional tests
+* nlohmann/json when building the functional tests
 
 ### Tools
 

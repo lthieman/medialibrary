@@ -49,27 +49,27 @@ static void ParseTwice( Tests* T )
 
     T->runChecks();
 
-    if ( T->input.IsArray() )
+    if ( T->input.is_array() )
     {
-        T->m_cb->prepareForRemoval( T->input.Size() );
-        for ( auto i = 0u; i < T->input.Size(); ++i )
+        T->m_cb->prepareForRemoval( T->input.size() );
+        for ( auto i = 0u; i < T->input.size(); ++i )
         {
-            auto samplesDir = Tests::Directory + "samples/" + T->input[i].GetString();
+            auto samplesDir = Tests::Directory + "samples/" + T->input[i].get<std::string>();
             samplesDir = utils::fs::toAbsolute( samplesDir );
             T->m_ml->removeRoot( utils::file::toMrl( samplesDir ) );
         }
         ASSERT_TRUE( T->m_cb->waitForRemovalComplete() );
         T->m_cb->reinit();
-        for ( auto i = 0u; i < T->input.Size(); ++i )
+        for ( auto i = 0u; i < T->input.size(); ++i )
         {
-            auto samplesDir = Tests::Directory + "samples/" + T->input[i].GetString();
+            auto samplesDir = Tests::Directory + "samples/" + T->input[i].get<std::string>();
             samplesDir = utils::fs::toAbsolute( samplesDir );
             T->m_ml->discover( utils::file::toMrl( samplesDir ) );
         }
     }
     else
 
-    if ( T->subscriptions.IsArray() )
+    if ( T->subscriptions.is_array() )
     {
         auto service = T->m_ml->service( IService::Type::Podcast );
         auto subscriptions = service->subscriptions( nullptr )->all();
@@ -77,12 +77,12 @@ static void ParseTwice( Tests* T )
             T->m_ml->removeSubscription( c->id() );
         /* Ensure we don't wait for a discovery that will not come */
         T->m_cb->onDiscoveryCompleted();
-        for ( auto i = 0u; i < T->subscriptions.Size(); ++i )
+        for ( auto i = 0u; i < T->subscriptions.size(); ++i )
         {
             auto& sub = T->subscriptions[i];
-            ASSERT_TRUE( sub.HasMember( "service" ) && sub.HasMember( "mrl" ) );
-            T->addSubscription( static_cast<IService::Type>( sub["service"].GetUint() ),
-                    sub["mrl"].GetString() );
+            ASSERT_TRUE( sub.contains( "service" ) && sub.contains( "mrl" ) );
+            T->addSubscription( static_cast<IService::Type>( sub["service"].get<unsigned int>() ),
+                    sub["mrl"].get<std::string>() );
         }
     }
 

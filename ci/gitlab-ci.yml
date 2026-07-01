@@ -264,6 +264,7 @@ gen-coverage:
     - >
       gcovr --add-tracefile '*.cov.json'
       -e "$CI_PROJECT_DIR/subprojects/libvlcpp"
+      -e "$CI_PROJECT_DIR/subprojects/nlohmann_json"
       -e "$CI_PROJECT_DIR/test"
       -e "$CI_PROJECT_DIR/src/database/SqliteErrors.h"
       -e "$CI_PROJECT_DIR/src/database/SqliteErrors.cpp"
