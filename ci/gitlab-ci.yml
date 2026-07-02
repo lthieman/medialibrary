@@ -79,10 +79,16 @@ test:debian:
   allow_failure: true
   stage: test
   variables:
+    # Mitigate the effects of timeouts by capping simultaneous threads, wine
+    # has a lot of runtime overhead for the CI machines.
     MESON_TESTTHREADS: 8
   rules:
     - !reference [.rules:mr-and-default, rules]
   script:
+    # Wine opens a lot of file descriptors. With several tests running in
+    # parallel this exhausts the low default soft limit and errors when loading
+    # DLLs. Raise the soft limit up to the hard limit.
+    - ulimit -n "$(ulimit -Hn)"
     - >
       meson setup
       --cross-file=$MESON_CROSS_FILE
