@@ -32,6 +32,7 @@
 #include "database/SqliteQuery.h"
 #include "utils/Enums.h"
 #include "utils/ModificationsNotifier.h"
+#include "utils/Url.h"
 #include "Deprecated.h"
 
 namespace medialibrary
@@ -172,6 +173,9 @@ bool Genre::shouldUpdateThumbnail( const Thumbnail& oldThumbnail )
 bool Genre::setThumbnail( const std::string& mrl, ThumbnailSizeType sizeType,
                           bool takeOwnership )
 {
+    if ( takeOwnership == true &&
+         utils::url::schemeIs( "file://", mrl ) == false )
+        return false;
     auto thumbnailIdx = Thumbnail::SizeToInt( sizeType );
     auto currentThumbnail = thumbnail( sizeType );
     auto newThumbnail = std::make_shared<Thumbnail>( m_ml, mrl,
@@ -183,12 +187,13 @@ bool Genre::setThumbnail( const std::string& mrl, ThumbnailSizeType sizeType,
     if ( currentThumbnail == nullptr )
         return false;
     m_thumbnails[thumbnailIdx] = std::move( currentThumbnail );
+    bool res = true;
     if ( takeOwnership == true )
-        m_thumbnails[thumbnailIdx]->relocate();
+        res = m_thumbnails[thumbnailIdx]->relocate();
     auto notifier = m_ml->getNotifier();
     if ( notifier != nullptr )
         notifier->notifyGenreModification( m_id );
-    return true;
+    return res;
 }
 
 std::shared_ptr<Thumbnail> Genre::thumbnail( ThumbnailSizeType sizeType ) const
