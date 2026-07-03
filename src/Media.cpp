@@ -1158,6 +1158,9 @@ bool Media::removeThumbnail( ThumbnailSizeType sizeType )
     if ( res == false )
         return false;
     m_thumbnails[Thumbnail::SizeToInt( sizeType )] = nullptr;
+    auto notifier = m_ml->getNotifier();
+    if ( notifier != nullptr )
+        notifier->notifyMediaModification( m_id );
     return true;
 }
 
