@@ -211,8 +211,12 @@ public:
      *
      * @note This function assumes that the thumbnail is valid. Failure records
      * must not be relocated.
+     *
+     * @return true if the thumbnail was successfully relocated and is now owned,
+     *         false if the relocation failed, in which case the thumbnail is
+     *         left untouched (still pointing at its original, non-owned mrl).
      */
-    void relocate();
+    bool relocate();
 
     static std::shared_ptr<Thumbnail>
     updateOrReplace( MediaLibraryPtr ml, std::shared_ptr<Thumbnail> oldThumbnail,
