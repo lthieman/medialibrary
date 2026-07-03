@@ -90,7 +90,10 @@ public:
      * @param mrl The thumbnail mrl
      * @param sizeType The thumbnail size type
      * @param takeOwnership If true, the medialibrary will copy the thumbnail in
-     *                      its thumbnail directory and will manage its lifetime
+     *                      its thumbnail directory and will manage its lifetime.
+     *                      Otherwise it is the application responsibility to ensure
+     *                      the file remains available, or to invalidate the
+     *                      thumbnail if it gets moved.
      * @return true if the thumbnail was successfully overridden, false otherwise.
      */
     virtual bool setThumbnail( const std::string& mrl, ThumbnailSizeType sizeType,
