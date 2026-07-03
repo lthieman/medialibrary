@@ -296,7 +296,7 @@ void Thumbnail::setHash( std::string hash, uint64_t fileSize )
     m_fileSize = fileSize;
 }
 
-void Thumbnail::relocate()
+bool Thumbnail::relocate()
 {
     // There is no point in relocating a failure record.
     assert( status() == ThumbnailStatus::Available );
@@ -316,16 +316,17 @@ void Thumbnail::relocate()
     catch ( const fs::errors::Exception& ex )
     {
         LOG_ERROR( "Failed to relocate thumbnail ", originalMrl, ": ", ex.what() );
-        return;
+        return false;
     }
-    if ( utils::fs::copy( localPath, destPath ) == true )
+    if ( utils::fs::copy( localPath, destPath ) == false )
+        return false;
+    auto destMrl = utils::file::toMrl( destPath );
+    if ( update( destMrl, true ) == false )
     {
-        auto destMrl = utils::file::toMrl( destPath );
-        if ( update( destMrl, true ) == false )
-        {
-            utils::fs::remove( destPath );
-        }
+        utils::fs::remove( destPath );
+        return false;
     }
+    return true;
 }
 
 std::shared_ptr<Thumbnail>
