@@ -492,7 +492,7 @@ public:
     ///
     /// The only query parameter supported for this query for now is to choose
     /// a descending order of the name sorting.
-    virtual Query<ISubscription> linkedSubscriptions( const QueryParameters* ) const = 0;
+    virtual Query<ISubscription> linkedSubscriptions( const QueryParameters* params ) const = 0;
 
     /**
      * @brief description Returns this media description, if available.
