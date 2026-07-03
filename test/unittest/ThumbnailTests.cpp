@@ -32,6 +32,8 @@
 #include "Album.h"
 #include "utils/Filename.h"
 
+#include <fstream>
+
 static void Create( Tests* T )
 {
     std::string mrl = "file:///path/to/thumbnail.png";
@@ -56,6 +58,38 @@ static void MediaSetThumbnail( Tests* T )
     m = T->ml->media( m->id() );
     ASSERT_EQ( m->thumbnailMrl( ThumbnailSizeType::Thumbnail ), mrl );
     ASSERT_EQ( ThumbnailStatus::Available, m->thumbnailStatus( ThumbnailSizeType::Thumbnail ) );
+}
+
+static void TakeOwnership( Tests* T )
+{
+    auto m = std::static_pointer_cast<Media>(
+                T->ml->addMedia( "/path/to/media.mp3", IMedia::Type::Audio ) );
+
+    auto sourcePath = T->ml->thumbnailPath() + "user_provided.jpg";
+    {
+        std::ofstream f{ sourcePath };
+        f << "otter";
+    }
+    auto sourceMrl = utils::file::toMrl( sourcePath );
+
+    auto res = m->setThumbnail( sourceMrl, ThumbnailSizeType::Thumbnail, true );
+    ASSERT_TRUE( res );
+
+    auto t = m->thumbnail( ThumbnailSizeType::Thumbnail );
+    ASSERT_NON_NULL( t );
+    ASSERT_TRUE( t->isOwned() );
+    auto ownedPath = T->ml->thumbnailPath() + std::to_string( t->id() ) + ".jpg";
+    auto ownedMrl = utils::file::toMrl( ownedPath );
+    ASSERT_EQ( ownedMrl, t->mrl() );
+
+    ASSERT_TRUE( std::ifstream{ ownedPath }.good() );
+    ASSERT_TRUE( std::ifstream{ sourcePath }.good() );
+
+    m = T->ml->media( m->id() );
+    t = m->thumbnail( ThumbnailSizeType::Thumbnail );
+    ASSERT_NON_NULL( t );
+    ASSERT_TRUE( t->isOwned() );
+    ASSERT_EQ( ownedMrl, t->mrl() );
 }
 
 static void Update( Tests* T )
@@ -662,6 +696,7 @@ int main( int ac, char **av )
 
     ADD_TEST( Create );
     ADD_TEST( MediaSetThumbnail );
+    ADD_TEST( TakeOwnership );
     ADD_TEST( Update );
     ADD_TEST( MarkFailure );
     ADD_TEST( UnshareMedia );
