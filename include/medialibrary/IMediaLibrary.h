@@ -417,9 +417,9 @@ public:
      * If clearSuggested is false, there are no certain way of knowing if the
      * database is still usable or not.
      */
-    virtual bool onUnhandledException( const char* /* context */,
-                                       const char* /* errMsg */,
-                                       bool /* clearSuggested */ ) { return false; }
+    virtual bool onUnhandledException( const char* context,
+                                       const char* errMsg,
+                                       bool clearSuggested ) { return false; }
     /**
      * @brief onRescanStarted will be invoked when a rescan is started.
      *
@@ -731,10 +731,10 @@ public:
     /**
      * @brief history Fetch the media already played.
      * @param type Filter the history.
-     * @params params Some query parameters, supports what is already supported for media listing.
+     * @param params Some query parameters, supports what is already supported for media listing.
      *         Default sort is descending last play date.
      */
-    virtual Query<IMedia> history( HistoryType, const QueryParameters* params = nullptr ) const = 0;
+    virtual Query<IMedia> history( HistoryType type, const QueryParameters* params = nullptr ) const = 0;
 
     /**
      * @brief audioHistory Fetch the local audio history.
@@ -765,7 +765,7 @@ public:
      * This will clear all history, and also reset any potential playback progress
      * for all media
      */
-    virtual bool clearHistory(HistoryType) = 0;
+    virtual bool clearHistory(HistoryType type) = 0;
 
     /**
      * @brief clearHistoryByMediaType Clear the local playback history for a
@@ -1215,7 +1215,7 @@ public:
     virtual bool setSubscriptionMaxCacheSize( uint64_t maxCacheSize ) = 0;
     /**
      * @brief setMaxCacheSize Sets the maximum overall cache size
-     * @param nbCacheMedia The size the global cache in bytes
+     * @param maxCacheSize The size the global cache in bytes
      * @return true if the change was successful, false otherwise
      */
     virtual bool setMaxCacheSize( uint64_t maxCacheSize ) = 0;
