@@ -37,6 +37,7 @@
 #include "Media.h"
 #include "File.h"
 #include "Folder.h"
+#include "Metadata.h"
 #include "Label.h"
 #include "logging/Logger.h"
 #include "Movie.h"
@@ -1377,6 +1378,7 @@ std::string Media::addRequestJoin( SortingCriteria sort )
     bool artist = false;
     bool album = false;
     bool file = false;
+    bool metadata = false;
 
     switch( sort )
     {
@@ -1406,6 +1408,10 @@ std::string Media::addRequestJoin( SortingCriteria sort )
         case SortingCriteria::TrackNumberAlbumReleaseYear:
             album = true;
             break;
+        case SortingCriteria::Rating:
+            /* Rating is stored as a media metadata (entity_type Media, type Rating) */
+            metadata = true;
+            break;
         default:
             // Unrelated to media requests
             break;
@@ -1424,6 +1430,12 @@ std::string Media::addRequestJoin( SortingCriteria sort )
     }
     if ( file == true )
         req += " LEFT JOIN " + File::Table::Name + " f ON m.id_media = f.media_id ";
+    if ( metadata == true )
+    {
+        req += " LEFT JOIN " + Metadata::Table::Name + " md ON m.id_media = md.id_media"
+               " AND md.entity_type = " + utils::enum_to_string( IMetadata::EntityType::Media ) +
+               " AND md.type = " + utils::enum_to_string( IMedia::MetadataType::Rating ) + " ";
+    }
 
     return req;
 }
@@ -1487,6 +1499,14 @@ std::string Media::sortRequest( SortingCriteria sort, bool desc )
             req += "alb.release_year DESC, m.track_number, m.disc_number";
         else
             req += "alb.release_year, m.track_number, m.disc_number";
+        descAdded = true;
+        break;
+    case SortingCriteria::Rating:
+        // Unrated media (md.value IS NULL) always sort last, regardless of
+        // direction. Within the rated group, sort by the numeric value.
+        req += "(md.value IS NULL) ASC, CAST(md.value AS decimal)";
+        if ( desc )
+            req += " DESC";
         descAdded = true;
         break;
     default:
