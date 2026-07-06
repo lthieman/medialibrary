@@ -1512,6 +1512,40 @@ static void SortByAlbumReleaseDate( Tests* T )
     ASSERT_EQ( m1->id(), tracks[0]->id() );
 }
 
+static void SortByRating( Tests* T )
+{
+    auto m1 = std::static_pointer_cast<Media>( T->ml->addMedia( "media1.mp3", Media::Type::Audio ) );
+    m1->setMetadata( Media::MetadataType::Rating, 20 );
+
+    auto m2 = std::static_pointer_cast<Media>( T->ml->addMedia( "media2.mp3", Media::Type::Audio ) );
+    m2->setMetadata( Media::MetadataType::Rating, 80 );
+
+    auto m3 = std::static_pointer_cast<Media>( T->ml->addMedia( "media3.mp3", Media::Type::Audio ) );
+    m3->setMetadata( Media::MetadataType::Rating, 50 );
+
+    // An unrated media must always sort after rated media, regardless of
+    // direction, thanks to the (md.value IS NULL) ASC primary sort key.
+    auto m4 = std::static_pointer_cast<Media>( T->ml->addMedia( "media4.mp3", Media::Type::Audio ) );
+
+    // Ascending: lowest rated first, unrated last
+    QueryParameters params { SortingCriteria::Rating, false };
+    auto media = T->ml->audioFiles( &params )->all();
+    ASSERT_EQ( 4u, media.size() );
+    ASSERT_EQ( m1->id(), media[0]->id() );
+    ASSERT_EQ( m3->id(), media[1]->id() );
+    ASSERT_EQ( m2->id(), media[2]->id() );
+    ASSERT_EQ( m4->id(), media[3]->id() );
+
+    // Descending: highest rated first, unrated last
+    params.desc = true;
+    media = T->ml->audioFiles( &params )->all();
+    ASSERT_EQ( 4u, media.size() );
+    ASSERT_EQ( m2->id(), media[0]->id() );
+    ASSERT_EQ( m3->id(), media[1]->id() );
+    ASSERT_EQ( m1->id(), media[2]->id() );
+    ASSERT_EQ( m4->id(), media[3]->id() );
+}
+
 static void ForceTitle( Tests* T )
 {
     auto m = std::static_pointer_cast<Media>(
@@ -2005,6 +2039,7 @@ int main( int ac, char** av )
     ADD_TEST( CheckDbModel );
     ADD_TEST( SortByTrackId );
     ADD_TEST( SortByAlbumReleaseDate );
+    ADD_TEST( SortByRating );
     ADD_TEST( ForceTitle );
     ADD_TEST( FetchInProgress );
     ADD_TEST( FetchFromSubscriptions );

@@ -656,6 +656,7 @@ media_tests = [
   'CheckDbModel',
   'SortByTrackId',
   'SortByAlbumReleaseDate',
+  'SortByRating',
   'ForceTitle',
   'FetchInProgress',
   'FetchFromSubscriptions',
