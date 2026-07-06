@@ -101,6 +101,8 @@ enum class SortingCriteria
     LastPlaybackDate,
     // Sort by track Number with albums sorted by their release date
     TrackNumberAlbumReleaseYear,
+    // Sort by user rating (stored as a media metadata of type Rating)
+    Rating,
 };
 
 
