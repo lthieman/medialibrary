@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -100,6 +100,13 @@ std::string fileName(const std::string& filePath)
         return filePath;
     return filePath.substr( pos + 1 );
 }
+
+#ifndef __APPLE__
+std::string displayName( const std::string& )
+{
+    return {};
+}
+#endif
 
 std::string firstFolder( const std::string& path )
 {

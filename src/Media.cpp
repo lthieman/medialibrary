@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -112,7 +112,8 @@ Media::Media( MediaLibraryPtr ml, sqlite::Row& row )
     assert( row.hasRemainingColumns() == false );
 }
 
-Media::Media( MediaLibraryPtr ml, const std::string& title, Type type,
+Media::Media( MediaLibraryPtr ml, const std::string& title,
+              const std::string& fileName, Type type,
               int64_t duration, int64_t deviceId, int64_t folderId )
     : m_ml( ml )
     , m_id( 0 )
@@ -126,8 +127,7 @@ Media::Media( MediaLibraryPtr ml, const std::string& title, Type type,
     , m_insertionDate( time( nullptr ) )
     , m_releaseDate( 0 )
     , m_title( title )
-    // When creating a Media, meta aren't parsed, and therefore, the title is the filename
-    , m_filename( title )
+    , m_filename( fileName )
     , m_isFavorite( false )
     , m_isPresent( true )
     , m_deviceId( deviceId )
@@ -185,11 +185,12 @@ Media::Media( MediaLibraryPtr ml, const std::string& fileName,
 
 std::shared_ptr<Media> Media::create( MediaLibraryPtr ml, Type type,
                                       int64_t deviceId, int64_t folderId,
+                                      const std::string& title,
                                       const std::string& fileName,
                                       int64_t duration )
 {
-    auto self = std::make_shared<Media>( ml, fileName, type, duration, deviceId,
-                                         folderId );
+    auto self = std::make_shared<Media>( ml, title, fileName, type, duration,
+                                         deviceId, folderId );
     static const std::string req = "INSERT INTO " + Media::Table::Name +
             "(type, duration, insertion_date, title, filename, device_id, "
             "folder_id, import_type) "

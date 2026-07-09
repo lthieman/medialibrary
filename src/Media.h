@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -113,12 +113,14 @@ class Media : public IMedia,
         /// \brief Media Construct a discovered media
         /// \param ml A media library instance pointer
         /// \param title The media title
+        /// \param fileName The media's file name
         /// \param type The media type
         /// \param duration The media duration
         /// \param deviceId The device containing this media's ID
         /// \param folderId The folder containing this media's ID
         ///
-        Media( MediaLibraryPtr ml, const std::string& title, Type type,
+        Media( MediaLibraryPtr ml, const std::string& title,
+               const std::string& fileName, Type type,
                int64_t duration, int64_t deviceId, int64_t folderId );
 
         Media( MediaLibraryPtr ml, const std::string& fileName, ImportType type,
@@ -126,6 +128,7 @@ class Media : public IMedia,
 
         static std::shared_ptr<Media> create( MediaLibraryPtr ml, Type type,
                                               int64_t deviceId, int64_t folderId,
+                                              const std::string& title,
                                               const std::string& fileName,
                                               int64_t duration );
         static std::shared_ptr<Media> createExternal( MediaLibraryPtr ml,

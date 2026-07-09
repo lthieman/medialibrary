@@ -107,6 +107,7 @@ if host_machine.system() == 'linux'
     medialib_src += 'filesystem/unix/DeviceLister.cpp'
 elif host_machine.system() == 'darwin'
         medialib_src += 'filesystem/darwin/DeviceLister.mm'
+        medialib_src += 'filesystem/darwin/DisplayName.mm'
 elif host_machine.system() == 'windows'
         medialib_src += 'filesystem/win32/DeviceLister.cpp'
 endif
