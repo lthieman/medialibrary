@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -52,6 +52,7 @@ namespace file
      */
     std::string directoryName( const std::string& directoryPath );
     std::string fileName( const std::string& filePath );
+    std::string displayName( const std::string& mrl );
     std::string firstFolder( const std::string& path );
     std::string removePath( const std::string& fullPath, const std::string& toRemove );
     std::string parentDirectory( const std::string& path );

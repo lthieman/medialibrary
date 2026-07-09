@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -91,7 +91,7 @@ std::shared_ptr<Media> MediaLibraryTester::addFile( std::shared_ptr<fs::IFile> f
 {
     LOG_INFO( "Adding ", fileFs->mrl() );
     auto mptr = Media::create( this, type, parentFolder->deviceId(), parentFolder->id(),
-                               fileFs->name(), -1 );
+                               fileFs->name(), fileFs->name(), -1 );
     if ( mptr == nullptr )
     {
         LOG_ERROR( "Failed to add media ", fileFs->mrl(), " to the media library" );

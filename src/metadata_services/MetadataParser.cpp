@@ -629,7 +629,9 @@ bool MetadataAnalyzer::parseVideoFile( IItem& item ) const
     // Even though the title is usually the same as the filename when dealing
     // with a video file, we might be refreshing that media, and it might already
     // have a title, so let's analyse the filename again instead.
-    auto title = utils::title::sanitize( item.media()->fileName() );
+    auto displayName = utils::file::displayName( item.mrl() );
+    auto title = utils::title::sanitize( displayName.empty()
+                                         ? item.media()->fileName() : displayName );
     auto showInfo = utils::title::analyze( title );
 
     const auto& embeddedThumbnails = item.embeddedThumbnails();
@@ -753,8 +755,11 @@ Status MetadataAnalyzer::createFileAndMedia( IItem& item ) const
     try
     {
         auto folder = static_cast<Folder*>( item.parentFolder().get() );
+        auto posixName = utils::url::decode( utils::file::fileName( mrl ) );
+        auto displayName = utils::file::displayName( mrl );
         m = Media::create( m_ml, mediaType, folder->deviceId(), folder->id(),
-                                utils::url::decode( utils::file::fileName( mrl ) ),
+                                displayName.empty() ? posixName : displayName,
+                                posixName,
                                 item.duration() );
     }
     catch ( const sqlite::errors::ConstraintForeignKey& ex )
@@ -922,7 +927,9 @@ std::tuple<bool, bool> MetadataAnalyzer::refreshMedia( IItem& item ) const
 
     if ( isAudio == false )
     {
-        auto newTitle = utils::title::sanitize( media->fileName() );
+        auto displayName = utils::file::displayName( item.mrl() );
+        auto newTitle = utils::title::sanitize( displayName.empty()
+                                                ? media->fileName() : displayName );
         media->setTitle( newTitle, false );
     }
 
