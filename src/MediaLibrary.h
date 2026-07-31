@@ -279,6 +279,9 @@ public:
     virtual void cacheNewSubscriptionMedia() override;
     virtual bool cacheMedia( MediaPtr media ) override;
     virtual bool removeCachedMedia( MediaPtr media ) override;
+    virtual void pauseCaching() override;
+    virtual void resumeCaching() override;
+    virtual void stopCaching() override;
 
     virtual ServicePtr service( IService::Type type ) const override;
     virtual SubscriptionPtr subscription(uint64_t id) const override;

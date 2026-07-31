@@ -1208,6 +1208,24 @@ public:
     virtual bool removeCachedMedia( MediaPtr media ) = 0;
 
     /**
+     * @brief pauseCaching Stops the cache worker from starting further tasks
+     * @note A task that is already running is *not* interrupted
+     */
+    virtual void pauseCaching() = 0;
+
+    /**
+     * @brief resumeCaching Resumes a cache worker previously paused
+     */
+    virtual void resumeCaching() = 0;
+
+    /**
+     * @brief stopCaching Interrupts the running cache task and discards the
+     *                    queued ones
+     * @note the interrupted media is left uncached and its partial file removed
+     */
+    virtual void stopCaching() = 0;
+
+    /**
      * @brief fitsInSubscriptionCache Checks if the provided media will fit in
      *                                the subscription cache
      * @param m The media to probe

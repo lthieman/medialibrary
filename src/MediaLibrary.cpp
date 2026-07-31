@@ -2720,6 +2720,21 @@ bool MediaLibrary::removeCachedMedia( MediaPtr media )
     return m_cacheWorker.removeCached( std::static_pointer_cast<Media>( media ) );
 }
 
+void MediaLibrary::pauseCaching()
+{
+    m_cacheWorker.pause();
+}
+
+void MediaLibrary::resumeCaching()
+{
+    m_cacheWorker.resume();
+}
+
+void MediaLibrary::stopCaching()
+{
+    m_cacheWorker.stop();
+}
+
 ServicePtr MediaLibrary::service( IService::Type type ) const
 {
     return Service::fetch( this, type );
