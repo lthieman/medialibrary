@@ -218,35 +218,34 @@ void CacheWorker::run()
     LOG_DEBUG( "Terminating cache worker" );
 }
 
-uint64_t CacheWorker::doCache( std::shared_ptr<Media> m, Subscription* s,
-                               IFile::CacheType cacheType )
+bool CacheWorker::doCache( std::shared_ptr<Media> m, Subscription* s,
+                           IFile::CacheType cacheType )
 {
     auto f = std::static_pointer_cast<File>( m->mainFile() );
     if ( f == nullptr )
     {
         assert( !"No main file for the media" );
-        return 0;
+        return false;
     }
     if ( f->type() == IFile::Type::Cache )
     {
         assert( !"Media was already cached" );
-        return 0;
+        return false;
     }
     LOG_DEBUG( "Attempting to ", ( cacheType == IFile::CacheType::Automatic ?
                  "automatically" : "manually" ), " cache file at ", f->mrl() );
     if ( evictIfNeeded( *f, s, cacheType ) == false )
     {
         LOG_DEBUG( "Failed to evict media from cache, can't cache ", f->mrl() );
-        return 0;
+        return false;
     }
     auto cachedPath = m_ml->cachePath() + f->cachedFileName();
     if ( m_cacher->cache( f->mrl(), cachedPath ) == false )
-        return 0;
+        return false;
     auto fileSize = f->size();
     if ( fileSize == 0 )
         fileSize = utils::fs::fileSize( cachedPath );
-    m->cache( utils::file::toMrl( cachedPath ), cacheType, fileSize );
-    return f->size();
+    return m->cache( utils::file::toMrl( cachedPath ), cacheType, fileSize );
 }
 
 bool CacheWorker::removeFromCache( const std::string& mrl )
@@ -256,18 +255,18 @@ bool CacheWorker::removeFromCache( const std::string& mrl )
     return utils::fs::remove( path );
 }
 
-void CacheWorker::doUncache( std::shared_ptr<Media> m )
+bool CacheWorker::doUncache( std::shared_ptr<Media> m )
 {
     auto f = std::static_pointer_cast<File>( m->mainFile() );
     if ( f == nullptr || f->type() != IFile::Type::Cache )
     {
         assert( !"The media has no cached file" );
-        return;
+        return false;
     }
     const auto& mrl = f->mrl();
     if ( removeFromCache( mrl ) == false )
-        return;
-    m->removeCached();
+        return false;
+    return m->removeCached();
 }
 
 void CacheWorker::doSubscriptionCache()

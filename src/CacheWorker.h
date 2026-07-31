@@ -66,9 +66,9 @@ public:
 
 private:
     void run();
-    uint64_t doCache( std::shared_ptr<Media> m, Subscription* s,
-                      IFile::CacheType cacheType );
-    void doUncache( std::shared_ptr<Media> m );
+    bool doCache( std::shared_ptr<Media> m, Subscription* s,
+                  IFile::CacheType cacheType );
+    bool doUncache( std::shared_ptr<Media> m );
     void doSubscriptionCache();
     void checkCache();
     bool removeFromCache( const std::string& mrl );
