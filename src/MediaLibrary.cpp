@@ -2706,6 +2706,20 @@ void MediaLibrary::cacheNewSubscriptionMedia()
     m_cacheWorker.cacheSubscriptions();
 }
 
+bool MediaLibrary::cacheMedia( MediaPtr media )
+{
+    if ( media == nullptr )
+        return false;
+    return m_cacheWorker.cacheMedia( std::static_pointer_cast<Media>( media ) );
+}
+
+bool MediaLibrary::removeCachedMedia( MediaPtr media )
+{
+    if ( media == nullptr )
+        return false;
+    return m_cacheWorker.removeCached( std::static_pointer_cast<Media>( media ) );
+}
+
 ServicePtr MediaLibrary::service( IService::Type type ) const
 {
     return Service::fetch( this, type );

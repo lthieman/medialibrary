@@ -1190,6 +1190,24 @@ public:
     virtual void cacheNewSubscriptionMedia() = 0;
 
     /**
+     * @brief cacheMedia Queues a cache request for a single media
+     * @param media The media to cache
+     * @return true if the request was queued, false otherwise
+     *
+     * This is the on demand counterpart of cacheNewSubscriptionMedia
+     *
+     * Caching an already cached media is a no-op and returns true.
+     */
+    virtual bool cacheMedia( MediaPtr media ) = 0;
+
+    /**
+     * @brief removeCachedMedia Queues the removal of a media's cached copy
+     * @param media The media to remove from the cache
+     * @return true if the request was queued, false otherwise
+     */
+    virtual bool removeCachedMedia( MediaPtr media ) = 0;
+
+    /**
      * @brief fitsInSubscriptionCache Checks if the provided media will fit in
      *                                the subscription cache
      * @param m The media to probe

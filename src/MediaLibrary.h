@@ -277,6 +277,8 @@ public:
     virtual bool fitsInSubscriptionCache( const IMedia& m ) const override;
 
     virtual void cacheNewSubscriptionMedia() override;
+    virtual bool cacheMedia( MediaPtr media ) override;
+    virtual bool removeCachedMedia( MediaPtr media ) override;
 
     virtual ServicePtr service( IService::Type type ) const override;
     virtual SubscriptionPtr subscription(uint64_t id) const override;
