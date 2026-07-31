@@ -209,11 +209,23 @@ void CacheWorker::run()
             m_tasks.pop();
         }
         if ( t.m == nullptr )
+        {
             doSubscriptionCache();
-        else if ( t.cache == true )
-            doCache( std::move( t.m ), nullptr, File::CacheType::Manual );
+            continue;
+        }
+
+        auto mediaId = t.m->id();
+        if ( cb != nullptr )
+            cb->onMediaCacheStarted( mediaId );
+
+        bool cached;
+        if ( t.cache == true )
+            cached = doCache( std::move( t.m ), nullptr, File::CacheType::Manual );
         else
-            doUncache( std::move( t.m ) );
+            cached = doUncache( std::move( t.m ) ) == false;
+
+        if ( cb != nullptr )
+            cb->onMediaCacheCompleted( mediaId, cached );
     }
     LOG_DEBUG( "Terminating cache worker" );
 }

@@ -457,6 +457,29 @@ public:
      *             some media and/or subscriptions are being cached.
      */
     virtual void onCacheIdleChanged( bool idle ) = 0;
+
+    /**
+     * @brief onMediaCacheStarted Invoked when the cache worker starts operating
+     *                            on a media queued through cacheMedia() or
+     *                            removeCachedMedia()
+     * @param mediaId The media being cached or uncached
+     *
+     * This is not invoked for media cached automatically as part of a
+     * subscription; see onSubscriptionCacheUpdated for those.
+     */
+    virtual void onMediaCacheStarted( int64_t mediaId ) = 0;
+
+    /**
+     * @brief onMediaCacheCompleted Invoked once the cache worker is done
+     *                              operating on a media
+     * @param mediaId The media that was cached or uncached
+     * @param cached true if the media is cached now, false otherwise
+     *
+     * Every onMediaCacheStarted is followed by exactly one of these. \c cached
+     * reflects the resulting state, not whether the operation succeeded: a
+     * failed cache and a successful uncache both report false.
+     */
+    virtual void onMediaCacheCompleted( int64_t mediaId, bool cached ) = 0;
 };
 
 class IMediaLibrary
