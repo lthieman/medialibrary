@@ -44,6 +44,7 @@ CacheWorker::CacheWorker( MediaLibrary* ml )
     : m_ml( ml )
     , m_paused( false )
     , m_run( true )
+    , m_stopping( false )
 {
 }
 
@@ -65,6 +66,11 @@ bool CacheWorker::queueTask( std::shared_ptr<Media> m, bool cache )
     if ( m_cacher == nullptr )
     {
         LOG_WARN( "Cache implementation not provided" );
+        return false;
+    }
+    if ( m_stopping == true )
+    {
+        LOG_DEBUG( "Cache worker is stopping, dropping task" );
         return false;
     }
 
@@ -131,9 +137,15 @@ void CacheWorker::stop()
         if ( m_thread.joinable() == false )
             return;
         m_run = false;
+        m_stopping = true;
         m_cond.notify_one();
     }
     m_thread.join();
+
+    std::lock_guard<compat::Mutex> lock{ m_mutex };
+    std::queue<Task>{}.swap( m_tasks );
+    m_run = true;
+    m_stopping = false;
 }
 
 uint64_t CacheWorker::cacheSize() const

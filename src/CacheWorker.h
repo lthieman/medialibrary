@@ -85,6 +85,7 @@ private:
     std::queue<Task> m_tasks;
     bool m_paused;
     bool m_run;
+    bool m_stopping;
     std::shared_ptr<ICacher> m_cacher;
 
     std::atomic_uint64_t m_cacheSize;
