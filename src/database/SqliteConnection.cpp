@@ -82,6 +82,15 @@ Connection::Handle Connection::handle()
     auto it = m_conns.find( compat::this_thread::get_id() );
     if ( it != end( m_conns ) )
         return it->second.get();
+    
+#ifndef SQLITE_OMIT_COMPILEOPTION_DIAGS
+    if ( !sqlite3_compileoption_used( "ENABLE_FTS3" ) )
+    {
+        LOG_ERROR( "sqlite is not compiled with FTS3!" );
+        errors::mapToException( "<sqlite not compiled with FTS3>", "", SQLITE_ERROR );
+    }
+#endif
+
     sqlite3* dbConnection;
     auto flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOMUTEX;
     if ( m_conns.empty() == true )
