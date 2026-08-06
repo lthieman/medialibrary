@@ -93,6 +93,7 @@ test:debian:
       meson setup
       --cross-file=$MESON_CROSS_FILE
       -Dpkg_config_path=/prefix/lib/pkgconfig
+      --errorlogs
       $MESON_SETUP_ARGS
       build
     - cd build && ninja
