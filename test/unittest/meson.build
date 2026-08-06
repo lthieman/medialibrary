@@ -961,7 +961,7 @@ subscription_episode_test_exe = executable('subscription_episode_tests', 'Subscr
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
