@@ -12,7 +12,7 @@ common_test_code = static_library('common_test_code',
     'mocks/filesystem/MockFile.cpp',
   ],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
 )
 
 common_test_objs = common_test_code.extract_all_objects(recursive: false)
@@ -21,7 +21,7 @@ album_test_exe = executable('album_tests', 'AlbumTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -70,7 +70,7 @@ device_fs_test_exe = executable('device_fs_tests', 'DeviceFsTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep, threads_dep],
+  dependencies: [sqlite3_dep, threads_dep],
   build_by_default: false,
 )
 
@@ -105,7 +105,7 @@ device_test_exe = executable('device_tests', 'DeviceTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -134,7 +134,7 @@ album_track_test_exe = executable('album_track_tests', 'AlbumTrackTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -147,7 +147,7 @@ misc_test_exe = executable('misc_tests', 'MiscTests.cpp',
   link_with: [medialib],
   cpp_args: '-DSRC_DIR="' + meson.project_source_root() + '"',
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -179,7 +179,7 @@ db_model_test_exe = executable('db_model_tests', 'DbModelTests.cpp',
   link_with: [medialib],
   cpp_args: '-DSRC_DIR="' + meson.project_source_root() + '"',
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -221,7 +221,7 @@ artist_test_exe = executable('artist_tests', 'ArtistTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -266,7 +266,7 @@ audio_track_test_exe = executable('audio_track_tests', 'AudioTrackTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -287,7 +287,7 @@ bookmark_test_exe = executable('bookmark_tests', 'BookmarkTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -317,7 +317,7 @@ chapter_test_exe = executable('chapter_tests', 'ChapterTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -335,7 +335,7 @@ discoverer_test_exe = executable('discoverer_tests', 'DiscovererTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -357,7 +357,7 @@ file_test_exe = executable('file_tests', 'FileTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -381,7 +381,7 @@ folder_test_exe = executable('folder_tests', 'FolderTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep, threads_dep],
+  dependencies: [sqlite3_dep, threads_dep],
   build_by_default: false,
 )
 
@@ -440,7 +440,7 @@ fs_utils_test_exe = executable('fs_utils_tests', 'FsUtilsTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -466,7 +466,7 @@ genre_test_exe = executable('genre_tests', 'GenreTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -501,7 +501,7 @@ label_test_exe = executable('label_tests', 'LabelTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -521,7 +521,7 @@ media_group_test_exe = executable('media_groups_tests', 'MediaGroupTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -578,7 +578,7 @@ fetch_media_test_exe = executable('fetch_media_tests', 'FetchMediaTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep, threads_dep],
+  dependencies: [sqlite3_dep, threads_dep],
   build_by_default: false,
 )
 
@@ -596,7 +596,7 @@ media_test_exe = executable('media_tests', 'MediaTests.cpp',
   link_with: [medialib],
   objects: common_test_objs,
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep, threads_dep],
+  dependencies: [sqlite3_dep, threads_dep],
   build_by_default: false,
 )
 
@@ -680,7 +680,7 @@ movie_test_exe = executable('movie_tests', 'MovieTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -705,7 +705,7 @@ playlist_test_exe = executable('playlist_tests', 'PlaylistTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -760,7 +760,7 @@ removal_notifier_test_exe = executable('removal_notifier_tests', 'RemovalNotifie
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep, threads_dep],
+  dependencies: [sqlite3_dep, threads_dep],
   build_by_default: false,
 )
 
@@ -779,7 +779,7 @@ show_test_exe = executable('show_tests', 'ShowTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -814,7 +814,7 @@ subtitle_track_test_exe = executable('subtitle_track_tests', 'SubtitleTrackTests
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -834,7 +834,7 @@ thumbnail_test_exe = executable('thumbnail_tests', 'ThumbnailTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -869,7 +869,7 @@ title_analyzer_test_exe = executable('title_analyzer_tests', 'TitleAnalyzerTests
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -888,7 +888,7 @@ url_test_exe = executable('url_tests', 'UrlTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -911,7 +911,7 @@ video_track_test_exe = executable('video_track_tests', 'VideoTrackTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -930,7 +930,7 @@ subscription_test_exe = executable('subscription_tests', 'SubscriptionTests.cpp'
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 
@@ -983,7 +983,7 @@ service_test_exe = executable('service_tests', 'ServiceTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
-  dependencies: [sqlite_dep],
+  dependencies: [sqlite3_dep],
   build_by_default: false,
 )
 

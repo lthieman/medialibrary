@@ -128,7 +128,7 @@ endif
 
 medialib = library('medialibrary', medialib_src,
     dependencies: [
-        sqlite_dep,
+        sqlite3_dep,
         libvlcpp_dep,
         threads_dep,
         libxxhash_dep,

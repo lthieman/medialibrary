@@ -7,7 +7,7 @@ samples_exe = executable('samples', samples_src,
   link_with: [medialib],
   include_directories: [includes, test_include_dir],
   cpp_args: '-DSRC_DIR="' + meson.project_source_root() + '"',
-  dependencies: [sqlite_dep, threads_dep, libvlcpp_dep, json_dep],
+  dependencies: [sqlite3_dep, threads_dep, libvlcpp_dep, json_dep],
   build_by_default: false
 )
 

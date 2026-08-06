@@ -98,7 +98,7 @@ else
   endif
 endif
 
-sqlite_dep = dependency('sqlite3', version: '>= 3.33.0',
+sqlite3_dep = dependency('sqlite3', version: '>= 3.33.0',
                         required: true)
 
 # We can't run without FTS3 and it's presence can only be asserted via a
