@@ -35,7 +35,7 @@ build:novlc:
     - !reference [.rules:mr, rules]
   script:
     - meson setup -Dlibvlc=disabled --buildtype=release build
-    - cd build && ninja
+    - ninja -C build
 
 build:alpine:
   image: $MEDIALIBRARY_ALPINE_IMG
@@ -44,7 +44,7 @@ build:alpine:
     - !reference [.rules:mr, rules]
   script:
     - meson setup build
-    - cd build && ninja
+    - ninja -C build
 
 build:arch:
   image: $MEDIALIBRARY_ARCH_IMG
@@ -53,7 +53,7 @@ build:arch:
     - !reference [.rules:mr, rules]
   script:
     - meson setup build
-    - cd build && ninja
+    - ninja -C build
 
 test:debian:
   image: $MEDIALIBRARY_40_IMAGE
