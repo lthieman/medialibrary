@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -161,6 +161,14 @@ void VLCMetadataService::mediaToItem( VLC::Media& media, IItem& item )
                   media.meta( libvlc_meta_Rating ) );
     item.setMeta( IItem::Metadata::Compilation,
                   media.meta( libvlc_meta_Compilation ) );
+    item.setMeta( IItem::Metadata::Url,
+                  media.meta( libvlc_meta_URL ) );
+    item.setMeta( IItem::Metadata::Copyright,
+                  media.meta( libvlc_meta_Copyright ) );
+    item.setMeta( IItem::Metadata::Language,
+                  media.meta( libvlc_meta_Language ) );
+    item.setMeta( IItem::Metadata::Season,
+                  media.meta( libvlc_meta_Season ) );
     item.setDuration( std::chrono::duration_cast<std::chrono::milliseconds>(media.duration()).count() );
 
     std::vector<VLC::MediaTrack> tracks;

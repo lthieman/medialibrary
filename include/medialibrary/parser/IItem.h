@@ -1,7 +1,7 @@
  /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2018 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -78,6 +78,10 @@ public:
         Description,
         Rating,
         Compilation,
+        Url,
+        Copyright,
+        Language,
+        Season,
 
         /* for convenience, please keep this last */
         NbValues,
