@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -589,6 +589,21 @@ void MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t subscr
                 if ( ts != static_cast<time_t>( -1 ) )
                     media->setReleaseDate( ts );
             }
+        }
+        auto artworkMrl = item.meta( IItem::Metadata::ArtworkUrl );
+        if ( artworkMrl.empty() == false )
+        {
+            auto artwork = Thumbnail::fromMrl( m_ml, artworkMrl,
+                                               ThumbnailSizeType::Thumbnail,
+                                               Thumbnail::Origin::Media );
+            if ( artwork == nullptr )
+            {
+                artwork = std::make_shared<Thumbnail>( m_ml, std::move( artworkMrl ),
+                                                       Thumbnail::Origin::Media,
+                                                       ThumbnailSizeType::Thumbnail,
+                                                       false );
+            }
+            media->setThumbnail( std::move( artwork ) );
         }
         auto files = media->files();
         auto mainFileIt = std::find_if( cbegin( files ), cend( files ),
