@@ -273,6 +273,24 @@ void Subscription::removeArtwork()
     }
 }
 
+std::vector<std::shared_ptr<Subscription>> Subscription::allChildSubscriptions() const
+{
+    std::vector<std::shared_ptr<Subscription>> res;
+    listChildSubscriptions( res );
+    return res;
+}
+
+void Subscription::listChildSubscriptions(
+        std::vector<std::shared_ptr<Subscription>>& res ) const
+{
+    for ( const auto& c : childSubscriptions( nullptr )->all() )
+    {
+        auto child = std::static_pointer_cast<Subscription>( c );
+        child->listChildSubscriptions( res );
+        res.push_back( std::move( child ) );
+    }
+}
+
 const std::string &Subscription::description() const
 {
     return m_description;

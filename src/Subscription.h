@@ -139,6 +139,10 @@ public:
      * @brief removeArtwork Removes the artwork file, if we own it.
      */
     void removeArtwork();
+    /**
+     * @brief allChildSubscriptions Returns all the descendants of this subscription
+     */
+    std::vector<std::shared_ptr<Subscription>> allChildSubscriptions() const;
 
     bool addMedia( Media& m );
     bool removeMedia( int64_t mediaId );
@@ -210,6 +214,7 @@ public:
 private:
     static std::string orderBy( const QueryParameters* params );
     bool artworkIsLocal() const;
+    void listChildSubscriptions( std::vector<std::shared_ptr<Subscription>>& res ) const;
 
 private:
     MediaLibraryPtr m_ml;

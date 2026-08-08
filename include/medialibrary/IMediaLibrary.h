@@ -416,6 +416,13 @@ public:
     virtual void onMediaThumbnailReady( MediaPtr media, ThumbnailSizeType sizeType,
                                         bool success ) = 0;
     /**
+     * @brief onSubscriptionArtworkReady Called when an artwork download completed.
+     * @param subscriptionId The subscription for which an artwork was downloaded
+     * @param success true if the artwork was downloaded, false if it failed
+     */
+    virtual void onSubscriptionArtworkReady( int64_t subscriptionId,
+                                             bool success ) = 0;
+    /**
      * @brief onHistoryChanged Called when a media history gets modified (including when cleared)
      * @param type The history type
      */

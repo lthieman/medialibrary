@@ -69,6 +69,7 @@ class NoopCallback : public IMediaLibraryCb
     virtual void onRootUnbanned( const std::string&, bool ) override {}
     virtual void onBackgroundTasksIdleChanged( bool ) override {}
     virtual void onMediaThumbnailReady( MediaPtr, ThumbnailSizeType, bool ) override {}
+    virtual void onSubscriptionArtworkReady( int64_t, bool ) override {}
     virtual void onHistoryChanged( HistoryType ) override {}
     virtual void onRescanStarted() override {}
     virtual void onSubscriptionNewMedia( std::set<int64_t> ) override {}

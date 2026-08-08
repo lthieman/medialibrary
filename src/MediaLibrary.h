@@ -45,6 +45,7 @@ namespace medialibrary
 
 class ModificationNotifier;
 class DiscovererWorker;
+class ArtworkFetcher;
 class ThumbnailerWorker;
 
 class Album;
@@ -235,6 +236,7 @@ public:
     std::shared_ptr<ModificationNotifier> getNotifier() const;
     virtual parser::Parser* getParser() const;
     ThumbnailerWorker* thumbnailer() const;
+    ArtworkFetcher* artworkFetcher() const;
     CacheWorker& cacheWorker();
 
     virtual DeviceListerPtr deviceLister( const std::string& scheme ) const override;
@@ -394,6 +396,9 @@ protected:
     std::shared_ptr<ModificationNotifier> m_modificationNotifier;
     mutable compat::Mutex m_thumbnailerWorkerMutex;
     mutable std::unique_ptr<ThumbnailerWorker> m_thumbnailerWorker;
+    mutable compat::Mutex m_artworkFetcherMutex;
+    mutable std::unique_ptr<ArtworkFetcher> m_artworkFetcher;
+    std::shared_ptr<ICacher> m_artworkCacher;
     CacheWorker m_cacheWorker;
 };
 

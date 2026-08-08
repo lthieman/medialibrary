@@ -85,6 +85,7 @@
 #include "metadata_services/MetadataParser.h"
 #include "metadata_services/LinkService.h"
 
+#include "thumbnails/ArtworkFetcher.h"
 #include "thumbnails/ThumbnailerWorker.h"
 
 // FileSystem
@@ -361,6 +362,9 @@ MediaLibrary::MediaLibrary( const std::string& dbPath,
 #endif
     m_parser.addService( std::make_shared<parser::MetadataAnalyzer>() );
     m_parser.addService( std::make_shared<parser::LinkService>() );
+#ifdef HAVE_LIBVLC
+    m_artworkCacher = std::make_shared<LibvlcCacher>();
+#endif
     if ( cfg != nullptr && cfg->cacher != nullptr )
         m_cacheWorker.setCacher( std::move( cfg->cacher ) );
 #ifdef HAVE_LIBVLC
@@ -1340,6 +1344,10 @@ void MediaLibrary::stopBackgroundJobs()
     {
         std::lock_guard<compat::Mutex> lock{ m_thumbnailerWorkerMutex };
         m_thumbnailerWorker.reset();
+    }
+    {
+        std::lock_guard<compat::Mutex> lock{ m_artworkFetcherMutex };
+        m_artworkFetcher.reset();
     }
     // Explicitly stop the discoverer, to avoid it writing while tearing down.
     m_discovererWorker.stop();
@@ -2448,6 +2456,14 @@ ThumbnailerWorker* MediaLibrary::thumbnailer() const
     return m_thumbnailerWorker.get();
 }
 
+ArtworkFetcher* MediaLibrary::artworkFetcher() const
+{
+    std::unique_lock<compat::Mutex> lock{ m_artworkFetcherMutex };
+    if ( m_artworkFetcher == nullptr )
+        m_artworkFetcher = std::make_unique<ArtworkFetcher>( this, m_artworkCacher );
+    return m_artworkFetcher.get();
+}
+
 CacheWorker& MediaLibrary::cacheWorker()
 {
     return m_cacheWorker;
@@ -2673,7 +2689,18 @@ SubscriptionPtr MediaLibrary::subscription( int64_t subscriptionId ) const
 
 bool MediaLibrary::removeSubscription( int64_t subscriptionId )
 {
-    return Subscription::destroy( this, subscriptionId );
+    auto subscription = Subscription::fetch( this, subscriptionId );
+    if ( subscription == nullptr )
+    {
+        return Subscription::destroy( this, subscriptionId );
+    }
+    auto children = subscription->allChildSubscriptions();
+    if ( Subscription::destroy( this, subscriptionId ) == false )
+        return false;
+    subscription->removeArtwork();
+    for ( const auto& c : children )
+        c->removeArtwork();
+    return true;
 }
 
 bool MediaLibrary::fitsInSubscriptionCache( const IMedia& m ) const

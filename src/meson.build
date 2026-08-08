@@ -38,6 +38,7 @@ medialib_src = [
   'logging/Logger.cpp',
   'metadata_services/MetadataParser.cpp',
   'metadata_services/LinkService.cpp',
+  'thumbnails/ArtworkFetcher.cpp',
   'thumbnails/ThumbnailerWorker.cpp',
   'parser/Parser.cpp',
   'parser/ParserWorker.cpp',
