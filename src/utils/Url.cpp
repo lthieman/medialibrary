@@ -339,6 +339,18 @@ std::string path( const std::string &mrl )
     return utils::file::removePath( schemelessMrl, host );
 }
 
+std::string extension( const std::string& mrl, const char* fallback )
+{
+    auto ext = utils::file::extension( utils::file::fileName( split( mrl ).path ) );
+    if ( ext.empty() == true || ext.length() > 4 ||
+         std::all_of( ext.cbegin(), ext.cend(), []( char c ) {
+             return ( c >= '0' && c <= '9' ) ||
+                    ( ( c | 0x20 ) >= 'a' && ( c | 0x20 ) <= 'z' );
+         }) == false )
+        return fallback;
+    return ext;
+}
+
 }
 }
 }

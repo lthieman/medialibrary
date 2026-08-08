@@ -33,6 +33,7 @@
 #include "Media.h"
 #include "medialibrary/filesystem/Errors.h"
 #include "medialibrary/parser/IItem.h"
+#include "medialibrary/ICacher.h"
 #include "utils/Enums.h"
 
 namespace medialibrary
@@ -320,6 +321,39 @@ bool Thumbnail::relocate()
     }
     if ( utils::fs::copy( localPath, destPath ) == false )
         return false;
+    auto destMrl = utils::file::toMrl( destPath );
+    if ( update( destMrl, true ) == false )
+    {
+        utils::fs::remove( destPath );
+        return false;
+    }
+    return true;
+}
+
+bool Thumbnail::isRemote() const
+{
+    return m_status == ThumbnailStatus::Available && m_isOwned == false &&
+           m_embeddedThumbnail == nullptr &&
+           utils::url::schemeIs( "file://", m_mrl ) == false;
+}
+
+bool Thumbnail::fetch( ICacher& cacher )
+{
+    assert( isRemote() == true );
+    assert( m_id != 0 );
+
+    /*
+     * Unlike a generated thumbnail we don't know the format beforehand, so
+     * stick to whatever the remote end advertises
+     */
+    auto destPath = m_ml->thumbnailPath() + std::to_string( m_id ) + "." +
+                    utils::url::extension( m_mrl, "jpg" );
+    if ( cacher.cache( m_mrl, destPath ) != CacheStatus::Success )
+    {
+        LOG_WARN( "Failed to download thumbnail ", m_mrl );
+        utils::fs::remove( destPath );
+        return false;
+    }
     auto destMrl = utils::file::toMrl( destPath );
     if ( update( destMrl, true ) == false )
     {

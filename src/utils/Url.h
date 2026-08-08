@@ -66,6 +66,11 @@ std::string  toLocalPath( const std::string& mrl );
  */
 bool schemeIs( const std::string& scheme, const std::string& mrl );
 
+/**
+ * @brief extension Returns the file extension an MRL advertises, if any
+ */
+std::string extension( const std::string& mrl, const char* fallback = "" );
+
 struct parts
 {
     std::string scheme;

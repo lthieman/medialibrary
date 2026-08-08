@@ -32,6 +32,8 @@ namespace parser
 class IEmbeddedThumbnail;
 }
 
+class ICacher;
+
 class Thumbnail : public DatabaseHelpers<Thumbnail>
 {
 public:
@@ -217,6 +219,19 @@ public:
      *         left untouched (still pointing at its original, non-owned mrl).
      */
     bool relocate();
+
+    /**
+     * @brief isRemote Returns true if this thumbnail is an available artwork
+     *                 which we don't own and which isn't a local file yet.
+     *
+     * Such a thumbnail needs to be downloaded rather than generated, see fetch()
+     */
+    bool isRemote() const;
+
+    /**
+     * @brief fetch Downloads this thumbnail and takes ownership of the result
+     */
+    bool fetch( ICacher& cacher );
 
     static std::shared_ptr<Thumbnail>
     updateOrReplace( MediaLibraryPtr ml, std::shared_ptr<Thumbnail> oldThumbnail,
