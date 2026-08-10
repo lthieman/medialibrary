@@ -169,6 +169,10 @@ void VLCMetadataService::mediaToItem( VLC::Media& media, IItem& item )
                   media.meta( libvlc_meta_Language ) );
     item.setMeta( IItem::Metadata::Season,
                   media.meta( libvlc_meta_Season ) );
+    auto showNotes = VLC::wrapCStr(
+                libvlc_media_get_meta_extra( media, "content:encoded" ) );
+    if ( showNotes != nullptr )
+        item.setMeta( IItem::Metadata::ShowNotes, showNotes.get() );
     item.setDuration( std::chrono::duration_cast<std::chrono::milliseconds>(media.duration()).count() );
 
     std::vector<VLC::MediaTrack> tracks;

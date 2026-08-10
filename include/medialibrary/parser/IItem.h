@@ -82,6 +82,7 @@ public:
         Copyright,
         Language,
         Season,
+        ShowNotes,
 
         /* for convenience, please keep this last */
         NbValues,
