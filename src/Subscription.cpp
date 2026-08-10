@@ -27,9 +27,16 @@
 #include "Subscription.h"
 #include "Media.h"
 #include "File.h"
+#include "MediaLibrary.h"
 #include "parser/Task.h"
+#include "medialibrary/ICacher.h"
+#include "medialibrary/filesystem/Errors.h"
+#include "utils/File.h"
+#include "utils/Filename.h"
 #include "utils/ModificationsNotifier.h"
+#include "utils/Url.h"
 #include "utils/Enums.h"
+#include "logging/Logger.h"
 
 #include "database/SqliteTools.h"
 #include "database/SqliteQuery.h"
@@ -64,6 +71,8 @@ Subscription::Subscription( MediaLibraryPtr ml, sqlite::Row& row )
     , m_artworkIsOwned( row.extract<decltype(m_artworkIsOwned)>() )
 {
     assert( row.hasRemainingColumns() == false );
+    if ( m_artworkIsOwned == true )
+        m_artworkMRL = utils::file::toMrl( m_ml->thumbnailPath() + m_artworkMRL );
 }
 
 Subscription::Subscription( MediaLibraryPtr ml, IService::Type service,
@@ -209,6 +218,59 @@ uint32_t Subscription::nbMedia() const
 const std::string &Subscription::artworkMRL() const
 {
     return m_artworkMRL;
+}
+
+bool Subscription::artworkIsLocal() const
+{
+    return m_artworkIsOwned == true ||
+           utils::url::schemeIs( "file://", m_artworkMRL ) == true;
+}
+
+bool Subscription::fetchArtwork( ICacher& cacher )
+{
+    if ( m_artworkMRL.empty() == true )
+        return false;
+
+    if ( artworkIsLocal() == true )
+        return true;
+
+    /* We don't know the image format beforehand, so trust what the feed advertises */
+    auto fileName = "subscription_" + std::to_string( m_id ) + "." +
+                    utils::url::extension( m_artworkMRL, "jpg" );
+    auto destPath = m_ml->thumbnailPath() + fileName;
+    if ( cacher.cache( m_artworkMRL, destPath ) != CacheStatus::Success )
+    {
+        LOG_WARN( "Failed to download subscription artwork ", m_artworkMRL );
+        utils::fs::remove( destPath );
+        return false;
+    }
+    static const std::string req = "UPDATE " + Table::Name +
+            " SET artwork_mrl = ?, artwork_is_owned = TRUE WHERE " +
+            Table::PrimaryKeyColumn + " = ?";
+    if ( sqlite::Tools::executeUpdate( m_ml->getConn(), req, fileName, m_id ) == false )
+    {
+        utils::fs::remove( destPath );
+        return false;
+    }
+    m_artworkMRL = utils::file::toMrl( destPath );
+    m_artworkIsOwned = true;
+    return true;
+}
+
+void Subscription::removeArtwork()
+{
+    /* Only remove the artworks we downloaded ourselves */
+    if ( m_artworkIsOwned == false )
+        return;
+    try
+    {
+        utils::fs::remove( utils::url::toLocalPath( m_artworkMRL ) );
+    }
+    catch ( const fs::errors::Exception& ex )
+    {
+        LOG_WARN( "Failed to remove subscription artwork ", m_artworkMRL, ": ",
+                  ex.what() );
+    }
 }
 
 const std::string &Subscription::description() const

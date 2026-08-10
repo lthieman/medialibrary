@@ -30,6 +30,8 @@
 namespace medialibrary
 {
 
+class ICacher;
+
 class Subscription : public ISubscription, public DatabaseHelpers<Subscription>
 {
 public:
@@ -127,6 +129,17 @@ public:
      */
     bool updateMetadata( Metadata metadata );
 
+    /**
+     * @brief fetchArtwork Downloads this subscription's artwork and stores it
+     *                     in the thumbnail folder.
+     * @return true if the artwork is already local or was downloaded, false otherwise
+     */
+    bool fetchArtwork( ICacher& cacher );
+    /**
+     * @brief removeArtwork Removes the artwork file, if we own it.
+     */
+    void removeArtwork();
+
     bool addMedia( Media& m );
     bool removeMedia( int64_t mediaId );
     bool refresh() override;
@@ -196,6 +209,7 @@ public:
 
 private:
     static std::string orderBy( const QueryParameters* params );
+    bool artworkIsLocal() const;
 
 private:
     MediaLibraryPtr m_ml;
