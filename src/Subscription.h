@@ -82,9 +82,18 @@ public:
     };
 
 public:
+    struct Metadata
+    {
+        std::string description;
+        std::string author;
+        std::string website;
+        std::string copyright;
+        std::string language;
+    };
+
     Subscription( MediaLibraryPtr ml, sqlite::Row& row );
     Subscription(MediaLibraryPtr ml, IService::Type service, std::string name,
-                 std::string artworkMRL, int64_t parentId);
+                 std::string artworkMRL, int64_t parentId, Metadata metadata = {});
 
     virtual int64_t id() const override;
     virtual IService::Type service() const override;
@@ -103,6 +112,20 @@ public:
     virtual uint32_t nbUnplayedMedia() const override;
     virtual uint32_t nbMedia() const override;
     virtual const std::string& artworkMRL() const override;
+    virtual const std::string& description() const override;
+    virtual const std::string& author() const override;
+    virtual const std::string& website() const override;
+    virtual const std::string& copyright() const override;
+    virtual const std::string& language() const override;
+
+    /**
+     * @brief updateMetadata Updates the metadata this subscription was created with
+     *
+     * This is meant to be invoked when a feed gets refreshed. The fields the
+     * feed doesn't provide anymore are left untouched, as an incomplete refresh
+     * would otherwise discard valid metadata.
+     */
+    bool updateMetadata( Metadata metadata );
 
     bool addMedia( Media& m );
     bool removeMedia( int64_t mediaId );
@@ -160,7 +183,7 @@ public:
 
     static std::shared_ptr<Subscription> create( MediaLibraryPtr ml, IService::Type service,
                                                  std::string name, std::string artworkMRL,
-                                                 int64_t parentId);
+                                                 int64_t parentId, Metadata metadata = {} );
     static Query<ISubscription> fromService( MediaLibraryPtr ml, IService::Type service,
                                              const QueryParameters* params );
     static Query<ISubscription> searchInService( MediaLibraryPtr ml, IService::Type service,

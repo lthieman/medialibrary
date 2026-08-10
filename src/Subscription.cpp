@@ -67,7 +67,7 @@ Subscription::Subscription( MediaLibraryPtr ml, sqlite::Row& row )
 
 Subscription::Subscription( MediaLibraryPtr ml, IService::Type service,
                             std::string name, std::string artworkMRL,
-                            int64_t parentId )
+                            int64_t parentId, Metadata metadata )
     : m_ml( ml )
     , m_id( 0 )
     , m_service( service )
@@ -80,6 +80,11 @@ Subscription::Subscription( MediaLibraryPtr ml, IService::Type service,
     , m_nbUnplayedMedia( 0 )
     , m_nbMedia( 0 )
     , m_artworkMRL( std::move( artworkMRL ) )
+    , m_description( std::move( metadata.description ) )
+    , m_author( std::move( metadata.author ) )
+    , m_website( std::move( metadata.website ) )
+    , m_copyright( std::move( metadata.copyright ) )
+    , m_language( std::move( metadata.language ) )
 {
 }
 
@@ -204,6 +209,64 @@ const std::string &Subscription::artworkMRL() const
     return m_artworkMRL;
 }
 
+const std::string &Subscription::description() const
+{
+    return m_description;
+}
+
+const std::string &Subscription::author() const
+{
+    return m_author;
+}
+
+const std::string &Subscription::website() const
+{
+    return m_website;
+}
+
+const std::string &Subscription::copyright() const
+{
+    return m_copyright;
+}
+
+const std::string &Subscription::language() const
+{
+    return m_language;
+}
+
+bool Subscription::updateMetadata( Metadata metadata )
+{
+    /* Keep the current value for the fields the feed doesn't provide anymore */
+    auto merge = []( std::string& incoming, const std::string& current ) {
+        if ( incoming.empty() == true )
+            incoming = current;
+        return incoming != current;
+    };
+    /* |= doesn't short circuit, so every field is merged */
+    auto changed = merge( metadata.description, m_description );
+    changed |= merge( metadata.author, m_author );
+    changed |= merge( metadata.website, m_website );
+    changed |= merge( metadata.copyright, m_copyright );
+    changed |= merge( metadata.language, m_language );
+    if ( changed == false )
+        return true;
+
+    static const std::string req = "UPDATE " + Table::Name +
+            " SET description = ?, author = ?, website = ?, copyright = ?,"
+            " language = ? WHERE " + Table::PrimaryKeyColumn + " = ?";
+    if ( sqlite::Tools::executeUpdate( m_ml->getConn(), req, metadata.description,
+                                       metadata.author, metadata.website,
+                                       metadata.copyright, metadata.language,
+                                       m_id ) == false )
+        return false;
+    m_description = std::move( metadata.description );
+    m_author = std::move( metadata.author );
+    m_website = std::move( metadata.website );
+    m_copyright = std::move( metadata.copyright );
+    m_language = std::move( metadata.language );
+    return true;
+}
+
 bool Subscription::refresh()
 {
     auto f = file();
@@ -316,7 +379,8 @@ bool Subscription::removeMedia( int64_t mediaId )
 std::shared_ptr<Subscription> Subscription::addChildSubscription( std::string name,
                                                                   std::string artworkMRL )
 {
-    return create( m_ml, m_service, std::move( name ), std::move( artworkMRL ), m_id );
+    return create( m_ml, m_service, std::move( name ), std::move( artworkMRL ),
+                   m_id );
 }
 
 bool Subscription::clearContent()
@@ -452,11 +516,11 @@ std::string Subscription::schema( const std::string& name, uint32_t dbModel )
                "nb_unplayed_media UNSIGNED INTEGER NOT NULL DEFAULT 0,"
                "nb_media UNSIGNED INTEGER NOT NULL DEFAULT 0,"
                " artwork_mrl TEXT,"
-               "description TEXT,"
-               "author TEXT,"
-               "website TEXT,"
-               "copyright TEXT,"
-               "language TEXT,"
+               " description TEXT,"
+               " author TEXT,"
+               " website TEXT,"
+               " copyright TEXT,"
+               " language TEXT,"
                "FOREIGN KEY(parent_id) REFERENCES " + Table::Name +
                    "(" + Table::PrimaryKeyColumn + ") ON DELETE CASCADE"
            ")";
@@ -709,13 +773,18 @@ bool Subscription::checkDbModel( MediaLibraryPtr ml )
 
 std::shared_ptr<Subscription> Subscription::create( MediaLibraryPtr ml, IService::Type service,
                                                     std::string name, std::string artworkMRL,
-                                                    int64_t parentId )
+                                                    int64_t parentId, Metadata metadata )
 {
     auto self = std::make_shared<Subscription>( ml, service, std::move( name ),
-                                                std::move( artworkMRL ), parentId );
+                                                std::move( artworkMRL ), parentId,
+                                                std::move( metadata ) );
     const std::string req = "INSERT INTO " + Table::Name +
-                            "(service_id, name, artwork_mrl, parent_id) VALUES(?, ?, ?, ?)";
+                            "(service_id, name, artwork_mrl, description, author,"
+                            " website, copyright, language, parent_id)"
+                            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)";
     if ( insert( ml, self, req, service, self->m_name, self->m_artworkMRL,
+                 self->m_description, self->m_author, self->m_website,
+                 self->m_copyright, self->m_language,
                  sqlite::ForeignKey{ parentId } ) == false )
         return nullptr;
     auto notifier = ml->getNotifier();

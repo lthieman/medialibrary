@@ -522,6 +522,13 @@ Status MetadataAnalyzer::parseSubscription( IItem& item ) const
     const auto& mrl = item.mrl();
     LOG_DEBUG( "Importing ", mrl, " as a subscription" );
     std::shared_ptr<Subscription> subscription;
+    Subscription::Metadata metadata{
+        item.meta( IItem::Metadata::Description ),
+        item.meta( IItem::Metadata::Artist ),
+        item.meta( IItem::Metadata::Url ),
+        item.meta( IItem::Metadata::Copyright ),
+        item.meta( IItem::Metadata::Language )
+    };
     if ( item.file() != nullptr )
     {
         /*
@@ -534,6 +541,7 @@ Status MetadataAnalyzer::parseSubscription( IItem& item ) const
             assert( false );
             return Status::Fatal;
         }
+        subscription->updateMetadata( std::move( metadata ) );
     }
     else
     {
@@ -543,7 +551,8 @@ Status MetadataAnalyzer::parseSubscription( IItem& item ) const
             name = utils::file::fileName( mrl );
         auto t = m_ml->getConn()->newTransaction();
         subscription = Subscription::create( m_ml, static_cast<IService::Type>( item.linkToId() ),
-                                             std::move( name ), std::move( artwork_mrl ), 0 );
+                                             std::move( name ), std::move( artwork_mrl ),
+                                             0, std::move( metadata ) );
         if ( subscription == nullptr )
             return Status::Fatal;
         auto file = File::createFromSubscription( m_ml, mrl, subscription->id() );

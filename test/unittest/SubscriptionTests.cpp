@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2022 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2022-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -33,10 +33,52 @@
 static void Create( Tests* T )
 {
     auto c = Subscription::create( T->ml.get(), IService::Type::Podcast, "collection",
-                                   "artwork",  0 );
+                                   "artwork", 0 );
     ASSERT_NON_NULL( c );
     ASSERT_EQ( c->name(), "collection" );
     ASSERT_EQ( c->artworkMRL(), "artwork" );
+    ASSERT_EQ( c->description(), "" );
+    ASSERT_EQ( c->author(), "" );
+    ASSERT_EQ( c->website(), "" );
+    ASSERT_EQ( c->copyright(), "" );
+    ASSERT_EQ( c->language(), "" );
+}
+
+static void FeedMetadata( Tests* T )
+{
+    Subscription::Metadata metadata{ "description", "author", "website",
+                                     "copyright", "language" };
+    auto c = Subscription::create( T->ml.get(), IService::Type::Podcast, "collection",
+                                   "artwork", 0, std::move( metadata ) );
+    ASSERT_NON_NULL( c );
+
+    auto checkMetadata = []( const std::shared_ptr<Subscription>& s ) {
+        ASSERT_EQ( s->description(), "description" );
+        ASSERT_EQ( s->author(), "author" );
+        ASSERT_EQ( s->website(), "website" );
+        ASSERT_EQ( s->copyright(), "copyright" );
+        ASSERT_EQ( s->language(), "language" );
+    };
+    checkMetadata( c );
+
+    c = Subscription::fetch( T->ml.get(), c->id() );
+    ASSERT_NON_NULL( c );
+    checkMetadata( c );
+
+    /* An incomplete refresh must not discard the metadata we already have */
+    auto res = c->updateMetadata( Subscription::Metadata{} );
+    ASSERT_TRUE( res );
+    checkMetadata( c );
+
+    res = c->updateMetadata( Subscription::Metadata{ "new description", "", "", "", "" } );
+    ASSERT_TRUE( res );
+    ASSERT_EQ( c->description(), "new description" );
+    ASSERT_EQ( c->author(), "author" );
+
+    c = Subscription::fetch( T->ml.get(), c->id() );
+    ASSERT_NON_NULL( c );
+    ASSERT_EQ( c->description(), "new description" );
+    ASSERT_EQ( c->author(), "author" );
 }
 
 static void ListFromService( Tests* T )
@@ -545,6 +587,7 @@ int main( int ac, char** av )
     INIT_TESTS( Subscription )
 
     ADD_TEST( Create );
+    ADD_TEST( FeedMetadata );
     ADD_TEST( ListFromService );
     ADD_TEST( ListFromMedia );
     ADD_TEST( ChildSubscriptions );

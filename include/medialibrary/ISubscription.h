@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2022 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2022-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -118,6 +118,36 @@ public:
      * @note An empty string is returned in case of no artwork MRL is available.
      */
     virtual const std::string& artworkMRL() const = 0;
+
+    /**
+     * @brief description Returns this subscription description, if available.
+     * @return A description or a reference to an empty string when none is available.
+     */
+    virtual const std::string& description() const = 0;
+
+    /**
+     * @brief author Returns this subscription author, if available.
+     * @return An author or a reference to an empty string when none is available.
+     */
+    virtual const std::string& author() const = 0;
+
+    /**
+     * @brief website Returns the website advertised by this subscription, if available.
+     * @return An url or a reference to an empty string when none is available.
+     */
+    virtual const std::string& website() const = 0;
+
+    /**
+     * @brief copyright Returns this subscription copyright, if available.
+     * @return A copyright or a reference to an empty string when none is available.
+     */
+    virtual const std::string& copyright() const = 0;
+
+    /**
+     * @brief language Returns this subscription language, if available.
+     * @return A language or a reference to an empty string when none is available.
+     */
+    virtual const std::string& language() const = 0;
 };
 
 }
