@@ -58,6 +58,7 @@
 #include "medialibrary/filesystem/Errors.h"
 #include "utils/Filename.h"
 #include "utils/Url.h"
+#include "thumbnails/ArtworkFetcher.h"
 #include "thumbnails/ThumbnailerWorker.h"
 #include "utils/ModificationsNotifier.h"
 #include "utils/Enums.h"
@@ -789,6 +790,10 @@ bool Media::setMetadata( const std::unordered_map<IMedia::MetadataType, std::str
 bool Media::requestThumbnail( ThumbnailSizeType sizeType, uint32_t desiredWidth,
                               uint32_t desiredHeight, float position )
 {
+    auto t = thumbnail( sizeType );
+    if ( t != nullptr && t->isRemote() == true )
+        return m_ml->artworkFetcher()->requestMediaThumbnail( shared_from_this(),
+                                                              sizeType );
     auto thumbnailer = m_ml->thumbnailer();
     if ( thumbnailer == nullptr )
         return false;

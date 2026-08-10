@@ -321,6 +321,13 @@ public:
     /// If one of the dimension is 0, the other one will be deduced from the
     /// source aspect ratio. If both are 0, the source dimensions will be used.
     ///
+    /// If this media already has a thumbnail which the medialibrary doesn't own
+    /// and which points to a remote location, no thumbnail will be generated.
+    /// That remote thumbnail will be downloaded instead, and desiredWidth,
+    /// desiredHeight and position will be ignored. This requires a cacher,
+    /// see SetupConfig::artworkCacher, and false will be returned if none is
+    /// available, in which case onMediaThumbnailReady won't be invoked.
+    ///
     /// This function is thread-safe
     ///
     virtual bool requestThumbnail( ThumbnailSizeType sizeType, uint32_t desiredWidth,
