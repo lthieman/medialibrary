@@ -266,6 +266,12 @@ struct SetupConfig
     std::shared_ptr<ILogger> logger;
 
     std::shared_ptr<ICacher> cacher;
+
+    /**
+     * @brief artworkCacher The cacher used to download the artworks a service
+     * provides as a remote mrl.
+     */
+    std::shared_ptr<ICacher> artworkCacher;
 };
 
 class IMediaLibraryCb

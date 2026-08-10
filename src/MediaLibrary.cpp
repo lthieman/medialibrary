@@ -362,8 +362,11 @@ MediaLibrary::MediaLibrary( const std::string& dbPath,
 #endif
     m_parser.addService( std::make_shared<parser::MetadataAnalyzer>() );
     m_parser.addService( std::make_shared<parser::LinkService>() );
+    if ( cfg != nullptr && cfg->artworkCacher != nullptr )
+        m_artworkCacher = cfg->artworkCacher;
 #ifdef HAVE_LIBVLC
-    m_artworkCacher = std::make_shared<LibvlcCacher>();
+    else
+        m_artworkCacher = std::make_shared<LibvlcCacher>();
 #endif
     if ( cfg != nullptr && cfg->cacher != nullptr )
         m_cacheWorker.setCacher( std::move( cfg->cacher ) );
