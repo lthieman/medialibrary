@@ -119,6 +119,7 @@ public:
     virtual const std::string& website() const override;
     virtual const std::string& copyright() const override;
     virtual const std::string& language() const override;
+    virtual bool requestArtwork() override;
 
     /**
      * @brief updateMetadata Updates the metadata this subscription was created with
@@ -143,6 +144,12 @@ public:
      * @brief allChildSubscriptions Returns all the descendants of this subscription
      */
     std::vector<std::shared_ptr<Subscription>> allChildSubscriptions() const;
+
+private:
+    bool artworkIsLocal() const;
+    void listChildSubscriptions( std::vector<std::shared_ptr<Subscription>>& res ) const;
+
+public:
 
     bool addMedia( Media& m );
     bool removeMedia( int64_t mediaId );
@@ -213,8 +220,6 @@ public:
 
 private:
     static std::string orderBy( const QueryParameters* params );
-    bool artworkIsLocal() const;
-    void listChildSubscriptions( std::vector<std::shared_ptr<Subscription>>& res ) const;
 
 private:
     MediaLibraryPtr m_ml;

@@ -148,6 +148,21 @@ public:
      * @return A language or a reference to an empty string when none is available.
      */
     virtual const std::string& language() const = 0;
+
+    /**
+     * @brief requestArtwork Queues a download of this subscription's artwork
+     *
+     * @return true if the artwork is already local, or if the download was
+     *         queued. false if there is no artwork to download, or if no
+     *         cacher is available to download it with, see
+     *         SetupConfig::artworkCacher.
+     *
+     * When the download is queued, IMediaLibraryCb::onSubscriptionArtworkReady
+     * is invoked once completed, after which a subscription fetched anew will
+     * return a local mrl from artworkMRL(). No callback is invoked when the
+     * artwork already was local.
+     */
+    virtual bool requestArtwork() = 0;
 };
 
 }

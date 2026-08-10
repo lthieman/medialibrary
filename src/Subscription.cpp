@@ -29,6 +29,7 @@
 #include "File.h"
 #include "MediaLibrary.h"
 #include "parser/Task.h"
+#include "thumbnails/ArtworkFetcher.h"
 #include "medialibrary/ICacher.h"
 #include "medialibrary/filesystem/Errors.h"
 #include "utils/File.h"
@@ -226,11 +227,19 @@ bool Subscription::artworkIsLocal() const
            utils::url::schemeIs( "file://", m_artworkMRL ) == true;
 }
 
+bool Subscription::requestArtwork()
+{
+    if ( m_artworkMRL.empty() == true )
+        return false;
+    if ( artworkIsLocal() == true )
+        return true;
+    return m_ml->artworkFetcher()->requestSubscriptionArtwork( m_id );
+}
+
 bool Subscription::fetchArtwork( ICacher& cacher )
 {
     if ( m_artworkMRL.empty() == true )
         return false;
-
     if ( artworkIsLocal() == true )
         return true;
 
