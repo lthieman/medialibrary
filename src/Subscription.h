@@ -215,6 +215,7 @@ private:
     std::string m_website;
     std::string m_copyright;
     std::string m_language;
+    bool m_artworkIsOwned;
 };
 
 }

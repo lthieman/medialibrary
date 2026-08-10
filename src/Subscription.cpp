@@ -61,6 +61,7 @@ Subscription::Subscription( MediaLibraryPtr ml, sqlite::Row& row )
     , m_website( row.extract<decltype(m_website)>() )
     , m_copyright( row.extract<decltype(m_copyright)>() )
     , m_language( row.extract<decltype(m_language)>() )
+    , m_artworkIsOwned( row.extract<decltype(m_artworkIsOwned)>() )
 {
     assert( row.hasRemainingColumns() == false );
 }
@@ -85,6 +86,7 @@ Subscription::Subscription( MediaLibraryPtr ml, IService::Type service,
     , m_website( std::move( metadata.website ) )
     , m_copyright( std::move( metadata.copyright ) )
     , m_language( std::move( metadata.language ) )
+    , m_artworkIsOwned( false )
 {
 }
 
@@ -521,6 +523,7 @@ std::string Subscription::schema( const std::string& name, uint32_t dbModel )
                " website TEXT,"
                " copyright TEXT,"
                " language TEXT,"
+               " artwork_is_owned BOOLEAN NOT NULL DEFAULT FALSE,"
                "FOREIGN KEY(parent_id) REFERENCES " + Table::Name +
                    "(" + Table::PrimaryKeyColumn + ") ON DELETE CASCADE"
            ")";
