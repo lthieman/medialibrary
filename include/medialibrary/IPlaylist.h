@@ -57,7 +57,7 @@ public:
     /// created by the application) this will be the date when the playlist was
     /// first discovered, not the playlist *file* creation/last modification date
     ///
-    virtual unsigned int creationDate() const = 0;
+    virtual time_t creationDate() const = 0;
     ///
     /// \brief artworkMrl An artwork for this playlist, if any.
     /// \return An artwork, or an empty string if none is available.

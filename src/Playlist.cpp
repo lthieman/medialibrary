@@ -127,7 +127,7 @@ bool Playlist::setName( const std::string& name )
     return true;
 }
 
-unsigned int Playlist::creationDate() const
+time_t Playlist::creationDate() const
 {
     return m_creationDate;
 }
