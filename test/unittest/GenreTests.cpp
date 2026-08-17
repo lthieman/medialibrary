@@ -208,14 +208,14 @@ static void SortTracks( GenreTests* T )
     params.sort = SortingCriteria::ReleaseDate;
     tracks = T->g->tracks( IGenre::TracksIncluded::All, &params )->all();
     ASSERT_EQ( 2u, tracks.size() );
-    ASSERT_EQ( 9u, tracks[0]->releaseDate() );
-    ASSERT_EQ( 8u, tracks[1]->releaseDate() );
+    ASSERT_EQ( 9, tracks[0]->releaseDate() );
+    ASSERT_EQ( 8, tracks[1]->releaseDate() );
 
     params.desc = false;
     tracks = T->g->tracks( IGenre::TracksIncluded::All, &params )->all();
     ASSERT_EQ( 2u, tracks.size() );
-    ASSERT_EQ( 8u, tracks[0]->releaseDate() );
-    ASSERT_EQ( 9u, tracks[1]->releaseDate() );
+    ASSERT_EQ( 8, tracks[0]->releaseDate() );
+    ASSERT_EQ( 9, tracks[1]->releaseDate() );
 
     params.sort = SortingCriteria::Alpha;
     tracks = T->g->tracks( IGenre::TracksIncluded::All, &params )->all();
