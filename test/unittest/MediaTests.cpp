@@ -49,7 +49,7 @@ static void Create( Tests* T )
     ASSERT_EQ( m->duration(), -1 );
     ASSERT_EQ( -1.f, m->lastPosition() );
     ASSERT_EQ( -1, m->lastTime() );
-    ASSERT_NE( 0u, m->insertionDate() );
+    ASSERT_NE( 0, m->insertionDate() );
     ASSERT_TRUE( m->isDiscoveredMedia() );
     ASSERT_TRUE( m->isPresent() );
 
