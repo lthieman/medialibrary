@@ -75,21 +75,21 @@ struct MiscTests : public Tests
     }
 };
 
-static void MediaExtensions( MiscTests* T )
+static void MediaExtensions( MiscTests* )
 {
     const auto supportedExtensions = medialibrary::supportedMediaExtensions();
     auto res = checkAlphaOrderedVector( supportedExtensions );
     ASSERT_TRUE( res );
 }
 
-static void PlaylistExtensions( MiscTests* T )
+static void PlaylistExtensions( MiscTests* )
 {
     const auto supportedExtensions = medialibrary::supportedPlaylistExtensions();
     auto res = checkAlphaOrderedVector( supportedExtensions );
     ASSERT_TRUE( res );
 }
 
-static void SubtitleExtensions( MiscTests* T )
+static void SubtitleExtensions( MiscTests* )
 {
     const auto supportedExtensions = medialibrary::supportedSubtitleExtensions();
     auto res = checkAlphaOrderedVector( supportedExtensions );
