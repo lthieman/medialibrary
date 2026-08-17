@@ -101,6 +101,19 @@ endif
 sqlite_dep = dependency('sqlite3', version: '>= 3.33.0',
                         required: true)
 
+# We can't run without FTS3 and it's presence can only be asserted via a
+# runtime check.
+if meson.can_run_host_binaries()
+  fts3_check = cxx.run('''#include <sqlite3.h>
+    int main(void) { return sqlite3_compileoption_used("ENABLE_FTS3") ? 0 : 1; }''',
+    dependencies: sqlite_dep, name: 'FTS3 support')
+  if not fts3_check.compiled() or fts3_check.returncode() != 0
+    error('sqlite3 is not built with FTS3 support')
+  endif
+else
+  warning('Cannot check for sqlite3 FTS3 support when cross-compiling without an exe_wrapper')
+endif
+
 libvlc_dep = []
 libvlcpp_dep = dependency('libvlcpp', required: get_option('libvlc'))
 if libvlcpp_dep.found()
