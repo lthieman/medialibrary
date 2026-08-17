@@ -1035,7 +1035,7 @@ bool Media::regroup()
     return true;
 }
 
-bool Media::setReleaseDate( unsigned int date )
+bool Media::setReleaseDate( time_t date )
 {
     if ( m_releaseDate == date )
         return true;
