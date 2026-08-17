@@ -90,7 +90,7 @@ public:
     virtual int64_t id() const override;
     virtual const std::string& name() const override;
     virtual bool setName( const std::string& name ) override;
-    virtual unsigned int creationDate() const override;
+    virtual time_t creationDate() const override;
     virtual const std::string& artworkMrl() const override;
     virtual uint32_t nbMedia() const override;
     virtual uint32_t nbVideo() const override;
@@ -178,7 +178,7 @@ private:
 
     int64_t m_id;
     std::string m_name;
-    const unsigned int m_creationDate;
+    const time_t m_creationDate;
     std::string m_artworkMrl;
     uint32_t m_nbVideo;
     uint32_t m_nbAudio;
