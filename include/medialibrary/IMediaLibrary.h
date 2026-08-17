@@ -421,7 +421,11 @@ public:
      */
     virtual bool onUnhandledException( const char* context,
                                        const char* errMsg,
-                                       bool clearSuggested ) { return false; }
+                                       bool clearSuggested )
+    {
+        (void)context; (void)errMsg; (void)clearSuggested;
+        return false;
+    }
     /**
      * @brief onRescanStarted will be invoked when a rescan is started.
      *
