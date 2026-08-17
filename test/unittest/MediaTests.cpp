@@ -758,12 +758,12 @@ static void SetReleaseDate( Tests* T )
 {
     auto m = std::static_pointer_cast<Media>( T->ml->addMedia( "movie.mkv", IMedia::Type::Video ) );
 
-    ASSERT_EQ( m->releaseDate(), 0u );
+    ASSERT_EQ( m->releaseDate(), 0 );
     m->setReleaseDate( 1234 );
-    ASSERT_EQ( m->releaseDate(), 1234u );
+    ASSERT_EQ( m->releaseDate(), 1234 );
 
     auto m2 = T->ml->media( m->id() );
-    ASSERT_EQ( m2->releaseDate(), 1234u );
+    ASSERT_EQ( m2->releaseDate(), 1234 );
 }
 
 static void SortByAlpha( Tests* T )
@@ -1793,7 +1793,7 @@ static void MarkAsPlayed( Tests* T )
     auto m = T->ml->addMedia( "file:///path/to/movie.mkv", IMedia::Type::Video );
     ASSERT_NON_NULL( m );
 
-    ASSERT_EQ( 0u, m->lastPlayedDate() );
+    ASSERT_EQ( 0, m->lastPlayedDate() );
     ASSERT_EQ( 0u, m->playCount() );
     ASSERT_EQ( -1, m->lastTime() );
     ASSERT_TRUE( m->lastPosition() < .0f );
@@ -1804,13 +1804,13 @@ static void MarkAsPlayed( Tests* T )
     auto res = m->markAsPlayed();
     ASSERT_TRUE( res );
     ASSERT_EQ( 1u, m->playCount() );
-    ASSERT_NE( 0u, m->lastPlayedDate() );
+    ASSERT_NE( 0, m->lastPlayedDate() );
     ASSERT_EQ( -1, m->lastTime() );
     ASSERT_TRUE( m->lastPosition() < .0f );
 
     m = T->ml->media( m->id() );
     ASSERT_EQ( 1u, m->playCount() );
-    ASSERT_NE( 0u, m->lastPlayedDate() );
+    ASSERT_NE( 0, m->lastPlayedDate() );
     ASSERT_EQ( -1, m->lastTime() );
     ASSERT_TRUE( m->lastPosition() < .0f );
 
@@ -1820,13 +1820,13 @@ static void MarkAsPlayed( Tests* T )
     res = m->markAsPlayed();
     ASSERT_TRUE( res );
     ASSERT_EQ( 2u, m->playCount() );
-    ASSERT_NE( 0u, m->lastPlayedDate() );
+    ASSERT_NE( 0, m->lastPlayedDate() );
     ASSERT_EQ( -1, m->lastTime() );
     ASSERT_TRUE( m->lastPosition() < .0f );
 
     m = T->ml->media( m->id() );
     ASSERT_EQ( 2u, m->playCount() );
-    ASSERT_NE( 0u, m->lastPlayedDate() );
+    ASSERT_NE( 0, m->lastPlayedDate() );
     ASSERT_EQ( -1, m->lastTime() );
     ASSERT_TRUE( m->lastPosition() < .0f );
 }

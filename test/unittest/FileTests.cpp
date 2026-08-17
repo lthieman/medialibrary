@@ -47,7 +47,7 @@ static void Create( FileTests* T )
 {
     ASSERT_NE( 0u, T->f->id() );
     ASSERT_EQ( "media.mkv", T->f->mrl() );
-    ASSERT_NE( 0u, T->f->lastModificationDate() );
+    ASSERT_NE( 0, T->f->lastModificationDate() );
     ASSERT_NE( 0u, T->f->size() );
     ASSERT_EQ( File::Type::Main, T->f->type() );
     ASSERT_EQ( File::CacheType::Uncached, T->f->cacheType() );
@@ -93,13 +93,13 @@ static void UpdateFsInfo( FileTests* T )
     ASSERT_TRUE( res );
 
     T->f->updateFsInfo( 123, 456 );
-    ASSERT_EQ( 123u, T->f->lastModificationDate() );
+    ASSERT_EQ( 123, T->f->lastModificationDate() );
     ASSERT_EQ( 456u, T->f->size() );
 
     auto files = T->m->files();
     ASSERT_EQ( 1u, files.size() );
     T->f = std::static_pointer_cast<File>( files[0] );
-    ASSERT_EQ( 123u, T->f->lastModificationDate() );
+    ASSERT_EQ( 123, T->f->lastModificationDate() );
     ASSERT_EQ( 456u, T->f->size() );
 }
 

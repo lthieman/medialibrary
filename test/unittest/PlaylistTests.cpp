@@ -66,7 +66,7 @@ static void Create( PlaylistTests* T )
     ASSERT_NE( nullptr, T->pl );
     ASSERT_NE( 0u, T->pl->id() );
     ASSERT_EQ( "test playlist", T->pl->name() );
-    ASSERT_NE( 0u, T->pl->creationDate() );
+    ASSERT_NE( 0, T->pl->creationDate() );
     ASSERT_EQ( 0u, T->pl->nbVideo() );
     ASSERT_EQ( 0u, T->pl->nbAudio() );
     ASSERT_EQ( 0u, T->pl->nbUnknown() );

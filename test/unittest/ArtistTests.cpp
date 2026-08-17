@@ -341,16 +341,16 @@ static void SortMedia( Tests* T )
     params.sort = SortingCriteria::ReleaseDate;
     tracks = artist->tracks( &params )->all();
     ASSERT_EQ( 3u, tracks.size() );
-    ASSERT_EQ( 3u, tracks[0]->releaseDate() );
-    ASSERT_EQ( 2u, tracks[1]->releaseDate() );
-    ASSERT_EQ( 1u, tracks[2]->releaseDate() );
+    ASSERT_EQ( 3, tracks[0]->releaseDate() );
+    ASSERT_EQ( 2, tracks[1]->releaseDate() );
+    ASSERT_EQ( 1, tracks[2]->releaseDate() );
 
     params.desc = false;
     tracks = artist->tracks( &params )->all();
     ASSERT_EQ( 3u, tracks.size() );
-    ASSERT_EQ( 1u, tracks[0]->releaseDate() );
-    ASSERT_EQ( 2u, tracks[1]->releaseDate() );
-    ASSERT_EQ( 3u, tracks[2]->releaseDate() );
+    ASSERT_EQ( 1, tracks[0]->releaseDate() );
+    ASSERT_EQ( 2, tracks[1]->releaseDate() );
+    ASSERT_EQ( 3, tracks[2]->releaseDate() );
 
     // Ensure the fallback sort is alphabetical
     params.sort = SortingCriteria::NbMedia;
