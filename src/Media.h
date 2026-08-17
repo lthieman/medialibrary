@@ -275,7 +275,7 @@ class Media : public IMedia,
         virtual int64_t groupId() const override;
         virtual bool regroup() override;
 
-        bool setReleaseDate( unsigned int date );
+        bool setReleaseDate( time_t date );
         int64_t deviceId() const; // Used for unit tests purposes only
         int64_t folderId() const; // Used for unit tests purposes only
         bool markAsInternal( Type type, int64_t duration, int64_t deviceId,
