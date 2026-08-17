@@ -701,9 +701,9 @@ ThumbnailStatus Media::thumbnailStatus( ThumbnailSizeType sizeType ) const
     return t->status();
 }
 
-unsigned int Media::insertionDate() const
+time_t Media::insertionDate() const
 {
-    return static_cast<unsigned int>( m_insertionDate );
+    return m_insertionDate;
 }
 
 time_t Media::releaseDate() const

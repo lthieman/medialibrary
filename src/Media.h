@@ -243,7 +243,7 @@ class Media : public IMedia,
                                    bool takeOwnership ) override;
         bool setThumbnail( std::shared_ptr<Thumbnail> thumbnail );
         virtual bool removeThumbnail( ThumbnailSizeType sizeType ) override;
-        virtual unsigned int insertionDate() const override;
+        virtual time_t insertionDate() const override;
         virtual time_t releaseDate() const override;
         /**
          * @brief nbPlaylists Returns the number of occurrence of this media in playlists
