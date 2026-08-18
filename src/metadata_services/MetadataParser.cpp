@@ -236,6 +236,10 @@ Status MetadataAnalyzer::run( IItem& item )
     if ( rating.empty() == false )
         media->setMetadata( IMedia::MetadataType::Rating, rating );
 
+    auto description = item.meta( IItem::Metadata::Description );
+    if ( description.empty() == false )
+        media->setDescription( std::move( description ) );
+
     if ( media->type() == IMedia::Type::Audio )
     {
         Cache cache{};
