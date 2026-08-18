@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -111,7 +111,7 @@ protected:
                                  std::string mrl, std::string title ) const;
 
 private:
-    static int toInt( IItem& item, IItem::Metadata meta );
+    static int toInt( const IItem& item, IItem::Metadata meta );
     IMedia::Type guessMediaType( const IItem &item ) const;
 
     // The value at which we consider a date to be a timestamp and not a year

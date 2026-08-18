@@ -956,6 +956,28 @@ foreach t : subscription_tests
   test('Subscription.' + t, subscription_test_exe, args: t, suite: ['unittest', 'Subscription'])
 endforeach
 
+subscription_episode_test_exe = executable('subscription_episode_tests', 'SubscriptionEpisodeTests.cpp',
+  objects: common_test_objs,
+  link_with: [medialib],
+  include_directories: [includes, test_include_dir],
+  dependencies: [sqlite_dep],
+  build_by_default: false,
+)
+
+subscription_episode_tests = [
+  'Create',
+  'FetchFromMedia',
+  'MultipleSubscriptions',
+  'NoEpisode',
+  'DeleteOnMediaDeletion',
+  'DeleteByMediaId',
+  'CheckDbModel',
+]
+
+foreach t : subscription_episode_tests
+  test('SubscriptionEpisode.' + t, subscription_episode_test_exe, args: t, suite: ['unittest', 'SubscriptionEpisode'])
+endforeach
+
 service_test_exe = executable('service_tests', 'ServiceTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],

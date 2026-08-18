@@ -38,6 +38,7 @@
 #include "Playlist.h"
 #include "Show.h"
 #include "ShowEpisode.h"
+#include "SubscriptionEpisode.h"
 #include "Movie.h"
 #include "utils/Defer.h"
 #include "utils/Directory.h"
@@ -102,7 +103,7 @@ bool MetadataAnalyzer::initialize( IMediaLibrary* ml )
     return cacheUnknownArtist() && cacheUnknownShow();
 }
 
-int MetadataAnalyzer::toInt( IItem& item, IItem::Metadata meta )
+int MetadataAnalyzer::toInt( const IItem& item, IItem::Metadata meta )
 {
     auto str = item.meta( meta );
     if ( str.empty() == false )
@@ -588,6 +589,28 @@ void MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t subscr
         auto desc = item.meta( IItem::Metadata::Description );
         if ( desc.empty() == false )
             media->setDescription( std::move( desc ) );
+        /*
+         * The podcast demuxer advertises the episode author as the artist, but
+         * we deliberately don't create an Artist entity for it, as that would
+         * pollute the artist listing with podcast hosts
+         */
+        auto author = item.meta( IItem::Metadata::Artist );
+        auto showNotes = item.meta( IItem::Metadata::ShowNotes );
+        auto season = toInt( item, IItem::Metadata::Season );
+        auto episode = toInt( item, IItem::Metadata::Episode );
+        if ( author.empty() == false || showNotes.empty() == false ||
+             season != 0 || episode != 0 )
+        {
+            auto subscriptionEpisode = SubscriptionEpisode::create( m_ml, media->id(),
+                                                                    subscriptionId,
+                                                                    season, episode,
+                                                                    std::move( author ),
+                                                                    std::move( showNotes ) );
+            if ( subscriptionEpisode == nullptr )
+                return;
+            if ( media->setSubscriptionEpisode( std::move( subscriptionEpisode ) ) == false )
+                return;
+        }
         auto date = item.meta( IItem::Metadata::Date );
         if ( date.empty() == false )
         {
@@ -1048,6 +1071,12 @@ std::tuple<bool, bool> MetadataAnalyzer::refreshMedia( IItem& item ) const
                     return std::make_tuple( false, false );
                 break;
             }
+            case IMedia::SubType::SubscriptionEpisode:
+                /*
+                 * The episode metadata is provided by the feed rather than by
+                 * the file itself, so refreshing the file must not discard it
+                 */
+                break;
             case IMedia::SubType::Unknown:
                 assert( !"Unreachable" );
                 return std::make_tuple( false, false );

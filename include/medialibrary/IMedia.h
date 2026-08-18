@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -61,6 +61,7 @@ public:
         ShowEpisode,
         Movie,
         AlbumTrack,
+        SubscriptionEpisode,
     };
     enum class MetadataType : uint32_t
     {
@@ -504,6 +505,15 @@ public:
      * @return A description or a reference to an empty string when none is available.
      */
     virtual const std::string& description() const = 0;
+
+    /**
+     * @brief subscriptionEpisode Returns the episode information for a media
+     *                            provided by a subscription.
+     * @return An ISubscriptionEpisode, or nullptr for a media which isn't a
+     *         subscription element, or for which the feed didn't provide any
+     *         episode specific metadata.
+     */
+    virtual SubscriptionEpisodePtr subscriptionEpisode() const = 0;
 };
 
 }

@@ -42,6 +42,7 @@
 #include "logging/Logger.h"
 #include "Movie.h"
 #include "ShowEpisode.h"
+#include "SubscriptionEpisode.h"
 #include "SubtitleTrack.h"
 #include "Playlist.h"
 #include "MediaGroup.h"
@@ -1103,6 +1104,10 @@ bool Media::convertToExternal()
         if ( Movie::deleteByMediaId( m_ml, m_id ) == false )
             return false;
         break;
+    case IMedia::SubType::SubscriptionEpisode:
+        if ( SubscriptionEpisode::deleteByMediaId( m_ml, m_id ) == false )
+            return false;
+        break;
     }
 
     const std::string req = "UPDATE " + Table::Name + " SET subtype = ?, "
@@ -1371,6 +1376,28 @@ bool Media::setDescription(std::string desc)
     if ( sqlite::Tools::executeUpdate( m_ml->getConn(), req, desc, m_id ) == false )
         return false;
     m_description = std::move( desc );
+    return true;
+}
+
+SubscriptionEpisodePtr Media::subscriptionEpisode() const
+{
+    if ( m_subType != SubType::SubscriptionEpisode )
+        return nullptr;
+
+    if ( m_subscriptionEpisode == nullptr )
+        m_subscriptionEpisode = SubscriptionEpisode::fromMedia( m_ml, m_id );
+    return m_subscriptionEpisode;
+}
+
+bool Media::setSubscriptionEpisode( SubscriptionEpisodePtr episode )
+{
+    static const std::string req = "UPDATE " + Table::Name + " SET "
+        "subtype = ? WHERE id_media = ?";
+    if ( sqlite::Tools::executeUpdate( m_ml->getConn(), req,
+                                       SubType::SubscriptionEpisode, m_id ) == false )
+        return false;
+    m_subscriptionEpisode = std::move( episode );
+    m_subType = SubType::SubscriptionEpisode;
     return true;
 }
 

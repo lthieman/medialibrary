@@ -313,6 +313,9 @@ class Media : public IMedia,
         virtual const std::string& description() const override;
         bool setDescription( std::string desc );
 
+        virtual SubscriptionEpisodePtr subscriptionEpisode() const override;
+        bool setSubscriptionEpisode( SubscriptionEpisodePtr episode );
+
         static Query<IMedia> listAll( MediaLibraryPtr ml, Type type,
                                      const QueryParameters* params,
                                      Media::SubType subType );
@@ -487,6 +490,7 @@ private:
 
         // Auto fetched related properties
         mutable ShowEpisodePtr m_showEpisode;
+        mutable SubscriptionEpisodePtr m_subscriptionEpisode;
         mutable MoviePtr m_movie;
         mutable std::vector<FilePtr> m_files;
         mutable Metadata m_metadata;
