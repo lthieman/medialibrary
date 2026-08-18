@@ -77,6 +77,7 @@ public:
         DiscTotal,
         Description,
         Rating,
+        Compilation,
 
         /* for convenience, please keep this last */
         NbValues,

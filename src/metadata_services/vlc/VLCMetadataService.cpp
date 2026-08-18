@@ -159,6 +159,8 @@ void VLCMetadataService::mediaToItem( VLC::Media& media, IItem& item )
                   media.meta( libvlc_meta_Description ) );
     item.setMeta( IItem::Metadata::Rating,
                   media.meta( libvlc_meta_Rating ) );
+    item.setMeta( IItem::Metadata::Compilation,
+                  media.meta( libvlc_meta_Compilation ) );
     item.setDuration( std::chrono::duration_cast<std::chrono::milliseconds>(media.duration()).count() );
 
     std::vector<VLC::MediaTrack> tracks;
