@@ -95,6 +95,9 @@ protected:
                            std::shared_ptr<Thumbnail> thumbnail );
     std::shared_ptr<Album> findAlbum(IItem& item, const std::string& albumName,
                                       Artist* albumArtist, Artist* artist , Cache& cache);
+    static bool isCompilation( IItem& item );
+    static bool matchAlbumArtists( Album& candidate, Artist* albumArtist,
+                                   Artist* trackArtist, bool compilation );
     std::shared_ptr<Album> handleUnknownAlbum( Artist* albumArtist,
                                                Artist* trackArtist );
     std::shared_ptr<Album> createUnknownAlbum( Artist* albumArtist,

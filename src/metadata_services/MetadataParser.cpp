@@ -1237,10 +1237,13 @@ std::shared_ptr<Album> MetadataAnalyzer::findAlbum( IItem& item,
 {
     assert( albumName.empty() == false );
     auto file = static_cast<File*>( item.file().get() );
+    const auto compilation = isCompilation( item );
     if ( cache.previousAlbum != nullptr &&
          albumName == cache.previousAlbum->title() &&
          cache.previousFolderId != 0 &&
-         cache.previousFolderId == file->folderId() )
+         cache.previousFolderId == file->folderId() &&
+         matchAlbumArtists( *cache.previousAlbum, albumArtist, trackArtist,
+                            compilation ) == true )
     {
         return cache.previousAlbum;
     }
@@ -1268,20 +1271,11 @@ std::shared_ptr<Album> MetadataAnalyzer::findAlbum( IItem& item,
     for ( auto it = begin( albums ); it != end( albums ); )
     {
         auto a = (*it).get();
-        auto candidateAlbumArtist = a->albumArtist();
-        // When we find an album, we will systematically assign an artist to it.
-        // Not having an album artist (even it it's only a temporary one in the
-        // case of a compilation album) is not expected at all.
-        assert( candidateAlbumArtist != nullptr );
-        if ( albumArtist != nullptr )
+        if ( matchAlbumArtists( *a, albumArtist, trackArtist,
+                                compilation ) == false )
         {
-            // We assume that an album without album artist is a positive match.
-            // At the end of the day, without proper tags, there's only so much we can do.
-            if ( candidateAlbumArtist->id() != albumArtist->id() )
-            {
-                it = albums.erase( it );
-                continue;
-            }
+            it = albums.erase( it );
+            continue;
         }
         // If this is a multidisc album, assume it could be in a multiple amount of folders.
         // Since folders can come in any order, we can't assume the first album will be the
@@ -1387,6 +1381,37 @@ std::shared_ptr<Album> MetadataAnalyzer::findAlbum( IItem& item,
     cache.previousFolderId = file->folderId();
     cache.previousAlbum = albums[0];
     return albums[0];
+}
+
+bool MetadataAnalyzer::isCompilation( IItem& item )
+{
+    const auto compilation = item.meta( IItem::Metadata::Compilation );
+    return compilation.empty() == false && compilation != "0";
+}
+
+bool MetadataAnalyzer::matchAlbumArtists( Album& candidate, Artist* albumArtist,
+                                          Artist* trackArtist, bool compilation )
+{
+    auto candidateAlbumArtist = candidate.albumArtist();
+    // When we find an album, we will systematically assign an artist to it.
+    // Not having an album artist (even it it's only a temporary one in the
+    // case of a compilation album) is not expected at all.
+    assert( candidateAlbumArtist != nullptr );
+    if ( albumArtist != nullptr )
+    {
+        // We assume that an album without album artist is a positive match.
+        // At the end of the day, without proper tags, there's only so much we can do.
+        return candidateAlbumArtist->id() == albumArtist->id();
+    }
+    /*
+     * Without an album artist, the album title isn't enough to tell two
+     * recordings of the same work apart. Unless the media is tagged as being
+     * part of a compilation, an album gathering another artist's tracks is a
+     * different album which happens to bear the same title.
+     */
+    if ( compilation == false && trackArtist != nullptr )
+        return candidateAlbumArtist->id() == trackArtist->id();
+    return true;
 }
 
 std::shared_ptr<Album>
