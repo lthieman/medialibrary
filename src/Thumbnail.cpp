@@ -793,6 +793,22 @@ std::shared_ptr<Thumbnail> Thumbnail::fetch( MediaLibraryPtr ml, EntityType type
     return DatabaseHelpers<Thumbnail>::fetch( ml, req, entityId, type, sizeType );
 }
 
+std::shared_ptr<Thumbnail> Thumbnail::fromMrl( MediaLibraryPtr ml,
+                                               const std::string& mrl,
+                                               ThumbnailSizeType sizeType,
+                                               Origin origin )
+{
+    std::string req = "SELECT t.id_thumbnail, t.mrl, ent.origin, ent.size_type,"
+            "t.status, t.nb_attempts, t.is_owned, t.shared_counter, t.file_size,"
+            "t.hash "
+            "FROM " + Table::Name + " t "
+            "INNER JOIN " + LinkingTable::Name + " ent "
+                "ON t.id_thumbnail = ent.thumbnail_id "
+            "WHERE t.mrl = ? AND ent.size_type = ? AND ent.origin = ? "
+            "LIMIT 1";
+    return DatabaseHelpers<Thumbnail>::fetch( ml, req, mrl, sizeType, origin );
+}
+
 std::unordered_map<int64_t, std::string>
 Thumbnail::fetchCleanups( MediaLibraryPtr ml )
 {

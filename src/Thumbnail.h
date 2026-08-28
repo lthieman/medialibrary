@@ -239,6 +239,10 @@ public:
                                              EntityType type,
                                              int64_t entityId,
                                              ThumbnailSizeType sizeType );
+    static std::shared_ptr<Thumbnail> fromMrl( MediaLibraryPtr ml,
+                                               const std::string& mrl,
+                                               ThumbnailSizeType sizeType,
+                                               Origin origin );
     /**
      * @brief fetchCleanups Fetch the currently scheduled cleanup requests
      * @param ml A media library instance
