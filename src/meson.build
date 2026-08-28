@@ -18,6 +18,7 @@ medialib_src = [
   'Show.cpp',
   'Thumbnail.cpp',
   'ShowEpisode.cpp',
+  'SubscriptionEpisode.cpp',
   'VideoTrack.cpp',
   'Metadata.cpp',
   'SubtitleTrack.cpp',

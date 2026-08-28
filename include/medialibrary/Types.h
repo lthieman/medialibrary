@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -52,6 +52,7 @@ class ISubtitleTrack;
 class IThumbnailer;
 class IMediaGroup;
 class ISubscription;
+class ISubscriptionEpisode;
 class ICacher;
 class IService;
 class IShowEpisode;
@@ -92,6 +93,7 @@ using FolderPtr = std::shared_ptr<IFolder>;
 using SubtitleTrackPtr = std::shared_ptr<ISubtitleTrack>;
 using MediaGroupPtr = std::shared_ptr<IMediaGroup>;
 using SubscriptionPtr = std::shared_ptr<ISubscription>;
+using SubscriptionEpisodePtr = std::shared_ptr<ISubscriptionEpisode>;
 using ServicePtr = std::shared_ptr<IService>;
 
 }

@@ -72,6 +72,7 @@
 #include "utils/Enums.h"
 #include "Deprecated.h"
 #include "Subscription.h"
+#include "SubscriptionEpisode.h"
 #include "Service.h"
 
 // Discoverers:
@@ -414,6 +415,7 @@ bool MediaLibrary::createAllTables()
     Bookmark::createTable( dbConn );
     MediaGroup::createTable( dbConn );
     Subscription::createTable( dbConn );
+    SubscriptionEpisode::createTable( dbConn );
     Service::createTable( dbConn );
     return true;
 }
@@ -465,6 +467,7 @@ void MediaLibrary::deleteAllTables( sqlite::Connection* dbConn )
         Subscription::Table::Name,
         Subscription::FtsTable::Name,
         Subscription::MediaRelationTable::Name,
+        SubscriptionEpisode::Table::Name,
         "Settings",
     };
     for ( const auto& table : tables )
@@ -520,6 +523,7 @@ void MediaLibrary::createAllTriggers()
     Chapter::createIndexes( dbConn );
     Subscription::createTriggers( dbConn );
     Subscription::createIndexes( dbConn );
+    SubscriptionEpisode::createIndexes( dbConn );
     Service::createTriggers( dbConn );
 }
 
@@ -546,7 +550,8 @@ bool MediaLibrary::checkDatabaseIntegrity()
             Chapter::checkDbModel( this ) &&
             Bookmark::checkDbModel( this ) &&
             MediaGroup::checkDbModel( this ) &&
-            Subscription::checkDbModel( this );
+            Subscription::checkDbModel( this ) &&
+            SubscriptionEpisode::checkDbModel( this );
     return schemaOk == true &&
             m_dbConnection->checkSchemaIntegrity() == true &&
             m_dbConnection->checkForeignKeysIntegrity() == true;

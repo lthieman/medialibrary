@@ -3,3 +3,6 @@
 "ALTER TABLE " + Subscription::Table::Name + " ADD COLUMN website TEXT",
 "ALTER TABLE " + Subscription::Table::Name + " ADD COLUMN copyright TEXT",
 "ALTER TABLE " + Subscription::Table::Name + " ADD COLUMN language TEXT",
+
+SubscriptionEpisode::schema( SubscriptionEpisode::Table::Name, 40 ),
+SubscriptionEpisode::index( SubscriptionEpisode::Indexes::MediaId, 40 ),
