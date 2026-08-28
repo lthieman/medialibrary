@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -336,6 +336,7 @@ private:
     void migrateModel36to37();
     void migrateModel37to38();
     void migrateModel38to39();
+    void migrateModel39to40();
     /**
      * Runs some migration steps that depend on the actual C++ code, and that
      * therefore require the migration to have already completed

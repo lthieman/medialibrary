@@ -210,6 +210,7 @@ db_model_tests = [
   'Upgrade36to37',
   'Upgrade37to38',
   'Upgrade38to39',
+  'Upgrade39to40',
 ]
 
 foreach t : db_model_tests

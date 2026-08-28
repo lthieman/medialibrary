@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -1533,6 +1533,11 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
                 migrateModel38to39();
                 previousVersion = 39;
             }
+            if ( previousVersion == 39 )
+            {
+                migrateModel39to40();
+                previousVersion = 40;
+            }
             // To be continued in the future!
 
             migrationEpilogue( originalPreviousVersion );
@@ -2227,6 +2232,23 @@ void MediaLibrary::migrateModel38to39()
     auto t = dbConn->newTransaction();
 
     m_settings.setDbModelVersion( 39 );
+    t->commit();
+}
+
+void MediaLibrary::migrateModel39to40()
+{
+    auto dbConn = getConn();
+    sqlite::Connection::WeakDbContext weakConnCtx{ dbConn };
+    auto t = dbConn->newTransaction();
+
+    std::string reqs[] = {
+#       include "database/migrations/migration39-40.sql"
+    };
+
+    for ( const auto& req : reqs )
+        sqlite::Tools::executeRequest( dbConn, req );
+
+    m_settings.setDbModelVersion( 40 );
     t->commit();
 }
 

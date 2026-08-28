@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2022 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2022-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -187,6 +187,11 @@ private:
     uint32_t m_nbUnplayedMedia;
     uint32_t m_nbMedia;
     std::string m_artworkMRL;
+    std::string m_description;
+    std::string m_author;
+    std::string m_website;
+    std::string m_copyright;
+    std::string m_language;
 };
 
 }

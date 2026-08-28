@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2017-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2017-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -789,6 +789,11 @@ static void Upgrade38to39( DbModel* T )
     T->CommonMigrationTest( SRC_DIR "/test/unittest/db_v38.sql" );
 }
 
+static void Upgrade39to40( DbModel* T )
+{
+    T->CommonMigrationTest( SRC_DIR "/test/unittest/db_v39.sql" );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( DbModel )
@@ -819,6 +824,7 @@ int main( int ac, char** av )
     ADD_TEST( Upgrade36to37 );
     ADD_TEST( Upgrade37to38 );
     ADD_TEST( Upgrade38to39 );
+    ADD_TEST( Upgrade39to40 );
 
     END_TESTS
 }

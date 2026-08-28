@@ -1,0 +1,5 @@
+"ALTER TABLE " + Subscription::Table::Name + " ADD COLUMN description TEXT",
+"ALTER TABLE " + Subscription::Table::Name + " ADD COLUMN author TEXT",
+"ALTER TABLE " + Subscription::Table::Name + " ADD COLUMN website TEXT",
+"ALTER TABLE " + Subscription::Table::Name + " ADD COLUMN copyright TEXT",
+"ALTER TABLE " + Subscription::Table::Name + " ADD COLUMN language TEXT",

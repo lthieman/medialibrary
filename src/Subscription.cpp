@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2022 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2022-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -56,6 +56,11 @@ Subscription::Subscription( MediaLibraryPtr ml, sqlite::Row& row )
     , m_nbUnplayedMedia( row.extract<decltype(m_nbUnplayedMedia)>() )
     , m_nbMedia( row.extract<decltype(m_nbMedia)>() )
     , m_artworkMRL( row.extract<decltype(m_artworkMRL)>() )
+    , m_description( row.extract<decltype(m_description)>() )
+    , m_author( row.extract<decltype(m_author)>() )
+    , m_website( row.extract<decltype(m_website)>() )
+    , m_copyright( row.extract<decltype(m_copyright)>() )
+    , m_language( row.extract<decltype(m_language)>() )
 {
     assert( row.hasRemainingColumns() == false );
 }
@@ -415,6 +420,25 @@ std::string Subscription::schema( const std::string& name, uint32_t dbModel )
                        "(" + Table::PrimaryKeyColumn + ") ON DELETE CASCADE"
                ")";
     }
+    if ( dbModel < 40 )
+    {
+        return "CREATE TABLE " + Table::Name +
+               "("
+                   + Table::PrimaryKeyColumn + " INTEGER PRIMARY KEY AUTOINCREMENT,"
+                   "service_id UNSIGNED INTEGER NOT NULL,"
+                   "name TEXT NOT NULL,"
+                   "parent_id UNSIGNED INTEGER,"
+                   "cached_size UNSIGNED INTEGER NOT NULL DEFAULT 0,"
+                   "max_cached_media INTEGER NOT NULL DEFAULT -1,"
+                   "max_cached_size INTEGER NOT NULL DEFAULT -1,"
+                   "new_media_notify INTEGER NOT NULL DEFAULT -1,"
+                   "nb_unplayed_media UNSIGNED INTEGER NOT NULL DEFAULT 0,"
+                   "nb_media UNSIGNED INTEGER NOT NULL DEFAULT 0,"
+                   " artwork_mrl TEXT,"
+                   "FOREIGN KEY(parent_id) REFERENCES " + Table::Name +
+                       "(" + Table::PrimaryKeyColumn + ") ON DELETE CASCADE"
+               ")";
+    }
     return "CREATE TABLE " + Table::Name +
            "("
                + Table::PrimaryKeyColumn + " INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -428,6 +452,11 @@ std::string Subscription::schema( const std::string& name, uint32_t dbModel )
                "nb_unplayed_media UNSIGNED INTEGER NOT NULL DEFAULT 0,"
                "nb_media UNSIGNED INTEGER NOT NULL DEFAULT 0,"
                " artwork_mrl TEXT,"
+               "description TEXT,"
+               "author TEXT,"
+               "website TEXT,"
+               "copyright TEXT,"
+               "language TEXT,"
                "FOREIGN KEY(parent_id) REFERENCES " + Table::Name +
                    "(" + Table::PrimaryKeyColumn + ") ON DELETE CASCADE"
            ")";
