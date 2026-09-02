@@ -28,12 +28,30 @@
 
 #include "utils/VLCInstance.h"
 #include "utils/Defer.h"
+#include "utils/File.h"
 #include "logging/Logger.h"
+#include "medialibrary/filesystem/Errors.h"
 
 #include <vlcpp/vlc.hpp>
 
+#include <chrono>
+
 namespace medialibrary
 {
+
+static constexpr auto STALL_TIMEOUT = std::chrono::seconds( 30 );
+
+static uint64_t cachedSize( const std::string& path )
+{
+    try
+    {
+        return utils::fs::fileSize( path );
+    }
+    catch ( const fs::errors::Exception& )
+    {
+        return 0;
+    }
+}
 
 LibvlcCacher::LibvlcCacher()
     : m_currentMp( nullptr )
@@ -75,10 +93,27 @@ CacheStatus LibvlcCacher::cache( const std::string& inputMrl,
 
     mp.play();
 
-    m_cond.wait( lock, [&done]() {
-        return done;
-    });
+    auto isDone = [&done]() { return done; };
+    auto lastSize = uint64_t{ 0 };
+    auto stalled = false;
+    while ( m_cond.wait_for( lock, STALL_TIMEOUT, isDone ) == false )
+    {
+        if ( stalled == true )
+            continue;
+        auto size = cachedSize( outputPath );
+        if ( size > lastSize )
+        {
+            lastSize = size;
+            continue;
+        }
+        LOG_WARN( "Caching of ", inputMrl, " didn't progress for ",
+                  STALL_TIMEOUT.count(), "s, aborting" );
+        stalled = true;
+        stop();
+    }
 
+    if ( stalled == true )
+        return CacheStatus::Timeout;
     return success == true ? CacheStatus::Success : CacheStatus::Failed;
 }
 
