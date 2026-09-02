@@ -55,6 +55,7 @@ static uint64_t cachedSize( const std::string& path )
 
 LibvlcCacher::LibvlcCacher()
     : m_currentMp( nullptr )
+    , m_interrupted( false )
 {
 }
 
@@ -70,6 +71,7 @@ CacheStatus LibvlcCacher::cache( const std::string& inputMrl,
     std::unique_lock<compat::Mutex> lock{ m_mutex };
     auto done = false;
     auto success = false;
+    m_interrupted = false;
 
     VLC::MediaPlayer::Callbacks cbs;
     cbs.onStateChanged( [this, &done, &success]( VLC::MediaPlayer::LibvlcState state ) {
@@ -98,7 +100,7 @@ CacheStatus LibvlcCacher::cache( const std::string& inputMrl,
     auto stalled = false;
     while ( m_cond.wait_for( lock, STALL_TIMEOUT, isDone ) == false )
     {
-        if ( stalled == true )
+        if ( stalled == true || m_interrupted == true )
             continue;
         auto size = cachedSize( outputPath );
         if ( size > lastSize )
@@ -112,6 +114,8 @@ CacheStatus LibvlcCacher::cache( const std::string& inputMrl,
         stop();
     }
 
+    if ( m_interrupted == true )
+        return CacheStatus::Cancelled;
     if ( stalled == true )
         return CacheStatus::Timeout;
     return success == true ? CacheStatus::Success : CacheStatus::Failed;
@@ -120,6 +124,7 @@ CacheStatus LibvlcCacher::cache( const std::string& inputMrl,
 void LibvlcCacher::interrupt()
 {
     std::lock_guard<compat::Mutex> lock{ m_mutex };
+    m_interrupted = true;
     stop();
 }
 

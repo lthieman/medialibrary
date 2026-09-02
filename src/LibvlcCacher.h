@@ -49,6 +49,7 @@ private:
     compat::Mutex m_mutex;
     compat::ConditionVariable m_cond;
     VLC::MediaPlayer* m_currentMp;
+    bool m_interrupted;
 };
 
 }
