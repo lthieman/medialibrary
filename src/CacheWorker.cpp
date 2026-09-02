@@ -34,6 +34,7 @@
 #include "medialibrary/filesystem/IDirectory.h"
 #include "medialibrary/filesystem/IFile.h"
 #include "medialibrary/ICacher.h"
+#include "medialibrary/IMediaLibrary.h"
 
 #include <algorithm>
 
@@ -59,7 +60,7 @@ void CacheWorker::setCacher( std::shared_ptr<ICacher> cacher )
     m_cacher = std::move( cacher );
 }
 
-bool CacheWorker::queueTask( std::shared_ptr<Media> m, bool cache )
+bool CacheWorker::queueTask( std::shared_ptr<Media> m, CacheOperation op )
 {
     std::lock_guard<compat::Mutex> lock{ m_mutex };
 
@@ -74,7 +75,7 @@ bool CacheWorker::queueTask( std::shared_ptr<Media> m, bool cache )
         return false;
     }
 
-    m_tasks.emplace( std::move( m ), cache );
+    m_tasks.emplace( std::move( m ), op );
     if ( m_thread.joinable() == false )
         m_thread = compat::Thread{ &CacheWorker::run, this };
     else
@@ -84,15 +85,9 @@ bool CacheWorker::queueTask( std::shared_ptr<Media> m, bool cache )
 
 bool CacheWorker::cacheMedia( std::shared_ptr<Media> m )
 {
-    auto f = m->mainFile();
-    if ( f == nullptr )
+    if ( m->mainFile() == nullptr )
         return false;
-    if ( f->type() == IFile::Type::Cache )
-    {
-        LOG_DEBUG( "Media ", m->id(), " is already cached" );
-        return true;
-    }
-    return queueTask( std::move( m ), true );
+    return queueTask( std::move( m ), CacheOperation::Cache );
 }
 
 bool CacheWorker::removeCached( std::shared_ptr<Media> m )
@@ -105,12 +100,12 @@ bool CacheWorker::removeCached( std::shared_ptr<Media> m )
         LOG_DEBUG( "Media ", m->id(), " is not cached" );
         return false;
     }
-    return queueTask( std::move( m ), false );
+    return queueTask( std::move( m ), CacheOperation::Uncache );
 }
 
 void CacheWorker::cacheSubscriptions()
 {
-    queueTask( nullptr, true );
+    queueTask( nullptr, CacheOperation::Cache );
 }
 
 void CacheWorker::pause()
@@ -129,9 +124,6 @@ void CacheWorker::resume()
 
 void CacheWorker::stop()
 {
-    if ( m_cacher != nullptr )
-        m_cacher->interrupt();
-
     {
         std::lock_guard<compat::Mutex> lock{ m_mutex };
         if ( m_thread.joinable() == false )
@@ -140,6 +132,8 @@ void CacheWorker::stop()
         m_stopping = true;
         m_cond.notify_one();
     }
+    if ( m_cacher != nullptr )
+        m_cacher->interrupt();
     m_thread.join();
 
     std::lock_guard<compat::Mutex> lock{ m_mutex };
@@ -216,51 +210,63 @@ void CacheWorker::run()
 
         auto mediaId = t.m->id();
         if ( cb != nullptr )
-            cb->onMediaCacheStarted( mediaId );
+            cb->onMediaCacheStarted( mediaId, t.op );
 
-        bool cached;
-        if ( t.cache == true )
-            cached = doCache( std::move( t.m ), nullptr, File::CacheType::Manual );
+        CacheStatus status;
+        if ( t.op == CacheOperation::Cache )
+            status = doCache( std::move( t.m ), nullptr, File::CacheType::Manual );
         else
-            cached = doUncache( std::move( t.m ) ) == false;
+            status = doUncache( std::move( t.m ) );
+
+        if ( status == CacheStatus::Failed )
+        {
+            std::lock_guard<compat::Mutex> lock{ m_mutex };
+            if ( m_stopping == true )
+                status = CacheStatus::Cancelled;
+        }
 
         if ( cb != nullptr )
-            cb->onMediaCacheCompleted( mediaId, cached );
+            cb->onMediaCacheCompleted( mediaId, t.op, status );
     }
     LOG_DEBUG( "Terminating cache worker" );
 }
 
-bool CacheWorker::doCache( std::shared_ptr<Media> m, Subscription* s,
-                           IFile::CacheType cacheType )
+CacheStatus CacheWorker::doCache( std::shared_ptr<Media> m, Subscription* s,
+                                  IFile::CacheType cacheType )
 {
     auto f = std::static_pointer_cast<File>( m->mainFile() );
     if ( f == nullptr )
     {
         assert( !"No main file for the media" );
-        return false;
+        return CacheStatus::Failed;
     }
     if ( f->type() == IFile::Type::Cache )
     {
-        assert( !"Media was already cached" );
-        return false;
+        LOG_DEBUG( "Media ", m->id(), " is already cached" );
+        return CacheStatus::AlreadyCached;
     }
     LOG_DEBUG( "Attempting to ", ( cacheType == IFile::CacheType::Automatic ?
                  "automatically" : "manually" ), " cache file at ", f->mrl() );
     if ( evictIfNeeded( *f, s, cacheType ) == false )
     {
         LOG_DEBUG( "Failed to evict media from cache, can't cache ", f->mrl() );
-        return false;
+        return CacheStatus::Failed;
     }
     auto cachedPath = m_ml->cachePath() + f->cachedFileName();
-    if ( m_cacher->cache( f->mrl(), cachedPath ) == false )
+    auto status = m_cacher->cache( f->mrl(), cachedPath );
+    if ( status != CacheStatus::Success )
     {
         utils::fs::remove( cachedPath );
-        return false;
+        if ( status == CacheStatus::Timeout || status == CacheStatus::Cancelled )
+            return status;
+        return CacheStatus::Failed;
     }
     auto fileSize = f->size();
     if ( fileSize == 0 )
         fileSize = utils::fs::fileSize( cachedPath );
-    return m->cache( utils::file::toMrl( cachedPath ), cacheType, fileSize );
+    if ( m->cache( utils::file::toMrl( cachedPath ), cacheType, fileSize ) == false )
+        return CacheStatus::Failed;
+    return CacheStatus::Success;
 }
 
 bool CacheWorker::removeFromCache( const std::string& mrl )
@@ -270,18 +276,20 @@ bool CacheWorker::removeFromCache( const std::string& mrl )
     return utils::fs::remove( path );
 }
 
-bool CacheWorker::doUncache( std::shared_ptr<Media> m )
+CacheStatus CacheWorker::doUncache( std::shared_ptr<Media> m )
 {
     auto f = std::static_pointer_cast<File>( m->mainFile() );
     if ( f == nullptr || f->type() != IFile::Type::Cache )
     {
         assert( !"The media has no cached file" );
-        return false;
+        return CacheStatus::Failed;
     }
     const auto& mrl = f->mrl();
     if ( removeFromCache( mrl ) == false )
-        return false;
-    return m->removeCached();
+        return CacheStatus::Failed;
+    if ( m->removeCached() == false )
+        return CacheStatus::Failed;
+    return CacheStatus::Success;
 }
 
 void CacheWorker::doSubscriptionCache()
@@ -443,9 +451,9 @@ void CacheWorker::checkCache()
     }
 }
 
-CacheWorker::Task::Task( std::shared_ptr<Media> m, bool c )
+CacheWorker::Task::Task( std::shared_ptr<Media> m, CacheOperation op )
     : m( std::move( m ) )
-    , cache( c )
+    , op( op )
 {
 }
 

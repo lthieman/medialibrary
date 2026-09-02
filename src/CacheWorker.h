@@ -28,6 +28,7 @@
 #include "compat/Mutex.h"
 #include "compat/ConditionVariable.h"
 #include "medialibrary/IFile.h"
+#include "medialibrary/Types.h"
 
 #include <queue>
 #include <atomic>
@@ -47,9 +48,9 @@ private:
     struct Task
     {
         Task() = default;
-        Task( std::shared_ptr<Media> m, bool c );
+        Task( std::shared_ptr<Media> m, CacheOperation op );
         std::shared_ptr<Media> m; // If nullptr, we're caching all subscriptions
-        bool cache; // true if we're caching, false if we're uncaching
+        CacheOperation op;
     };
 
 public:
@@ -66,14 +67,14 @@ public:
 
 private:
     void run();
-    bool doCache( std::shared_ptr<Media> m, Subscription* s,
-                  IFile::CacheType cacheType );
-    bool doUncache( std::shared_ptr<Media> m );
+    CacheStatus doCache( std::shared_ptr<Media> m, Subscription* s,
+                         IFile::CacheType cacheType );
+    CacheStatus doUncache( std::shared_ptr<Media> m );
     void doSubscriptionCache();
     void checkCache();
     bool removeFromCache( const std::string& mrl );
     bool evictIfNeeded( const File& file, Subscription* s, IFile::CacheType cacheType );
-    bool queueTask( std::shared_ptr<Media> m, bool cache );
+    bool queueTask( std::shared_ptr<Media> m, CacheOperation op );
     uint64_t availableSubscriptionCacheSize() const;
     uint64_t availableCacheSize() const;
 

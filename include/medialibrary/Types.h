@@ -63,6 +63,8 @@ struct QueryParameters;
 
 enum class ThumbnailSizeType : uint8_t;
 enum class ThumbnailStatus : uint8_t;
+enum class CacheStatus : uint8_t;
+enum class CacheOperation : uint8_t;
 
 namespace parser
 {

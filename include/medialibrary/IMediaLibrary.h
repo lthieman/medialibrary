@@ -185,6 +185,28 @@ enum class HistoryType : uint8_t
     Network,
 };
 
+enum class CacheOperation : uint8_t
+{
+    /// The media is being fetched to the cache
+    Cache,
+    /// The media's cached copy is being removed
+    Uncache,
+};
+
+enum class CacheStatus : uint8_t
+{
+    /// The media was cached, or removed from the cache, as requested
+    Success,
+    /// A cache request was issued for a media which already is in the cache
+    AlreadyCached,
+    /// The operation didn't complete in time
+    Timeout,
+    /// The operation failed
+    Failed,
+    /// The operation was interrupted by a call to IMediaLibrary::stopCaching
+    Cancelled,
+};
+
 enum class ArtistIncluded : uint8_t
 {
     /// Include all artists, as long as they have at least one track present
@@ -463,23 +485,25 @@ public:
      *                            on a media queued through cacheMedia() or
      *                            removeCachedMedia()
      * @param mediaId The media being cached or uncached
+     * @param op The operation being performed on that media
      *
      * This is not invoked for media cached automatically as part of a
      * subscription; see onSubscriptionCacheUpdated for those.
      */
-    virtual void onMediaCacheStarted( int64_t mediaId ) = 0;
+    virtual void onMediaCacheStarted( int64_t mediaId, CacheOperation op ) = 0;
 
     /**
      * @brief onMediaCacheCompleted Invoked once the cache worker is done
      *                              operating on a media
      * @param mediaId The media that was cached or uncached
-     * @param cached true if the media is cached now, false otherwise
+     * @param op The operation that was performed on that media
+     * @param status The outcome of the operation
      *
-     * Every onMediaCacheStarted is followed by exactly one of these. \c cached
-     * reflects the resulting state, not whether the operation succeeded: a
-     * failed cache and a successful uncache both report false.
+     * Every onMediaCacheStarted is followed by exactly one of these, for the
+     * same operation.
      */
-    virtual void onMediaCacheCompleted( int64_t mediaId, bool cached ) = 0;
+    virtual void onMediaCacheCompleted( int64_t mediaId, CacheOperation op,
+                                        CacheStatus status ) = 0;
 };
 
 class IMediaLibrary
@@ -1196,7 +1220,8 @@ public:
      *
      * This is the on demand counterpart of cacheNewSubscriptionMedia
      *
-     * Caching an already cached media is a no-op and returns true.
+     * Caching an already cached media is a no-op, and will be reported as
+     * CacheStatus::AlreadyCached through IMediaLibraryCb::onMediaCacheCompleted
      */
     virtual bool cacheMedia( MediaPtr media ) = 0;
 
@@ -1222,6 +1247,7 @@ public:
      * @brief stopCaching Interrupts the running cache task and discards the
      *                    queued ones
      * @note the interrupted media is left uncached and its partial file removed
+     *       and will be reported as CacheStatus::Cancelled
      */
     virtual void stopCaching() = 0;
 

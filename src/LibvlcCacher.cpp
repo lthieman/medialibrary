@@ -40,8 +40,8 @@ LibvlcCacher::LibvlcCacher()
 {
 }
 
-bool LibvlcCacher::cache( const std::string& inputMrl,
-                          const std::string& outputPath )
+CacheStatus LibvlcCacher::cache( const std::string& inputMrl,
+                                 const std::string& outputPath )
 {
     LOG_INFO( "Caching ", inputMrl, " to ", outputPath );
 
@@ -79,7 +79,7 @@ bool LibvlcCacher::cache( const std::string& inputMrl,
         return done;
     });
 
-    return success;
+    return success == true ? CacheStatus::Success : CacheStatus::Failed;
 }
 
 void LibvlcCacher::interrupt()

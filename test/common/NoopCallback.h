@@ -74,8 +74,9 @@ class NoopCallback : public IMediaLibraryCb
     virtual void onSubscriptionNewMedia( std::set<int64_t> ) override {}
     virtual void onCacheIdleChanged( bool ) override {}
     virtual void onSubscriptionCacheUpdated( int64_t ) override {}
-    virtual void onMediaCacheStarted( int64_t ) override {}
-    virtual void onMediaCacheCompleted( int64_t, bool ) override {}
+    virtual void onMediaCacheStarted( int64_t, CacheOperation ) override {}
+    virtual void onMediaCacheCompleted( int64_t, CacheOperation,
+                                        CacheStatus ) override {}
 };
 
 }

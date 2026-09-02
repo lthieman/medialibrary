@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include "IMediaLibrary.h"
+
 #include <string>
 
 namespace medialibrary
@@ -31,8 +33,17 @@ class ICacher
 {
 public:
     virtual ~ICacher() = default;
-    virtual bool cache( const std::string& inputMrl,
-                        const std::string& outputPath ) = 0;
+    /**
+     * @brief cache Fetches the provided mrl to a local file
+     * @param inputMrl The mrl to fetch
+     * @param outputPath The local path to write to
+     * @return CacheStatus::Success, ::Timeout, ::Cancelled or ::Failed
+     *
+     * A transfer aborted by interrupt() must be reported as
+     * CacheStatus::Cancelled, otherwise a partial file would be used.
+     */
+    virtual CacheStatus cache( const std::string& inputMrl,
+                               const std::string& outputPath ) = 0;
     virtual void interrupt() = 0;
 };
 

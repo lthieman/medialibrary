@@ -38,8 +38,8 @@ class LibvlcCacher : public ICacher
 {
 public:
     LibvlcCacher();
-    virtual bool cache( const std::string& inputMrl,
-                        const std::string& outputPath ) override;
+    virtual CacheStatus cache( const std::string& inputMrl,
+                               const std::string& outputPath ) override;
     virtual void interrupt() override;
 
 private:
