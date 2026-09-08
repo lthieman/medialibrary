@@ -236,6 +236,10 @@ public:
     virtual const std::vector<FilePtr>& files() const = 0;
     virtual FilePtr mainFile() const = 0;
     /**
+     * @brief isCached Returns true if a cached file is associated with this media
+     */
+    virtual bool isCached() const = 0;
+    /**
      * @brief addFile Add a file to this media
      * @param mrl The new file mrl
      * @param fileType The new file type

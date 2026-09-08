@@ -557,6 +557,27 @@ FilePtr Media::mainFile() const
     return nullptr;
 }
 
+bool Media::isCached() const
+{
+    if ( m_files.empty() == false )
+    {
+        return std::find_if( begin( m_files ), end( m_files ),
+                             []( const FilePtr& f ) {
+            return f->type() == IFile::Type::Cache;
+        }) != end( m_files );
+    }
+    OPEN_READ_CONTEXT( ctx, m_ml->getConn() );
+    sqlite::Statement stmt{ "SELECT EXISTS("
+        "SELECT id_file FROM " + File::Table::Name +
+        " WHERE media_id = ? AND type = ?)"
+    };
+    stmt.execute( m_id, IFile::Type::Cache );
+    auto row = stmt.row();
+    auto res = row.extract<bool>();
+    assert( stmt.row() == nullptr );
+    return res;
+}
+
 bool Media::cache( const std::string& mrl, File::CacheType cacheType, uint64_t fileSize )
 {
     auto f = std::static_pointer_cast<File>( mainFile() );

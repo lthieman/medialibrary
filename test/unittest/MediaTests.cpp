@@ -1954,6 +1954,32 @@ static void AddCachedMrl( Tests* T )
     ASSERT_EQ( IFile::Type::Main, f->type() );
 }
 
+static void IsCached( Tests* T )
+{
+    auto m = std::static_pointer_cast<Media>(
+                T->ml->addMedia( "file:///path/to/media.mkv", IMedia::Type::Video ) );
+    ASSERT_NON_NULL( m );
+
+    ASSERT_FALSE( m->isCached() );
+
+    ASSERT_EQ( m->files().size(), 1u );
+    ASSERT_FALSE( m->isCached() );
+
+    auto res = m->cache( "file:///cache/media.mkv", IFile::CacheType::Manual, 1 );
+    ASSERT_TRUE( res );
+    ASSERT_TRUE( m->isCached() );
+
+    m = T->ml->media( m->id() );
+    ASSERT_TRUE( m->isCached() );
+
+    res = m->removeCached();
+    ASSERT_TRUE( res );
+    ASSERT_FALSE( m->isCached() );
+
+    m = T->ml->media( m->id() );
+    ASSERT_FALSE( m->isCached() );
+}
+
 static void FilenameNumericalOrder( Tests* T )
 {
     auto m1 = std::static_pointer_cast<Media>(
@@ -2051,6 +2077,7 @@ int main( int ac, char** av )
     ADD_TEST( NbSubscriptions );
     ADD_TEST( Description );
     ADD_TEST( AddCachedMrl );
+    ADD_TEST( IsCached );
     ADD_TEST( FilenameNumericalOrder );
 
     END_TESTS
