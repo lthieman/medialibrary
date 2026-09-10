@@ -113,6 +113,7 @@ public:
     virtual bool setNewMediaNotification( int8_t value ) override;
     virtual uint32_t nbUnplayedMedia() const override;
     virtual uint32_t nbMedia() const override;
+    virtual const std::string& mrl() const override;
     virtual const std::string& artworkMRL() const override;
     virtual const std::string& description() const override;
     virtual const std::string& author() const override;
@@ -240,6 +241,7 @@ private:
     std::string m_copyright;
     std::string m_language;
     bool m_artworkIsOwned;
+    mutable std::string m_mrl;
 };
 
 }

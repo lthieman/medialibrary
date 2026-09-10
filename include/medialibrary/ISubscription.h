@@ -113,6 +113,12 @@ public:
     virtual uint32_t nbMedia() const = 0;
 
     /**
+     * @brief mrl Returns the mrl of the feed this subscription was created from.
+     * @return An mrl or a reference to an empty string when none is available.
+     */
+    virtual const std::string& mrl() const = 0;
+
+    /**
      * @brief artworkMRL Returns the subscription's artwork MRL.
      *
      * @note An empty string is returned in case of no artwork MRL is available.

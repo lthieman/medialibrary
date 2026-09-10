@@ -582,6 +582,21 @@ static void SearchAllMedia( Tests* T )
     ASSERT_EQ( res[1]->id(), m2->id() );
 }
 
+static void Mrl( Tests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub", "artwork", 0 );
+    ASSERT_NON_NULL( s );
+    ASSERT_EQ( s->mrl(), "" );
+
+    auto f = File::createFromSubscription( T->ml.get(), "https://pod.ca/st/feed.xml", s->id() );
+    ASSERT_NON_NULL( f );
+    ASSERT_EQ( s->mrl(), "https://pod.ca/st/feed.xml" );
+
+    s = Subscription::fetch( T->ml.get(), s->id() );
+    ASSERT_NON_NULL( s );
+    ASSERT_EQ( s->mrl(), "https://pod.ca/st/feed.xml" );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS( Subscription )
@@ -601,6 +616,7 @@ int main( int ac, char** av )
     ADD_TEST( NewMediaNotify );
     ADD_TEST( NbMedia );
     ADD_TEST( SearchAllMedia );
+    ADD_TEST( Mrl );
 
     END_TESTS
 }

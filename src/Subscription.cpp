@@ -216,6 +216,19 @@ uint32_t Subscription::nbMedia() const
     return m_nbMedia;
 }
 
+const std::string &Subscription::mrl() const
+{
+    if ( m_mrl.empty() == false )
+        return m_mrl;
+
+    auto f = file();
+    if ( f == nullptr )
+        return m_mrl;
+
+    m_mrl = f->mrl();
+    return m_mrl;
+}
+
 const std::string &Subscription::artworkMRL() const
 {
     return m_artworkMRL;
