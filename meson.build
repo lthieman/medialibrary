@@ -103,7 +103,9 @@ sqlite_dep = dependency('sqlite3', version: '>= 3.33.0',
 
 # We can't run without FTS3 and it's presence can only be asserted via a
 # runtime check.
-if meson.can_run_host_binaries()
+if sqlite3_dep.type_name() == 'internal'
+  message('Skipping FTS3 check')
+elif meson.can_run_host_binaries()
   fts3_check = cxx.run('''#include <sqlite3.h>
     int main(void) { return sqlite3_compileoption_used("ENABLE_FTS3") ? 0 : 1; }''',
     dependencies: sqlite_dep, name: 'FTS3 support')
