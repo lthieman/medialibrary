@@ -793,7 +793,49 @@ static void Upgrade38to39( DbModel* T )
 
 static void Upgrade39to40( DbModel* T )
 {
-    T->CommonMigrationTest( SRC_DIR "/test/unittest/db_v39.sql" );
+    T->LoadFakeDB( SRC_DIR "/test/unittest/db_v39.sql" );
+    const char* filenames[] = { "foo.mp3.wav", "foo.mp3", "foo.mp3.mp3" };
+    {
+        auto dbConn = sqlite::Connection::connect( T->getDbPath() );
+        auto ctx = dbConn->acquireWriteContext();
+        sqlite::Tools::executeRequest( dbConn.get(), "DROP INDEX media_filename_idx" );
+        for ( auto i = 0u; i < 3; ++i )
+        {
+            sqlite::Tools::executeRequest( dbConn.get(),
+                    "UPDATE Media SET filename = ?, is_favorite = 1, "
+                    "play_count = 7, last_time = 123 WHERE id_media = ?",
+                    std::string{ filenames[i] }, i + 1 );
+        }
+
+        // Reproduce the old prefix comparison on nonnumeric filenames.
+        auto res = sqlite3_create_collation_v2( ctx.handle(), "FILENAME", SQLITE_UTF8,
+                nullptr, []( void*, int lhsSize, const void* lhs,
+                             int rhsSize, const void* rhs ) {
+            return sqlite3_strnicmp( static_cast<const char*>( lhs ),
+                                    static_cast<const char*>( rhs ),
+                                    std::min( lhsSize, rhsSize ) );
+        }, nullptr );
+        ASSERT_EQ( SQLITE_OK, res );
+        sqlite::Tools::executeRequest( dbConn.get(),
+                "CREATE INDEX media_filename_idx ON Media(filename)" );
+        ASSERT_FALSE( dbConn->checkSchemaIntegrity() );
+    }
+
+    ASSERT_EQ( InitializeResult::Success, T->ml->initialize( T->cbMock.get() ) );
+    ASSERT_TRUE( T->ml->getConn()->checkSchemaIntegrity() );
+    ASSERT_TRUE( T->ml->getConn()->checkForeignKeysIntegrity() );
+    for ( auto i = 0u; i < 3; ++i )
+    {
+        auto media = T->ml->media( i + 1 );
+        ASSERT_NON_NULL( media );
+        ASSERT_EQ( filenames[i], media->fileName() );
+        ASSERT_TRUE( media->isFavorite() );
+        ASSERT_EQ( 7u, media->playCount() );
+        ASSERT_EQ( 123, media->lastTime() );
+    }
+    T->CheckTriggers( expectedTriggers );
+    T->CheckIndexes( expectedIndexes );
+    T->CheckTables( expectedTables );
 }
 
 int main( int ac, char** av )

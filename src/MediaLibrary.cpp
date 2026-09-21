@@ -1372,6 +1372,16 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
     LOG_INFO( "Updating database model from ", previousVersion, " to ", Settings::DbModelVersion );
     auto originalPreviousVersion = previousVersion;
 
+    // Rebuild indexes using corrected FILENAME collation before migrations
+    // access them. Keep this outside the retry loop: repair failures must not
+    // be assumed to indicate database corruption.
+    if ( previousVersion >= 15 && previousVersion < 40 )
+    {
+        auto t = m_dbConnection->newTransaction();
+        sqlite::Tools::executeRequest( m_dbConnection.get(), "REINDEX FILENAME" );
+        t->commit();
+    }
+
     Playlist::backupPlaylists( this, previousVersion );
 
     // Up until model 3, it's safer (and potentially more efficient with index changes) to drop the DB
