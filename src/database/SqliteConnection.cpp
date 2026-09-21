@@ -326,7 +326,10 @@ int Connection::collateFilename( void*, int lhsSize, const void* lhs,
         return lhsSize - rhsSize;
     if ( lhsSize == 0 || isdigit( *str1 ) == false ||
          rhsSize == 0 || isdigit( *str2 ) == false )
-        return sqlite3_strnicmp( str1, str2, size );
+    {
+        auto result = sqlite3_strnicmp( str1, str2, size );
+        return result != 0 ? result : lhsSize - rhsSize;
+    }
     auto strtolAdvance = []( const char*& str, int& size ) {
         auto res = 0;
         while ( size > 0 && std::isdigit( *str ) )
@@ -343,7 +346,8 @@ int Connection::collateFilename( void*, int lhsSize, const void* lhs,
     if ( num1 != num2 )
         return num1 - num2;
     size = std::min( lhsSize, rhsSize );
-    return sqlite3_strnicmp( str1, str2, size );
+    auto result = sqlite3_strnicmp( str1, str2, size );
+    return result != 0 ? result : lhsSize - rhsSize;
 }
 
 #if DEBUG_SQLITE_TRIGGERS
