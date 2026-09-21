@@ -324,15 +324,15 @@ int Connection::collateFilename( void*, int lhsSize, const void* lhs,
     auto size = std::min( lhsSize, rhsSize );
     if ( size == 0 )
         return lhsSize - rhsSize;
-    if ( lhsSize == 0 || isdigit( *str1 ) == false ||
-         rhsSize == 0 || isdigit( *str2 ) == false )
+    if ( lhsSize == 0 || isdigit( static_cast<unsigned char>( *str1 ) ) == false ||
+         rhsSize == 0 || isdigit( static_cast<unsigned char>( *str2 ) ) == false )
     {
         auto result = sqlite3_strnicmp( str1, str2, size );
         return result != 0 ? result : lhsSize - rhsSize;
     }
     auto strtolAdvance = []( const char*& str, int& size ) {
         auto res = 0;
-        while ( size > 0 && std::isdigit( *str ) )
+        while ( size > 0 && std::isdigit( static_cast<unsigned char>( *str ) ) )
         {
             res *= 10;
             res += (*str - '0');
