@@ -194,6 +194,12 @@ static void FilenameCollate( MiscTests* )
     ASSERT_TRUE( TestSqliteConnection::testCollate( "1", "1 a" ) < 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "\xC3\xA9.mp3", "z.mp3" ) > 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "1\xC3\xA9.mp3", "2a.mp3" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "2147483648.mp3", "1.mp3" ) > 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "1.mp3", "2147483648.mp3" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "20260921123456.mp4", "20260921123457.mp4" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "999999999999999999999999.mp3", "1000000000000000000000000.mp3" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "00020260921123456.mp4", "20260921123456.mp4" ) == 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "000.mp3", "0.mp3" ) == 0 );
 }
 
 static void CheckTaskDbModel( Tests* T )

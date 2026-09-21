@@ -28,6 +28,7 @@
 
 #include "database/SqliteTools.h"
 
+#include <algorithm>
 #include <cstring>
 
 #define DEBUG_SQLITE_TRIGGERS 0
@@ -330,23 +331,25 @@ int Connection::collateFilename( void*, int lhsSize, const void* lhs,
         auto result = sqlite3_strnicmp( str1, str2, size );
         return result != 0 ? result : lhsSize - rhsSize;
     }
-    auto strtolAdvance = []( const char*& str, int& size ) {
-        auto res = 0;
-        while ( size > 0 && std::isdigit( static_cast<unsigned char>( *str ) ) )
-        {
-            res *= 10;
-            res += (*str - '0');
-            --size;
-            ++str;
-        }
-        return res;
+    auto countDigitsAdvance = []( const char*& str, int& size ) {
+        const auto end = str + size;
+        const auto digits = std::find_if_not( str, end,
+                []( char c ) { return c == '0'; } );
+        str = std::find_if_not( digits, end,
+                []( unsigned char c ) { return std::isdigit( c ); } );
+        size = static_cast<int>( end - str );
+        return static_cast<int>( str - digits );
     };
-    auto num1 = strtolAdvance( str1, lhsSize );
-    auto num2 = strtolAdvance( str2, rhsSize );
-    if ( num1 != num2 )
-        return num1 - num2;
+    // Compare significant digit counts, then digits, without integer conversion.
+    auto num1Size = countDigitsAdvance( str1, lhsSize );
+    auto num2Size = countDigitsAdvance( str2, rhsSize );
+    if ( num1Size != num2Size )
+        return num1Size - num2Size;
+    auto result = std::memcmp( str1 - num1Size, str2 - num2Size, num1Size );
+    if ( result != 0 )
+        return result;
     size = std::min( lhsSize, rhsSize );
-    auto result = sqlite3_strnicmp( str1, str2, size );
+    result = sqlite3_strnicmp( str1, str2, size );
     return result != 0 ? result : lhsSize - rhsSize;
 }
 
