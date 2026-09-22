@@ -79,6 +79,9 @@ test:debian:
   allow_failure: true
   stage: test
   variables:
+    # Wine's desktop process inherits a test's stderr pipe and keeps it open
+    # after the test exits, causing meson to time out.
+    WINEDLLOVERRIDES: "explorer.exe=d"
     # Mitigate the effects of timeouts by capping simultaneous threads, wine
     # has a lot of runtime overhead for the CI machines.
     MESON_TESTTHREADS: 8
