@@ -76,7 +76,6 @@ test:debian:
     when: always
 
 .base-windows:
-  allow_failure: true
   stage: test
   variables:
     # Wine's desktop process inherits a test's stderr pipe and keeps it open
