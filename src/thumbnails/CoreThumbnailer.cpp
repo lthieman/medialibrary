@@ -56,14 +56,15 @@ bool CoreThumbnailer::generate( const IMedia&, const std::string& mrl,
             .setSeekPosition(position, VLC::Parser::ThumbnailSeekSpeed::Fast);
 
         VLC::Parser::ThumbnailerCallbacks thumbCbs(
-            [&]( VLC::Parser::Task&&, const VLC::Picture& picture ) {
+            [&]( VLC::Parser::TaskIdentifier, const VLC::Picture& picture ) {
                 std::unique_lock<compat::Mutex> l{ m_mutex };
                 thumbnail = picture;
                 done = true;
                 cond.notify_all();
             });
 
-        m_parser.queueThumbnailing( req, thumbCbs );
+        auto task = m_parser.createThumbnailTask( req, thumbCbs );
+        auto submitted = m_parser.submit( std::move( task ) );
 
         std::unique_lock<compat::Mutex> l{ m_mutex };
         cond.wait( l, [&done]() { return done == true; } );

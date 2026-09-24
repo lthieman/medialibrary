@@ -88,7 +88,7 @@ void Directory::read() const
 
     VLC::Parser::Request req( media );
 
-    VLC::Parser::Callbacks cbs( [&]( VLC::Parser::Task&&, VLC::Parser::Status status ) {
+    VLC::Parser::Callbacks cbs( [&]( VLC::Parser::TaskIdentifier, VLC::Parser::Status status ) {
         std::lock_guard<compat::Mutex> lock( mutex );
         res = status;
         done = true;
@@ -97,7 +97,8 @@ void Directory::read() const
 
     {
         std::unique_lock<compat::Mutex> lock( mutex );
-        m_parser.queue( req, cbs );
+        auto task = m_parser.createParseTask( req, cbs );
+        auto submitted = m_parser.submit( std::move( task ) );
         cond.wait( lock, [&done]() {
             return done == true;
         });

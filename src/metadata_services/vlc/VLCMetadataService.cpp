@@ -68,7 +68,7 @@ Status VLCMetadataService::run( IItem& item )
     VLC::Parser::Request req( vlcMedia );
 
     VLC::Parser::Callbacks callbacks(
-        [&]( VLC::Parser::Task&&, VLC::Parser::Status s ) {
+        [&]( VLC::Parser::TaskIdentifier, VLC::Parser::Status s ) {
             std::lock_guard<compat::Mutex> lock( m_mutex );
             status = s;
             done = true;
@@ -84,7 +84,8 @@ Status VLCMetadataService::run( IItem& item )
             }
         });
 
-    m_parser.queue( req, callbacks );
+    auto task = m_parser.createParseTask( req, callbacks );
+    auto submitted = m_parser.submit( std::move( task ) );
 
     std::unique_lock<compat::Mutex> lock( m_mutex );
     m_cond.wait( lock, [&done]() { return done == true; } );
