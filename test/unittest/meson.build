@@ -671,6 +671,7 @@ media_tests = [
   'NbSubscriptions',
   'Description',
   'AddCachedMrl',
+  'IsCached',
   'FilenameNumericalOrder',
 ]
 
@@ -843,6 +844,7 @@ thumbnail_test_exe = executable('thumbnail_tests', 'ThumbnailTests.cpp',
 thumbnail_tests = [
   'Create',
   'MediaSetThumbnail',
+  'TakeOwnership',
   'Update',
   'MarkFailure',
   'UnshareMedia',
