@@ -1,11 +1,11 @@
 variables:
   GIT_SUBMODULE_STRATEGY: normal
-  MEDIALIBRARY_40_IMAGE: registry.videolan.org/medialibrary-4.0:20260830053216
-  MEDIALIBRARY_WIN32_IMG: registry.videolan.org/medialibrary-win32:20260813183511
-  MEDIALIBRARY_WIN64_IMG: registry.videolan.org/medialibrary-win64:20260813183511
+  MEDIALIBRARY_40_IMAGE: registry.videolan.org/medialibrary-4.0:20260925073741
+  MEDIALIBRARY_WIN32_IMG: registry.videolan.org/medialibrary-win32:20260925073741
+  MEDIALIBRARY_WIN64_IMG: registry.videolan.org/medialibrary-win64:20260925073741
   VLC_DEBIAN_UNSTABLE_IMG: registry.videolan.org/vlc-debian-unstable:20260217105256
-  MEDIALIBRARY_ALPINE_IMG: registry.videolan.org/medialibrary-alpine:20260830053216
-  MEDIALIBRARY_ARCH_IMG: registry.videolan.org/medialibrary-archlinux:20260830053216
+  MEDIALIBRARY_ALPINE_IMG: registry.videolan.org/medialibrary-alpine:20260925073741
+  MEDIALIBRARY_ARCH_IMG: registry.videolan.org/medialibrary-archlinux:20260925073741
   MEDIALIB_TEST_FOLDER: $CI_PROJECT_DIR/medialib_tests/
 
 stages:
