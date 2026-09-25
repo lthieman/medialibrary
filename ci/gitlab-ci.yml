@@ -242,7 +242,7 @@ gen-coverage:
   script:
     - mkdir html
     - >
-      gcovr --add-tracefile '*.cov.json'
+      gcovr --merge-lines --add-tracefile '*.cov.json'
       -e "$CI_PROJECT_DIR/subprojects/libvlcpp"
       -e "$CI_PROJECT_DIR/subprojects/nlohmann_json"
       -e "$CI_PROJECT_DIR/test"
