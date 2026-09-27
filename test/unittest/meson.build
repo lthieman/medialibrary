@@ -569,6 +569,7 @@ media_group_tests = [
   'ChangeExternalMediaGroup',
   'NbSeen',
   'Favorite',
+  'RefreshUnknownMediaWithVideo',
 ]
 
 foreach t : media_group_tests
