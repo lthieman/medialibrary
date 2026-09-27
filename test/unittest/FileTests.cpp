@@ -103,6 +103,19 @@ static void UpdateFsInfo( FileTests* T )
     ASSERT_EQ( 456u, T->f->size() );
 }
 
+static void UpdateFsInfoLargeSize( FileTests* T )
+{
+    const uint64_t size = 6450404971u;
+    auto res = T->f->updateFsInfo( 123, size );
+    ASSERT_TRUE( res );
+    ASSERT_EQ( size, T->f->size() );
+
+    /* Media::files() is cached, fetch the file from the database instead */
+    T->f = File::fetch( T->ml.get(), T->f->id() );
+    ASSERT_NON_NULL( T->f );
+    ASSERT_EQ( size, T->f->size() );
+}
+
 static void Exists( FileTests* T )
 {
     ASSERT_TRUE( File::exists( T->ml.get(), "media.mkv" ) );
@@ -162,6 +175,7 @@ int main( int ac, char** av )
     ADD_TEST( GetMedia );
     ADD_TEST( SetMrl );
     ADD_TEST( UpdateFsInfo );
+    ADD_TEST( UpdateFsInfoLargeSize );
     ADD_TEST( Exists );
     ADD_TEST( CheckDbModel );
     ADD_TEST( SetMediaId );
