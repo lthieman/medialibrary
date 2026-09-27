@@ -28,6 +28,21 @@
 
 #include "MediaGroup.h"
 #include "Media.h"
+#include "File.h"
+#include "Folder.h"
+#include "parser/Task.h"
+#include "metadata_services/MetadataParser.h"
+#include "mocks/FileSystem.h"
+
+namespace
+{
+class MetadataAnalyzerTester : public parser::MetadataAnalyzer
+{
+public:
+    using parser::MetadataAnalyzer::initialize;
+    using parser::MetadataAnalyzer::run;
+};
+}
 
 static void Create( Tests* T )
 {
@@ -1716,6 +1731,32 @@ static void Favorite( Tests* T )
     ASSERT_EQ( res[0]->id(), g->id() );
 }
 
+static void RefreshUnknownMediaWithVideo( Tests* T )
+{
+    auto fileFs = std::make_shared<mock::NoopFile>( "Show.S01E01.mkv" );
+    auto m = T->ml->addFile( fileFs, IMedia::Type::Unknown );
+    ASSERT_NON_NULL( m );
+    ASSERT_EQ( 0, m->groupId() );
+
+    auto file = std::static_pointer_cast<File>( m->mainFile() );
+    auto folder = Folder::fetch( T->ml.get(), file->folderId() );
+    auto task = parser::Task::createRefreshTask( T->ml.get(), file, fileFs,
+                                                 folder, nullptr );
+    ASSERT_NON_NULL( task );
+    parser::IItem::Track track{};
+    track.type = parser::IItem::Track::Type::Video;
+    task->addTrack( std::move( track ) );
+
+    MetadataAnalyzerTester analyzer;
+    ASSERT_TRUE( analyzer.initialize( T->ml.get() ) );
+    ASSERT_EQ( parser::Status::Success, analyzer.run( *task ) );
+
+    m = T->ml->media( m->id() );
+    ASSERT_EQ( IMedia::Type::Video, m->type() );
+    ASSERT_NE( 0, m->groupId() );
+    ASSERT_EQ( IMedia::SubType::ShowEpisode, m->subType() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS( MediaGroup );
@@ -1762,6 +1803,7 @@ int main( int ac, char** av )
     ADD_TEST( ChangeExternalMediaGroup );
     ADD_TEST( NbSeen );
     ADD_TEST( Favorite );
+    ADD_TEST( RefreshUnknownMediaWithVideo );
 
     END_TESTS;
 }
