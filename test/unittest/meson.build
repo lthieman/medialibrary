@@ -367,6 +367,7 @@ file_tests = [
   'GetMedia',
   'SetMrl',
   'UpdateFsInfo',
+  'UpdateFsInfoLargeSize',
   'Exists',
   'CheckDbModel',
   'SetMediaId',
