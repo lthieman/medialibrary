@@ -41,6 +41,7 @@ public:
     virtual const std::string& extension() const override;
     virtual time_t lastModificationDate() const override;
     virtual uint64_t size() const override;
+    void setSize( uint64_t size ) { m_size = size; }
     void markAsModified();
     virtual const std::string& mrl() const override;
     virtual bool isNetwork() const override;
@@ -51,6 +52,7 @@ private:
     std::string m_name;
     std::string m_extension;
     time_t m_lastModification;
+    uint64_t m_size = 0;
     std::string m_mrl;
     std::string m_linkedWith;
 };
