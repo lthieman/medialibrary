@@ -389,6 +389,7 @@ folder_test_exe = executable('folder_tests', 'FolderTests.cpp',
 folder_tests = [
   'Add',
   'Load',
+  'ReloadTruncatedFileSize',
   'InvalidPath',
   'List',
   'ListFolders',

@@ -93,6 +93,42 @@ static void Load( FolderTests* T )
     ASSERT_EQ( files.size(), 3u );
 }
 
+static void ReloadTruncatedFileSize( FolderTests* T )
+{
+    const auto mrl = mock::FileSystemFactory::Root + "video.avi";
+    auto fsFile = std::static_pointer_cast<mock::File>( T->fsMock->file( mrl ) );
+
+    T->ml->discover( mock::FileSystemFactory::Root );
+    ASSERT_TRUE( T->cbMock->waitDiscovery() );
+    auto media = T->ml->media( mrl );
+    ASSERT_NON_NULL( media );
+    auto file = media->mainFile();
+    ASSERT_NON_NULL( file );
+    const auto fileId = file->id();
+
+    const struct
+    {
+        uint64_t size;
+        int64_t storedSize;
+    } cases[] = {
+        { INT32_MAX, INT32_MAX },
+        { uint64_t( INT32_MAX ) + 1, INT32_MIN },
+        { 3ULL * 1024 * 1024 * 1024, -1073741824 },
+    };
+    for ( const auto& test : cases )
+    {
+        fsFile->setSize( test.size );
+        ASSERT_TRUE( sqlite::Tools::executeUpdate( T->ml->getConn(),
+            "UPDATE File SET size = ? WHERE id_file = ?", test.storedSize, fileId ) );
+        T->Reload();
+
+        auto reloaded = File::fetch( T->ml.get(), fileId );
+        ASSERT_NON_NULL( reloaded );
+        ASSERT_EQ( test.size, reloaded->size() );
+        ASSERT_EQ( fsFile->lastModificationDate(), reloaded->lastModificationDate() );
+    }
+}
+
 static void InvalidPath( FolderTests* T )
 {
     T->ml->discover( "/invalid/path" );
@@ -1162,6 +1198,7 @@ int main( int ac, char** av )
 
     ADD_TEST( Add );
     ADD_TEST( Load );
+    ADD_TEST( ReloadTruncatedFileSize );
     ADD_TEST( InvalidPath );
     ADD_TEST( List );
     ADD_TEST( ListFolders );

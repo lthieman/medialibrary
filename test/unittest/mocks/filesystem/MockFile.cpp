@@ -81,7 +81,7 @@ time_t File::lastModificationDate() const
 
 uint64_t File::size() const
 {
-    return 0;
+    return m_size;
 }
 
 }
