@@ -266,7 +266,9 @@ std::string Folder::trigger( Triggers trigger, uint32_t dbModel )
                             "(CASE new.type WHEN " +
                                 utils::enum_to_string( IMedia::Type::Video ) + " THEN 1 "
                                 "ELSE 0 "
-                            "END) "
+                            "END) " +
+                        (dbModel >= 40 ?
+                            ", duration = duration + IIF(new.duration > 0, new.duration, 0) " : "") +
                         "WHERE id_folder = new.folder_id;"
                     "END";
         case Triggers::UpdateNbMediaOnUpdate:
@@ -386,7 +388,7 @@ std::string Folder::trigger( Triggers trigger, uint32_t dbModel )
                            "(CASE old.type "
                                "WHEN " +
                                    utils::enum_to_string( IMedia::Type::Audio ) +
-                                   " THEN -1 "
+                                   (dbModel >= 40 ? " THEN 1 " : " THEN -1 ") +
                                "ELSE 0 "
                            "END)"
                        ","

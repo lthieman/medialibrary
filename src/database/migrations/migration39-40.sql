@@ -11,3 +11,15 @@ SubscriptionEpisode::index( SubscriptionEpisode::Indexes::MediaId, 40 ),
 
 "DROP TRIGGER " + Service::triggerName( Service::Triggers::UpdateMediaCounters, 40 ),
 Service::trigger( Service::Triggers::UpdateMediaCounters, 40 ),
+
+"DROP TRIGGER " + Folder::triggerName( Folder::Triggers::UpdateNbMediaOnIndex, 39 ),
+Folder::trigger( Folder::Triggers::UpdateNbMediaOnIndex, 40 ),
+"DROP TRIGGER " + Folder::triggerName( Folder::Triggers::UpdateNbMediaOnUpdate, 39 ),
+Folder::trigger( Folder::Triggers::UpdateNbMediaOnUpdate, 40 ),
+
+"UPDATE " + Folder::Table::Name + " SET"
+    " nb_audio = (SELECT COUNT(*) FROM " + Media::Table::Name +
+        " WHERE folder_id = id_folder AND type = " +
+        utils::enum_to_string( IMedia::Type::Audio ) + "),"
+    " duration = (SELECT TOTAL(IIF(duration > 0, duration, 0)) FROM " +
+        Media::Table::Name + " WHERE folder_id = id_folder)",
