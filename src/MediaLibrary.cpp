@@ -534,8 +534,10 @@ void MediaLibrary::createAllTriggers()
     Service::createTriggers( dbConn );
 }
 
-bool MediaLibrary::checkDatabaseIntegrity()
+InitializeResult MediaLibrary::checkDatabaseIntegrity()
 {
+    if ( m_dbConnection->checkSchemaIntegrity() == false )
+        return InitializeResult::DbCorrupted;
     auto schemaOk = Device::checkDbModel( this ) &&
             Folder::checkDbModel( this ) &&
             Thumbnail::checkDbModel( this ) &&
@@ -559,9 +561,11 @@ bool MediaLibrary::checkDatabaseIntegrity()
             MediaGroup::checkDbModel( this ) &&
             Subscription::checkDbModel( this ) &&
             SubscriptionEpisode::checkDbModel( this );
-    return schemaOk == true &&
-            m_dbConnection->checkSchemaIntegrity() == true &&
-            m_dbConnection->checkForeignKeysIntegrity() == true;
+    if ( schemaOk == false )
+        return InitializeResult::DbSchemaMismatch;
+    if ( m_dbConnection->checkForeignKeysIntegrity() == false )
+        return InitializeResult::DbForeignKeyViolation;
+    return InitializeResult::Success;
 }
 
 void MediaLibrary::registerEntityHooks()
@@ -759,7 +763,11 @@ InitializeResult MediaLibrary::initialize( IMediaLibraryCb* mlCallback )
     catch ( const sqlite::errors::Exception& ex )
     {
         LOG_ERROR( "Can't initialize medialibrary: ", ex.what() );
-        return InitializeResult::Failed;
+        if ( ex.code() == SQLITE_BUSY || ex.code() == SQLITE_LOCKED )
+            return InitializeResult::DbBusy;
+        if ( ex.requiresDbReset() == false && ex.code() != SQLITE_NOTADB )
+            return InitializeResult::Failed;
+        res = InitializeResult::DbCorrupted;
     }
 
     if ( res == InitializeResult::Success || res == InitializeResult::DbReset )
@@ -774,8 +782,8 @@ InitializeResult MediaLibrary::initialize( IMediaLibraryCb* mlCallback )
     }
     else
     {
-        assert( res == InitializeResult::DbCorrupted );
-        LOG_WARN( "Initialization complete; Database corruption was detected" );
+        LOG_WARN( "Initialization complete; Database corruption was detected (",
+                  static_cast<int>( res ), ")" );
     }
     m_initialized = true;
     /*
@@ -1581,10 +1589,8 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
             LOG_ERROR( "An unknown error occurred during the database upgrade." );
         }
     }
-    // If we failed 3 times to migrate the database, assume the database to be
-    // corrupted.
     if ( success == false )
-        return InitializeResult::DbCorrupted;
+        return InitializeResult::DbMigrationFailed;
 
     if ( needRescan == true )
     {
@@ -1600,10 +1606,7 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
 
 
     auto ctx = getConn()->acquireReadContext();
-    if ( checkDatabaseIntegrity() == false )
-        return InitializeResult::DbCorrupted;
-
-    return InitializeResult::Success;
+    return checkDatabaseIntegrity();
 }
 
 bool MediaLibrary::recreateDatabase()
@@ -1638,7 +1641,7 @@ bool MediaLibrary::recreateDatabase()
      */
     removeThumbnails();
 
-    return checkDatabaseIntegrity();
+    return checkDatabaseIntegrity() == InitializeResult::Success;
 }
 
 /**

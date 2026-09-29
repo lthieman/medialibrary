@@ -351,7 +351,7 @@ private:
     void migrationEpilogue( uint32_t originalPreviousVersion );
     bool createAllTables();
     void createAllTriggers();
-    bool checkDatabaseIntegrity();
+    InitializeResult checkDatabaseIntegrity();
     void registerEntityHooks();
     void removeThumbnails();
     void startThumbnailer() const;

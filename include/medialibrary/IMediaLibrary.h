@@ -139,9 +139,17 @@ enum class InitializeResult
     ///< The database was reset, the caller needs to re-configure folders to
     /// discover at the bare minimum.
     DbReset,
-    ///< Something is wrong with the database. It is up to the application to
-    ///< chose what to do, the DB needs to be recovered or dropped in any case.
+    ///< SQLite reported the database file as corrupted
     DbCorrupted,
+    ///< A model migration failed
+    DbMigrationFailed,
+    ///< A table, trigger or index doesn't match the current model
+    DbSchemaMismatch,
+    ///< Some rows reference rows which don't exist
+    DbForeignKeyViolation,
+    ///< The database is locked by another connection. The IMediaLibrary
+    /// instance should be destroyed and initialization retried later.
+    DbBusy,
 };
 
 enum class ThumbnailSizeType : uint8_t
@@ -530,12 +538,15 @@ public:
      *                      with various events during the medialibrary lifetime.
      * \return An \see{InitializeResult} code.
      *
-     * If initialize returns Failed, this medialibrary must not be used
-     * anymore, and should be disposed off.
+     * If initialize returns Failed or DbBusy, this medialibrary instance must not
+     * be used anymore, and should be disposed off.
      * If it returns Ok the first time, calling this method again is a no-op and
      * AlreadyInitialized will be returned
      * In case DbReset is returned, it is up to application to decide what
      * to do to repopulate the database.
+     * In case DbCorrupted, DbMigrationFailed, DbSchemaMismatch or
+     * DbForeignKeyViolation is returned, the database must be cleared or
+     * dropped before use.
      *
      * This method is thread safe. If multiple initialization start simultaneously
      * only the first one will return Success, the later ones will return
