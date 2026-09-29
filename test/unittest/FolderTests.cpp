@@ -1073,6 +1073,54 @@ static void Duration( FolderTests* T )
 
 }
 
+static void DurationOnInsert( FolderTests* T )
+{
+    T->ml->discover( mock::FileSystemFactory::Root );
+    bool discovered = T->cbMock->waitDiscovery();
+    ASSERT_TRUE( discovered );
+
+    auto folder = T->ml->folder( 2 );
+    ASSERT_NON_NULL( folder );
+    auto duration = folder->duration();
+
+    auto m = Media::create( T->ml.get(), IMedia::Type::Video,
+                            static_cast<Folder*>( folder.get() )->deviceId(),
+                            folder->id(), "media", "media.mkv", 1234 );
+    ASSERT_NON_NULL( m );
+    folder = T->ml->folder( folder->id() );
+    ASSERT_EQ( duration + 1234, folder->duration() );
+
+    T->ml->deleteMedia( m->id() );
+    folder = T->ml->folder( folder->id() );
+    ASSERT_EQ( duration, folder->duration() );
+}
+
+static void NbAudioOnUpdate( FolderTests* T )
+{
+    T->ml->discover( mock::FileSystemFactory::Root );
+    bool discovered = T->cbMock->waitDiscovery();
+    ASSERT_TRUE( discovered );
+
+    auto folder = T->ml->folder( 2 );
+    ASSERT_NON_NULL( folder );
+    auto m = Media::create( T->ml.get(), IMedia::Type::Audio,
+                            static_cast<Folder*>( folder.get() )->deviceId(),
+                            folder->id(), "song", "song.mp3", -1 );
+    ASSERT_NON_NULL( m );
+    folder = T->ml->folder( folder->id() );
+    auto nbAudio = folder->nbAudio();
+    auto nbVideo = folder->nbVideo();
+
+    m->setDuration( 1234 );
+    folder = T->ml->folder( folder->id() );
+    ASSERT_EQ( nbAudio, folder->nbAudio() );
+
+    m->setTypeInternal( IMedia::Type::Video );
+    folder = T->ml->folder( folder->id() );
+    ASSERT_EQ( nbAudio - 1, folder->nbAudio() );
+    ASSERT_EQ( nbVideo + 1, folder->nbVideo() );
+}
+
 static void SetPublic( FolderTests* T )
 {
     T->ml->discover( mock::FileSystemFactory::Root );
@@ -1239,6 +1287,8 @@ int main( int ac, char** av )
     ADD_TEST( CheckDbModel );
     ADD_TEST( NbMediaAfterExternalInternalConversion );
     ADD_TEST( Duration );
+    ADD_TEST( DurationOnInsert );
+    ADD_TEST( NbAudioOnUpdate );
     ADD_TEST( SetPublic );
     ADD_TEST( Favorite );
 

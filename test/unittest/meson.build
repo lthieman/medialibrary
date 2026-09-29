@@ -430,6 +430,8 @@ folder_tests = [
   'CheckDbModel',
   'NbMediaAfterExternalInternalConversion',
   'Duration',
+  'DurationOnInsert',
+  'NbAudioOnUpdate',
   'SetPublic',
   'Favorite',
 ]

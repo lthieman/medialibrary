@@ -836,6 +836,13 @@ static void Upgrade39to40( DbModel* T )
     T->CheckTriggers( expectedTriggers );
     T->CheckIndexes( expectedIndexes );
     T->CheckTables( expectedTables );
+    auto folders = T->ml->folders( IMedia::Type::Audio, nullptr )->all();
+    ASSERT_FALSE( folders.empty() );
+    for ( const auto& f : folders )
+    {
+        ASSERT_EQ( 10u, f->nbAudio() );
+        ASSERT_EQ( 639 * 10, f->duration() );
+    }
 }
 
 int main( int ac, char** av )
