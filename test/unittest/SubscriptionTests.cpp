@@ -29,6 +29,7 @@
 #include "Subscription.h"
 #include "Media.h"
 #include "File.h"
+#include "parser/Task.h"
 
 static void Create( Tests* T )
 {
@@ -579,6 +580,56 @@ static void EvictableMedia( Tests* T )
     ASSERT_EQ( autoCached->id(), evictable[1]->id() );
 }
 
+static void RefreshAlreadyScheduled( Tests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub", "artwork", 0 );
+    ASSERT_NON_NULL( s );
+    auto f = File::createFromSubscription( T->ml.get(), "https://pod.ca/st/feed.xml", s->id() );
+    ASSERT_NON_NULL( f );
+
+    s->refresh();
+    auto tasks = parser::Task::fetchUncompleted( T->ml.get() );
+    ASSERT_EQ( 1u, tasks.size() );
+    auto taskId = tasks[0]->id();
+
+    ASSERT_TRUE( s->refresh() );
+    tasks = parser::Task::fetchUncompleted( T->ml.get() );
+    ASSERT_EQ( 1u, tasks.size() );
+    ASSERT_EQ( taskId, tasks[0]->id() );
+}
+
+static void RefreshStaleTask( Tests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub", "artwork", 0 );
+    ASSERT_NON_NULL( s );
+    auto f = File::createFromSubscription( T->ml.get(), "https://pod.ca/st/feed.xml", s->id() );
+    ASSERT_NON_NULL( f );
+
+    s->refresh();
+    ASSERT_EQ( 1u, T->ml->countNbTasks() );
+
+    const std::string exhaustReq = "UPDATE " + parser::Task::Table::Name +
+            " SET attempts_left = 0";
+    auto res = sqlite::Tools::executeUpdate( T->ml->getConn(), exhaustReq );
+    ASSERT_TRUE( res );
+    ASSERT_EQ( 0u, parser::Task::fetchUncompleted( T->ml.get() ).size() );
+
+    s->refresh();
+    ASSERT_EQ( 1u, T->ml->countNbTasks() );
+    ASSERT_EQ( 1u, parser::Task::fetchUncompleted( T->ml.get() ).size() );
+
+    const std::string completeReq = "UPDATE " + parser::Task::Table::Name +
+            " SET step = ?";
+    res = sqlite::Tools::executeUpdate( T->ml->getConn(), completeReq,
+                                        parser::Step::Completed );
+    ASSERT_TRUE( res );
+    ASSERT_EQ( 0u, parser::Task::fetchUncompleted( T->ml.get() ).size() );
+
+    s->refresh();
+    ASSERT_EQ( 1u, T->ml->countNbTasks() );
+    ASSERT_EQ( 1u, parser::Task::fetchUncompleted( T->ml.get() ).size() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS( Subscription )
@@ -598,6 +649,8 @@ int main( int ac, char** av )
     ADD_TEST( NbMedia );
     ADD_TEST( SearchAllMedia );
     ADD_TEST( EvictableMedia );
+    ADD_TEST( RefreshAlreadyScheduled );
+    ADD_TEST( RefreshStaleTask );
 
     END_TESTS
 }

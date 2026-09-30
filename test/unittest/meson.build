@@ -951,6 +951,8 @@ subscription_tests = [
   'NbMedia',
   'SearchAllMedia',
   'EvictableMedia',
+  'RefreshAlreadyScheduled',
+  'RefreshStaleTask',
 ]
 
 foreach t : subscription_tests
