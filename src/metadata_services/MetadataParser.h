@@ -28,6 +28,7 @@
 #include "compat/Mutex.h"
 
 #include <atomic>
+#include <unordered_set>
 
 namespace medialibrary
 {
@@ -105,7 +106,8 @@ protected:
     bool assignMediaToGroup( IItem& item ) const;
     Status parseSubscription( IItem& item ) const;
     int64_t addSubscriptionElement( const IItem& item, int64_t subscriptionId,
-                                    std::string mrl, std::string title ) const;
+                                    std::string mrl, std::string title,
+                                    const std::unordered_set<int64_t>& linkedMediaIds ) const;
 
 private:
     static int toInt( IItem& item, IItem::Metadata meta );

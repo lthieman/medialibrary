@@ -146,6 +146,7 @@ public:
 
     std::shared_ptr<Subscription> addChildSubscription( std::string name, std::string artworkMRL );
 
+    std::unordered_set<int64_t> mediaIds() const;
     bool removeStaleMedia( const std::unordered_set<int64_t>& currentMediaIds );
 
     static void createTable( sqlite::Connection* connection );
