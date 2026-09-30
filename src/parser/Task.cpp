@@ -867,6 +867,12 @@ std::shared_ptr<Task> Task::createRefreshTask( MediaLibraryPtr ml,
                                                std::shared_ptr<File> file )
 {
     assert( file->type() == IFile::Type::Subscription );
+    const std::string deleteReq = "DELETE FROM " + Table::Name +
+            " WHERE type = ? AND mrl = ? AND (attempts_left <= 0 OR step & ? = ?)";
+    if ( sqlite::Tools::executeDelete( ml->getConn(), deleteReq, Type::Refresh,
+                                       file->mrl(), Step::Completed,
+                                       Step::Completed ) == false )
+        return nullptr;
     auto self = std::make_shared<Task>( ml, std::move( file ) );
     const std::string req = "INSERT INTO " + Table::Name +
             "(attempts_left, type, mrl, file_type, file_id, link_to_id, "
