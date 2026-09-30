@@ -204,7 +204,17 @@ bool Subscription::refresh()
     auto f = file();
     if ( f == nullptr )
         return false;
-    auto t = parser::Task::createRefreshTask( m_ml, std::move( f ) );
+    std::shared_ptr<parser::Task> t;
+    try
+    {
+        t = parser::Task::createRefreshTask( m_ml, std::move( f ) );
+    }
+    catch ( const sqlite::errors::ConstraintViolation& ex )
+    {
+        LOG_INFO( "Failed to schedule a refresh of subscription #", m_id, ": ",
+                  ex.what(), ". Assuming it is already scheduled" );
+        return true;
+    }
     if ( t == nullptr )
         return false;
     auto parser = m_ml->getParser();
