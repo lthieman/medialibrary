@@ -757,6 +757,37 @@ static void RefreshKeepsEpisodes( Tests* T )
     ASSERT_TRUE( contains( cached->id() ) );
 }
 
+static void RefreshOnlyLinksNewEpisodes( Tests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub", "artwork", 0 );
+    ASSERT_NON_NULL( s );
+    auto f = File::createFromSubscription( T->ml.get(), "https://pod.ca/st/feed.xml", s->id() );
+    ASSERT_NON_NULL( f );
+
+    auto current = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/current.mp3", -1 ) );
+    ASSERT_NON_NULL( current );
+    ASSERT_TRUE( s->addMedia( *current ) );
+
+    auto task = parser::Task::createRefreshTask( T->ml.get(), f );
+    ASSERT_NON_NULL( task );
+    task->createLinkedItem( "https://pod.ca/st/current.mp3", IFile::Type::Main, 0 );
+    task->createLinkedItem( "https://pod.ca/st/new.mp3", IFile::Type::Main, 1 );
+
+    MetadataAnalyzerTester analyzer;
+    ASSERT_TRUE( analyzer.initialize( T->ml.get() ) );
+    ASSERT_EQ( parser::Status::Completed, analyzer.run( *task ) );
+
+    std::vector<std::string> linkedMrls;
+    for ( const auto& t : parser::Task::fetchUncompleted( T->ml.get() ) )
+    {
+        if ( t->linkType() == parser::IItem::LinkType::Subscription )
+            linkedMrls.push_back( t->mrl() );
+    }
+    ASSERT_EQ( 1u, linkedMrls.size() );
+    ASSERT_EQ( "https://pod.ca/st/new.mp3", linkedMrls[0] );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS( Subscription )
@@ -781,6 +812,7 @@ int main( int ac, char** av )
     ADD_TEST( RefreshAlreadyScheduled );
     ADD_TEST( RefreshStaleTask );
     ADD_TEST( RefreshKeepsEpisodes );
+    ADD_TEST( RefreshOnlyLinksNewEpisodes );
 
     END_TESTS
 }

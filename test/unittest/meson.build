@@ -962,6 +962,7 @@ subscription_tests = [
   'RefreshAlreadyScheduled',
   'RefreshStaleTask',
   'RefreshKeepsEpisodes',
+  'RefreshOnlyLinksNewEpisodes',
 ]
 
 foreach t : subscription_tests
