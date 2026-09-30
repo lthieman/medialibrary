@@ -950,6 +950,7 @@ subscription_tests = [
   'NewMediaNotify',
   'NbMedia',
   'SearchAllMedia',
+  'EvictableMedia',
 ]
 
 foreach t : subscription_tests
