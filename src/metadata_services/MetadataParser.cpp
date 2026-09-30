@@ -63,6 +63,7 @@
 #include <algorithm>
 #include <cstring>
 #include <stack>
+#include <unordered_set>
 
 namespace medialibrary
 {
@@ -567,19 +568,24 @@ Status MetadataAnalyzer::parseSubscription( IItem& item ) const
             return Status::Fatal;
         t->commit();
     }
+    std::unordered_set<int64_t> mediaIds;
     for ( auto i = 0u; i < item.nbLinkedItems(); ++i )
     {
         if ( m_stopped.load() == true )
-            break;
+            return Status::Success;
         const auto& subItem = item.linkedItem( i );
-        addSubscriptionElement( subItem, subscription->id(), subItem.mrl(),
-                              subItem.meta( IItem::Metadata::Title ) );
+        auto mediaId = addSubscriptionElement( subItem, subscription->id(), subItem.mrl(),
+                                               subItem.meta( IItem::Metadata::Title ) );
+        if ( mediaId != 0 )
+            mediaIds.insert( mediaId );
     }
+    if ( item.isRefresh() == true && mediaIds.empty() == false )
+        subscription->removeStaleMedia( mediaIds );
     return Status::Success;
 }
 
-void MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t subscriptionId,
-                                               std::string mrl, std::string title ) const
+int64_t MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t subscriptionId,
+                                                  std::string mrl, std::string title ) const
 {
     auto t = m_ml->getConn()->newTransaction();
     auto file = File::fromExternalMrl( m_ml, mrl );
@@ -587,7 +593,7 @@ void MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t subscr
     {
         auto media = Media::createExternal( m_ml, mrl, item.duration() );
         if ( media == nullptr )
-            return;
+            return 0;
         if ( title.empty() == false )
             media->setTitle( std::move( title ), false );
         auto desc = item.meta( IItem::Metadata::Description );
@@ -611,9 +617,9 @@ void MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t subscr
                                                                     std::move( author ),
                                                                     std::move( showNotes ) );
             if ( subscriptionEpisode == nullptr )
-                return;
+                return 0;
             if ( media->setSubscriptionEpisode( std::move( subscriptionEpisode ) ) == false )
-                return;
+                return 0;
         }
         auto date = item.meta( IItem::Metadata::Date );
         if ( date.empty() == false )
@@ -649,12 +655,13 @@ void MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t subscr
         if ( mainFileIt == cend( files ) )
         {
             assert( !"A main file was expected but not found" );
-            return;
+            return 0;
         }
         file = std::static_pointer_cast<File>( *mainFileIt );
         if ( file == nullptr )
-            return;
+            return 0;
     }
+    auto mediaId = file->mediaId();
     try
     {
         auto task = Task::createLinkTask( m_ml, std::move( mrl ), subscriptionId,
@@ -662,14 +669,14 @@ void MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t subscr
         auto parser = m_ml->getParser();
         t->commit();
         if ( parser == nullptr )
-            return;
+            return mediaId;
         parser->parse( std::move( task ) );
     }
     catch ( const sqlite::errors::ConstraintUnique& ex )
     {
         LOG_DEBUG( "Failed to insert link task: ", ex.what() );
-        return;
     }
+    return mediaId;
 }
 
 /* Video files */
@@ -1132,11 +1139,8 @@ std::tuple<bool, bool> MetadataAnalyzer::refreshSubscription( IItem& item ) cons
         LOG_WARN( "Failed to find a subscription associated to MRL ", item.mrl() );
         return std::make_tuple( false, false );
     }
-    auto t = m_ml->getConn()->newTransaction();
-    if ( parser::Task::removeSubscriptionContentTasks( m_ml, subscription->id() ) == false ||
-         subscription->clearContent() == false )
+    if ( parser::Task::removeSubscriptionContentTasks( m_ml, subscription->id() ) == false )
         return std::make_tuple( false, false );
-    t->commit();
     return std::make_tuple( true, true );
 }
 

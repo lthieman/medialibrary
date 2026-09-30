@@ -23,6 +23,7 @@
 #pragma once
 
 #include <string>
+#include <unordered_set>
 #include "medialibrary/ISubscription.h"
 #include "database/DatabaseHelpers.h"
 #include "Service.h"
@@ -193,7 +194,7 @@ public:
 
     std::shared_ptr<Subscription> addChildSubscription( std::string name, std::string artworkMRL );
 
-    bool clearContent();
+    bool removeStaleMedia( const std::unordered_set<int64_t>& currentMediaIds );
 
     static void createTable( sqlite::Connection* connection );
     static void createTriggers( sqlite::Connection* connection );
