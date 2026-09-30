@@ -280,7 +280,7 @@ std::string Service::trigger( Triggers t, uint32_t dbModel )
         return "CREATE TRIGGER " + triggerName( t, dbModel ) +
                " AFTER UPDATE OF nb_media, nb_unplayed_media ON " + Subscription::Table::Name +
                " WHEN old.nb_unplayed_media != new.nb_unplayed_media"
-               " OR old.nb_media != new.nb_unplayed_media"
+               " OR old.nb_media != new.nb_media"
                " BEGIN"
                    " UPDATE " + Table::Name + " SET"
                    " nb_media = nb_media + "

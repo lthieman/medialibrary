@@ -8,3 +8,6 @@
 
 SubscriptionEpisode::schema( SubscriptionEpisode::Table::Name, 40 ),
 SubscriptionEpisode::index( SubscriptionEpisode::Indexes::MediaId, 40 ),
+
+"DROP TRIGGER " + Service::triggerName( Service::Triggers::UpdateMediaCounters, 40 ),
+Service::trigger( Service::Triggers::UpdateMediaCounters, 40 ),
