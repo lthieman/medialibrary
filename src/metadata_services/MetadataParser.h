@@ -104,8 +104,8 @@ protected:
     std::shared_ptr<Show> findShow( const std::string& showName ) const;
     bool assignMediaToGroup( IItem& item ) const;
     Status parseSubscription( IItem& item ) const;
-    void addSubscriptionElement( const IItem& item, int64_t subscriptionId,
-                                 std::string mrl, std::string title ) const;
+    int64_t addSubscriptionElement( const IItem& item, int64_t subscriptionId,
+                                    std::string mrl, std::string title ) const;
 
 private:
     static int toInt( IItem& item, IItem::Metadata meta );

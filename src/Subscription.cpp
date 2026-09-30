@@ -324,11 +324,32 @@ std::shared_ptr<Subscription> Subscription::addChildSubscription( std::string na
     return create( m_ml, m_service, std::move( name ), std::move( artworkMRL ), m_id );
 }
 
-bool Subscription::clearContent()
+bool Subscription::removeStaleMedia( const std::unordered_set<int64_t>& currentMediaIds )
 {
-    const std::string req = "DELETE FROM " + MediaRelationTable::Name +
-            " WHERE subscription_id = ?";
-    return sqlite::Tools::executeUpdate( m_ml->getConn(), req, m_id );
+    const std::string req = "SELECT mrt.media_id FROM " + MediaRelationTable::Name + " mrt"
+            " INNER JOIN " + Media::Table::Name + " m ON m.id_media = mrt.media_id"
+            " WHERE mrt.subscription_id = ? AND m.last_position < 0 AND m.last_time < 0"
+            " AND NOT EXISTS(SELECT id_file FROM " + File::Table::Name +
+            " WHERE media_id = m.id_media AND type = ?)";
+    std::vector<int64_t> staleMediaIds;
+    {
+        OPEN_READ_CONTEXT( ctx, m_ml->getConn() );
+        sqlite::Statement stmt{ req };
+        stmt.execute( m_id, IFile::Type::Cache );
+        for ( auto row = stmt.row(); row != nullptr; row = stmt.row() )
+        {
+            int64_t mediaId;
+            row >> mediaId;
+            if ( currentMediaIds.count( mediaId ) == 0 )
+                staleMediaIds.push_back( mediaId );
+        }
+    }
+    for ( auto mediaId : staleMediaIds )
+    {
+        if ( removeMedia( mediaId ) == false )
+            return false;
+    }
+    return true;
 }
 
 void Subscription::createTable( sqlite::Connection* connection )
