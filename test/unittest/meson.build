@@ -956,6 +956,7 @@ subscription_tests = [
   'NbMedia',
   'SearchAllMedia',
   'Mrl',
+  'EvictableMedia',
 ]
 
 foreach t : subscription_tests

@@ -597,6 +597,45 @@ static void Mrl( Tests* T )
     ASSERT_EQ( s->mrl(), "https://pod.ca/st/feed.xml" );
 }
 
+static void EvictableMedia( Tests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub", "artwork", 0 );
+    ASSERT_NON_NULL( s );
+
+    auto playedUncached = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/played.mp3", -1 ) );
+    ASSERT_NON_NULL( playedUncached );
+    auto autoCached = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/auto.mp3", -1 ) );
+    ASSERT_NON_NULL( autoCached );
+    auto manualUnplayed = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/manual.mp3", -1 ) );
+    ASSERT_NON_NULL( manualUnplayed );
+    auto manualPlayed = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/manual_played.mp3", -1 ) );
+    ASSERT_NON_NULL( manualPlayed );
+
+    ASSERT_TRUE( s->addMedia( *playedUncached ) );
+    ASSERT_TRUE( s->addMedia( *autoCached ) );
+    ASSERT_TRUE( s->addMedia( *manualUnplayed ) );
+    ASSERT_TRUE( s->addMedia( *manualPlayed ) );
+
+    ASSERT_TRUE( playedUncached->setPlayCount( 1 ) );
+    ASSERT_TRUE( manualPlayed->setPlayCount( 1 ) );
+
+    ASSERT_TRUE( autoCached->cache( "file:///path/to/cache/auto.mp3",
+                                    IFile::CacheType::Automatic, 1 ) );
+    ASSERT_TRUE( manualUnplayed->cache( "file:///path/to/cache/manual.mp3",
+                                        IFile::CacheType::Manual, 1 ) );
+    ASSERT_TRUE( manualPlayed->cache( "file:///path/to/cache/manual_played.mp3",
+                                      IFile::CacheType::Manual, 1 ) );
+
+    auto evictable = s->cachedMedia( true )->all();
+    ASSERT_EQ( 2u, evictable.size() );
+    ASSERT_EQ( manualPlayed->id(), evictable[0]->id() );
+    ASSERT_EQ( autoCached->id(), evictable[1]->id() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS( Subscription )
@@ -617,6 +656,7 @@ int main( int ac, char** av )
     ADD_TEST( NbMedia );
     ADD_TEST( SearchAllMedia );
     ADD_TEST( Mrl );
+    ADD_TEST( EvictableMedia );
 
     END_TESTS
 }
