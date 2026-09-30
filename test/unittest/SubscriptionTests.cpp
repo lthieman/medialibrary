@@ -30,6 +30,19 @@
 #include "Media.h"
 #include "File.h"
 #include "parser/Task.h"
+#include "metadata_services/MetadataParser.h"
+
+#include <algorithm>
+
+namespace
+{
+class MetadataAnalyzerTester : public parser::MetadataAnalyzer
+{
+public:
+    using parser::MetadataAnalyzer::initialize;
+    using parser::MetadataAnalyzer::run;
+};
+}
 
 static void Create( Tests* T )
 {
@@ -630,6 +643,63 @@ static void RefreshStaleTask( Tests* T )
     ASSERT_EQ( 1u, parser::Task::fetchUncompleted( T->ml.get() ).size() );
 }
 
+static void RefreshKeepsEpisodes( Tests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub", "artwork", 0 );
+    ASSERT_NON_NULL( s );
+    auto f = File::createFromSubscription( T->ml.get(), "https://pod.ca/st/feed.xml", s->id() );
+    ASSERT_NON_NULL( f );
+
+    auto current = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/current.mp3", -1 ) );
+    ASSERT_NON_NULL( current );
+    auto dropped = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/dropped.mp3", -1 ) );
+    ASSERT_NON_NULL( dropped );
+    auto inProgress = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/in_progress.mp3", -1 ) );
+    ASSERT_NON_NULL( inProgress );
+    auto cached = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/cached.mp3", -1 ) );
+    ASSERT_NON_NULL( cached );
+
+    ASSERT_TRUE( s->addMedia( *current ) );
+    ASSERT_TRUE( s->addMedia( *dropped ) );
+    ASSERT_TRUE( s->addMedia( *inProgress ) );
+    ASSERT_TRUE( s->addMedia( *cached ) );
+
+    ASSERT_EQ( IMedia::ProgressResult::AsIs, inProgress->setLastPosition( 0.5f ) );
+    auto cachedFile = std::static_pointer_cast<File>( cached->mainFile() );
+    ASSERT_NON_NULL( cachedFile );
+    ASSERT_TRUE( cachedFile->updateFsInfo( 0, 123 ) );
+    ASSERT_TRUE( cached->cache( "file:///path/to/cache/cached.mp3",
+                                IFile::CacheType::Manual, cachedFile->size() ) );
+
+    auto task = parser::Task::createRefreshTask( T->ml.get(), f );
+    ASSERT_NON_NULL( task );
+    task->createLinkedItem( "https://pod.ca/st/current.mp3", IFile::Type::Main, 0 );
+    task->createLinkedItem( "https://pod.ca/st/new.mp3", IFile::Type::Main, 1 );
+
+    MetadataAnalyzerTester analyzer;
+    ASSERT_TRUE( analyzer.initialize( T->ml.get() ) );
+    ASSERT_EQ( parser::Status::Completed, analyzer.run( *task ) );
+
+    s = Subscription::fetch( T->ml.get(), s->id() );
+    ASSERT_NON_NULL( s );
+    ASSERT_EQ( 3u, s->nbMedia() );
+    auto media = s->media( nullptr )->all();
+    ASSERT_EQ( 3u, media.size() );
+    auto contains = [&media]( int64_t mediaId ) {
+        return std::any_of( cbegin( media ), cend( media ),
+                            [mediaId]( const MediaPtr& m ) {
+            return m->id() == mediaId;
+        } );
+    };
+    ASSERT_TRUE( contains( current->id() ) );
+    ASSERT_TRUE( contains( inProgress->id() ) );
+    ASSERT_TRUE( contains( cached->id() ) );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS( Subscription )
@@ -651,6 +721,7 @@ int main( int ac, char** av )
     ADD_TEST( EvictableMedia );
     ADD_TEST( RefreshAlreadyScheduled );
     ADD_TEST( RefreshStaleTask );
+    ADD_TEST( RefreshKeepsEpisodes );
 
     END_TESTS
 }
