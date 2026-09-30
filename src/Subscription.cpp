@@ -497,6 +497,23 @@ std::shared_ptr<Subscription> Subscription::addChildSubscription( std::string na
                    m_id );
 }
 
+std::unordered_set<int64_t> Subscription::mediaIds() const
+{
+    const std::string req = "SELECT media_id FROM " + MediaRelationTable::Name +
+            " WHERE subscription_id = ?";
+    std::unordered_set<int64_t> res;
+    OPEN_READ_CONTEXT( ctx, m_ml->getConn() );
+    sqlite::Statement stmt{ req };
+    stmt.execute( m_id );
+    for ( auto row = stmt.row(); row != nullptr; row = stmt.row() )
+    {
+        int64_t mediaId;
+        row >> mediaId;
+        res.insert( mediaId );
+    }
+    return res;
+}
+
 bool Subscription::removeStaleMedia( const std::unordered_set<int64_t>& currentMediaIds )
 {
     const std::string req = "SELECT mrt.media_id FROM " + MediaRelationTable::Name + " mrt"

@@ -568,6 +568,7 @@ Status MetadataAnalyzer::parseSubscription( IItem& item ) const
             return Status::Fatal;
         t->commit();
     }
+    auto linkedMediaIds = subscription->mediaIds();
     std::unordered_set<int64_t> mediaIds;
     for ( auto i = 0u; i < item.nbLinkedItems(); ++i )
     {
@@ -575,7 +576,8 @@ Status MetadataAnalyzer::parseSubscription( IItem& item ) const
             return Status::Success;
         const auto& subItem = item.linkedItem( i );
         auto mediaId = addSubscriptionElement( subItem, subscription->id(), subItem.mrl(),
-                                               subItem.meta( IItem::Metadata::Title ) );
+                                               subItem.meta( IItem::Metadata::Title ),
+                                               linkedMediaIds );
         if ( mediaId != 0 )
             mediaIds.insert( mediaId );
     }
@@ -585,7 +587,8 @@ Status MetadataAnalyzer::parseSubscription( IItem& item ) const
 }
 
 int64_t MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t subscriptionId,
-                                                  std::string mrl, std::string title ) const
+                                                  std::string mrl, std::string title,
+                                                  const std::unordered_set<int64_t>& linkedMediaIds ) const
 {
     auto t = m_ml->getConn()->newTransaction();
     auto file = File::fromExternalMrl( m_ml, mrl );
@@ -662,6 +665,8 @@ int64_t MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t sub
             return 0;
     }
     auto mediaId = file->mediaId();
+    if ( linkedMediaIds.count( mediaId ) != 0 )
+        return mediaId;
     try
     {
         auto task = Task::createLinkTask( m_ml, std::move( mrl ), subscriptionId,
