@@ -185,6 +185,32 @@ static void NbUnplayedMedia( Tests* T )
 
 }
 
+static void NbMediaWithPlayedMedia( Tests* T )
+{
+    auto s = T->ml->service( IService::Type::Podcast );
+    ASSERT_NON_NULL( s );
+
+    auto sub = Subscription::create( T->ml.get(), s->type(), "test", "artwork", 0 );
+    ASSERT_NON_NULL( sub );
+
+    auto m = std::static_pointer_cast<Media>(
+                T->ml->addMedia( "http://media.mk3", IMedia::Type::Audio ) );
+    ASSERT_NON_NULL( m );
+    ASSERT_TRUE( m->markAsPlayed() );
+
+    ASSERT_TRUE( sub->addMedia( *m ) );
+
+    s = T->ml->service( s->type() );
+    ASSERT_EQ( 0u, s->nbUnplayedMedia() );
+    ASSERT_EQ( 1u, s->nbMedia() );
+
+    ASSERT_TRUE( sub->removeMedia( m->id() ) );
+
+    s = T->ml->service( s->type() );
+    ASSERT_EQ( 0u, s->nbUnplayedMedia() );
+    ASSERT_EQ( 0u, s->nbMedia() );
+}
+
 static void ListMedia( Tests* T )
 {
     auto s = T->ml->service( IService::Type::Podcast );
@@ -289,6 +315,7 @@ int main( int ac, char** av )
     ADD_TEST( MaxCachedSize );
     ADD_TEST( NbSubscriptions );
     ADD_TEST( NbUnplayedMedia );
+    ADD_TEST( NbMediaWithPlayedMedia );
     ADD_TEST( ListMedia );
     ADD_TEST( Search );
     ADD_TEST( SearchMedia );

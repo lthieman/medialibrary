@@ -1001,6 +1001,7 @@ service_tests = [
   'MaxCachedSize',
   'NbSubscriptions',
   'NbUnplayedMedia',
+  'NbMediaWithPlayedMedia',
   'ListMedia',
   'Search',
   'SearchMedia',
