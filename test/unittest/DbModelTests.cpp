@@ -807,6 +807,17 @@ static void Upgrade39to40( DbModel* T )
                     std::string{ filenames[i] }, i + 1 );
         }
 
+        // The old trigger skips the first played media in each subscription.
+        sqlite::Tools::executeRequest( dbConn.get(),
+                "INSERT INTO Service(id_service) VALUES(?)", IService::Type::Podcast );
+        sqlite::Tools::executeRequest( dbConn.get(),
+                "INSERT INTO Subscription(id_subscription, service_id, name) "
+                "VALUES(1, ?, 'first'), (2, ?, 'second')",
+                IService::Type::Podcast, IService::Type::Podcast );
+        sqlite::Tools::executeRequest( dbConn.get(),
+                "INSERT INTO SubscriptionMediaRelation(media_id, subscription_id) "
+                "VALUES(1, 1), (2, 2)" );
+
         // Reproduce the old prefix comparison on nonnumeric filenames.
         auto res = sqlite3_create_collation_v2( ctx.handle(), "FILENAME", SQLITE_UTF8,
                 nullptr, []( void*, int lhsSize, const void* lhs,
@@ -833,6 +844,10 @@ static void Upgrade39to40( DbModel* T )
         ASSERT_EQ( 7u, media->playCount() );
         ASSERT_EQ( 123, media->lastTime() );
     }
+    auto service = T->ml->service( IService::Type::Podcast );
+    ASSERT_NON_NULL( service );
+    ASSERT_EQ( 2u, service->nbMedia() );
+    ASSERT_EQ( 0u, service->nbUnplayedMedia() );
     T->CheckTriggers( expectedTriggers );
     T->CheckIndexes( expectedIndexes );
     T->CheckTables( expectedTables );

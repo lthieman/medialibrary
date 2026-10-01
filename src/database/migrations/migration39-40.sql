@@ -12,6 +12,10 @@ SubscriptionEpisode::index( SubscriptionEpisode::Indexes::MediaId, 40 ),
 "DROP TRIGGER " + Service::triggerName( Service::Triggers::UpdateMediaCounters, 40 ),
 Service::trigger( Service::Triggers::UpdateMediaCounters, 40 ),
 
+"UPDATE " + Service::Table::Name + " SET"
+    " nb_media = (SELECT TOTAL(nb_media) FROM " + Subscription::Table::Name +
+        " WHERE service_id = id_service)",
+
 "DROP TRIGGER " + Folder::triggerName( Folder::Triggers::UpdateNbMediaOnIndex, 39 ),
 Folder::trigger( Folder::Triggers::UpdateNbMediaOnIndex, 40 ),
 "DROP TRIGGER " + Folder::triggerName( Folder::Triggers::UpdateNbMediaOnUpdate, 39 ),
