@@ -381,7 +381,7 @@ bool Subscription::refresh()
     {
         t = parser::Task::createRefreshTask( m_ml, std::move( f ) );
     }
-    catch ( const sqlite::errors::ConstraintViolation& ex )
+    catch ( const sqlite::errors::ConstraintUnique& ex )
     {
         LOG_INFO( "Failed to schedule a refresh of subscription #", m_id, ": ",
                   ex.what(), ". Assuming it is already scheduled" );
