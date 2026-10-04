@@ -411,6 +411,38 @@ static void FetchUncached( Tests* T )
     ASSERT_EQ( 2u, uncached.size() );
 }
 
+static void FetchUncachedAmongNewest( Tests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub",
+                                   "artwork", 0 );
+    ASSERT_NON_NULL( s );
+
+    auto oldest = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/oldest.mp3", -1 ) );
+    ASSERT_NON_NULL( oldest );
+    auto older = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/older.mp3", -1 ) );
+    ASSERT_NON_NULL( older );
+    auto newest = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/newest.mp3", -1 ) );
+    ASSERT_NON_NULL( newest );
+
+    ASSERT_TRUE( oldest->setReleaseDate( 1 ) );
+    ASSERT_TRUE( older->setReleaseDate( 2 ) );
+    ASSERT_TRUE( newest->setReleaseDate( 3 ) );
+
+    ASSERT_TRUE( s->addMedia( *oldest ) );
+    ASSERT_TRUE( s->addMedia( *older ) );
+    ASSERT_TRUE( s->addMedia( *newest ) );
+
+    ASSERT_TRUE( newest->cache( "file:///path/to/cache/newest.mp3",
+                                IFile::CacheType::Automatic, 1 ) );
+
+    auto uncached = s->uncachedMedia( true );
+    ASSERT_EQ( 1u, uncached.size() );
+    ASSERT_EQ( older->id(), uncached[0]->id() );
+}
+
 static void MaxCachedMedia( Tests* T )
 {
     auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "collection",
@@ -802,6 +834,7 @@ int main( int ac, char** av )
     ADD_TEST( CheckDbModel );
     ADD_TEST( CachedSize );
     ADD_TEST( FetchUncached );
+    ADD_TEST( FetchUncachedAmongNewest );
     ADD_TEST( MaxCachedMedia );
     ADD_TEST( MaxCachedSize );
     ADD_TEST( NewMediaNotify );

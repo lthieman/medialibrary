@@ -953,6 +953,7 @@ subscription_tests = [
   'CheckDbModel',
   'CachedSize',
   'FetchUncached',
+  'FetchUncachedAmongNewest',
   'MaxCachedMedia',
   'MaxCachedSize',
   'NewMediaNotify',
