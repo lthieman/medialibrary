@@ -176,6 +176,8 @@ void CacheWorker::run()
     auto cb = m_ml->getCb();
 
     LOG_DEBUG( "Starting cache worker" );
+    if ( cb != nullptr )
+        cb->onCacheIdleChanged( false );
     checkCache();
     while ( true )
     {
