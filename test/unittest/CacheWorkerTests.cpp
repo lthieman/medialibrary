@@ -26,6 +26,8 @@
 
 #include "UnitTests.h"
 
+#include "Media.h"
+#include "Subscription.h"
 #include "medialibrary/ICacher.h"
 #include "compat/Mutex.h"
 #include "compat/ConditionVariable.h"
@@ -130,6 +132,28 @@ struct CacheWorkerTests : public UnitTests<CacheWorkerCallback>
     }
 };
 
+static std::shared_ptr<Media> addEpisode( CacheWorkerTests* T, Subscription& s,
+                                          const std::string& mrl, time_t releaseDate )
+{
+    auto m = std::static_pointer_cast<Media>( T->ml->addExternalMedia( mrl, -1 ) );
+    ASSERT_NON_NULL( m );
+    ASSERT_TRUE( m->setReleaseDate( releaseDate ) );
+    ASSERT_TRUE( s.addMedia( *m ) );
+    return m;
+}
+
+static bool isCached( CacheWorkerTests* T, const Media& m )
+{
+    return T->ml->media( m.id() )->isCached();
+}
+
+static void runCachePass( CacheWorkerTests* T )
+{
+    T->cbMock->resetIdleChanges();
+    T->ml->cacheNewSubscriptionMedia();
+    ASSERT_TRUE( T->cbMock->waitForIdle() );
+}
+
 static void SignalBusyOnStart( CacheWorkerTests* T )
 {
     T->ml->cacheNewSubscriptionMedia();
@@ -139,11 +163,68 @@ static void SignalBusyOnStart( CacheWorkerTests* T )
     ASSERT_TRUE( ( idleChanges == std::vector<bool>{ false, true } ) );
 }
 
+static void RetryCancelledPass( CacheWorkerTests* T )
+{
+    auto s1 = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub1",
+                                    "artwork", 0 );
+    ASSERT_NON_NULL( s1 );
+    auto s2 = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub2",
+                                    "artwork", 0 );
+    ASSERT_NON_NULL( s2 );
+
+    auto older = addEpisode( T, *s1, "https://pod.ca/st/older.mp3", 1 );
+    auto newest = addEpisode( T, *s1, "https://pod.ca/st/newest.mp3", 2 );
+    auto other = addEpisode( T, *s2, "https://pod.ca/other/episode.mp3", 1 );
+
+    T->cacher->setStatus( "https://pod.ca/st/older.mp3", CacheStatus::Cancelled );
+    runCachePass( T );
+
+    ASSERT_TRUE( isCached( T, *newest ) );
+    ASSERT_FALSE( isCached( T, *older ) );
+    ASSERT_FALSE( isCached( T, *other ) );
+
+    T->cacher->setStatus( "https://pod.ca/st/older.mp3", CacheStatus::Success );
+    runCachePass( T );
+
+    ASSERT_TRUE( isCached( T, *newest ) );
+    ASSERT_TRUE( isCached( T, *older ) );
+    ASSERT_TRUE( isCached( T, *other ) );
+}
+
+static void RetryTimedOutEpisode( CacheWorkerTests* T )
+{
+    auto s1 = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub1",
+                                    "artwork", 0 );
+    ASSERT_NON_NULL( s1 );
+    auto s2 = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub2",
+                                    "artwork", 0 );
+    ASSERT_NON_NULL( s2 );
+
+    auto older = addEpisode( T, *s1, "https://pod.ca/st/older.mp3", 1 );
+    auto newest = addEpisode( T, *s1, "https://pod.ca/st/newest.mp3", 2 );
+    auto other = addEpisode( T, *s2, "https://pod.ca/other/episode.mp3", 1 );
+
+    T->cacher->setStatus( "https://pod.ca/st/newest.mp3", CacheStatus::Timeout );
+    runCachePass( T );
+
+    ASSERT_FALSE( isCached( T, *newest ) );
+    ASSERT_TRUE( isCached( T, *older ) );
+    ASSERT_TRUE( isCached( T, *other ) );
+
+    T->cacher->setStatus( "https://pod.ca/st/newest.mp3", CacheStatus::Success );
+    runCachePass( T );
+
+    ASSERT_TRUE( isCached( T, *newest ) );
+    ASSERT_TRUE( isCached( T, *older ) );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( CacheWorkerTests );
 
     ADD_TEST( SignalBusyOnStart );
+    ADD_TEST( RetryCancelledPass );
+    ADD_TEST( RetryTimedOutEpisode );
 
     END_TESTS
 }

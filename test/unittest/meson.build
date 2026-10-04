@@ -1029,6 +1029,8 @@ cache_worker_test_exe = executable('cache_worker_tests', 'CacheWorkerTests.cpp',
 
 cache_worker_tests = [
   'SignalBusyOnStart',
+  'RetryCancelledPass',
+  'RetryTimedOutEpisode',
 ]
 
 foreach t : cache_worker_tests
