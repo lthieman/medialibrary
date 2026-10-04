@@ -431,21 +431,29 @@ Query<Media> Subscription::cachedMedia( bool evictableOnly ) const
 
 std::vector<std::shared_ptr<Media>> Subscription::uncachedMedia( bool autoOnly ) const
 {
-    std::string req = "SELECT m.* FROM " + Media::Table::Name + " m "
+    std::string req = "WITH newest_media(id_media) AS ("
+                "SELECT m.id_media FROM " + Media::Table::Name + " m"
+                " INNER JOIN " + MediaRelationTable::Name + " mrt"
+                " ON m.id_media = mrt.media_id"
+                " WHERE mrt.subscription_id = ?1"
+                " ORDER BY m.release_date DESC"
+                // it's easier to use IFNULL than IIF here, which is why the first
+                // SELECT is written as to return NULL if the setting is set to -1
+                " LIMIT IFNULL( "
+                    "(SELECT max_cached_media FROM " + Table::Name +
+                        " WHERE id_subscription = ?1 AND max_cached_media >= 0),"
+                    "(SELECT nb_cached_media_per_subscription FROM Settings)"
+                ")"
+            ")"
+            " SELECT m.* FROM " + Media::Table::Name + " m "
             " INNER JOIN " + MediaRelationTable::Name + " mrt "
             " ON m.id_media = mrt.media_id"
             " WHERE mrt.subscription_id = ?1 AND"
+            " m.id_media IN (SELECT id_media FROM newest_media) AND"
             " NOT EXISTS(SELECT id_file FROM " + File::Table::Name +
             " WHERE media_id = m.id_media AND type = ?2)" +
             ( autoOnly == true ? " AND mrt.auto_cache_handled = 0" : "" ) +
-            " ORDER BY m.release_date DESC"
-            // it's easier to use IFNULL than IIF here, which is why the first
-            // SELECT is written as to return NULL if the setting is set to -1
-            " LIMIT IFNULL( "
-                "(SELECT max_cached_media FROM " + Table::Name +
-                    " WHERE id_subscription = ?1 AND max_cached_media >= 0),"
-                "(SELECT nb_cached_media_per_subscription FROM Settings)"
-            ")";
+            " ORDER BY m.release_date DESC";
     return Media::fetchAll<Media>( m_ml, req, m_id, IFile::Type::Cache );
 }
 
