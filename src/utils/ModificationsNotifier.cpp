@@ -303,6 +303,7 @@ void ModificationNotifier::run()
             checkQueue( m_thumbnailsCleanupRequests, thumbnailsCleanup, nextTimeout, now, flushing );
             checkQueue( m_bookmarks, bookmarks, nextTimeout, now, flushing );
             checkQueue( m_subscriptions, subscriptions, nextTimeout, now, flushing );
+            checkQueue( m_subscriptionsMedia, subscriptionsMedia, nextTimeout, now, flushing );
             checkQueue( m_folders, folders, nextTimeout, now, flushing );
             timeout = nextTimeout;
 
