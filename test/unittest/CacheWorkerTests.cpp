@@ -1,0 +1,149 @@
+/*****************************************************************************
+ * Media Library
+ *****************************************************************************
+ * Copyright (C) 2026 VideoLabs, VideoLAN
+ *
+ * Authors: Felix Paul Kühne <fkuehne@videolabs.io>
+ *
+ * This program is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation; either version 2.1 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin Street, Fifth Floor, Boston MA 02110-1301, USA.
+ *****************************************************************************/
+
+#if HAVE_CONFIG_H
+# include "config.h"
+#endif
+
+#include "UnitTests.h"
+
+#include "medialibrary/ICacher.h"
+#include "compat/Mutex.h"
+#include "compat/ConditionVariable.h"
+
+#include <fstream>
+#include <unordered_map>
+
+class CacherMock : public ICacher
+{
+public:
+    virtual CacheStatus cache( const std::string& inputMrl,
+                               const std::string& outputPath ) override
+    {
+        auto status = statusForMrl( inputMrl );
+        if ( status == CacheStatus::Success )
+        {
+            std::ofstream file{ outputPath };
+            file << inputMrl;
+        }
+        return status;
+    }
+
+    virtual void interrupt() override
+    {
+    }
+
+    void setStatus( const std::string& mrl, CacheStatus status )
+    {
+        std::lock_guard<compat::Mutex> lock{ m_lock };
+        m_statuses[mrl] = status;
+    }
+
+private:
+    CacheStatus statusForMrl( const std::string& mrl )
+    {
+        std::lock_guard<compat::Mutex> lock{ m_lock };
+        auto it = m_statuses.find( mrl );
+        if ( it == cend( m_statuses ) )
+            return CacheStatus::Success;
+        return it->second;
+    }
+
+private:
+    compat::Mutex m_lock;
+    std::unordered_map<std::string, CacheStatus> m_statuses;
+};
+
+class CacheWorkerCallback : public mock::NoopCallback
+{
+public:
+    virtual void onCacheIdleChanged( bool idle ) override
+    {
+        std::lock_guard<compat::Mutex> lock{ m_lock };
+        m_idleChanges.push_back( idle );
+        m_cond.notify_all();
+    }
+
+    void resetIdleChanges()
+    {
+        std::lock_guard<compat::Mutex> lock{ m_lock };
+        m_idleChanges.clear();
+    }
+
+    bool waitForIdle()
+    {
+        std::unique_lock<compat::Mutex> lock{ m_lock };
+        return m_cond.wait_for( lock, std::chrono::seconds{ 5 }, [this]() {
+            return m_idleChanges.empty() == false && m_idleChanges.back() == true;
+        } );
+    }
+
+    std::vector<bool> idleChanges()
+    {
+        std::lock_guard<compat::Mutex> lock{ m_lock };
+        return m_idleChanges;
+    }
+
+private:
+    compat::Mutex m_lock;
+    compat::ConditionVariable m_cond;
+    std::vector<bool> m_idleChanges;
+};
+
+struct CacheWorkerTests : public UnitTests<CacheWorkerCallback>
+{
+    std::shared_ptr<CacherMock> cacher;
+
+    virtual void InstantiateMediaLibrary( const std::string& dbPath,
+                                          const std::string& mlFolderDir,
+                                          const SetupConfig* cfg ) override
+    {
+        cacher = std::make_shared<CacherMock>();
+        auto config = *cfg;
+        config.cacher = cacher;
+        ml.reset( new MediaLibraryTester( dbPath, mlFolderDir, &config ) );
+    }
+
+    virtual void SetupMockFileSystem() override
+    {
+        fsMock->addDevice( utils::file::toMrl( ml->cachePath() ),
+                           "{cache-device}", false );
+    }
+};
+
+static void SignalBusyOnStart( CacheWorkerTests* T )
+{
+    T->ml->cacheNewSubscriptionMedia();
+    ASSERT_TRUE( T->cbMock->waitForIdle() );
+
+    auto idleChanges = T->cbMock->idleChanges();
+    ASSERT_TRUE( ( idleChanges == std::vector<bool>{ false, true } ) );
+}
+
+int main( int ac, char** av )
+{
+    INIT_TESTS_C( CacheWorkerTests );
+
+    ADD_TEST( SignalBusyOnStart );
+
+    END_TESTS
+}

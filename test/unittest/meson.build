@@ -1017,3 +1017,19 @@ service_tests = [
 foreach t : service_tests
   test('Service.' + t, service_test_exe, args: t, suite: ['unittest', 'Service'])
 endforeach
+
+cache_worker_test_exe = executable('cache_worker_tests', 'CacheWorkerTests.cpp',
+  objects: common_test_objs,
+  link_with: [medialib],
+  include_directories: [includes, test_include_dir],
+  dependencies: [sqlite3_dep, threads_dep],
+  build_by_default: false,
+)
+
+cache_worker_tests = [
+  'SignalBusyOnStart',
+]
+
+foreach t : cache_worker_tests
+  test('CacheWorker.' + t, cache_worker_test_exe, args: t, suite: ['unittest', 'CacheWorker'])
+endforeach
