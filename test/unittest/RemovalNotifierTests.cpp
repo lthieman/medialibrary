@@ -29,6 +29,7 @@
 #include "Media.h"
 #include "File.h"
 #include "Playlist.h"
+#include "Subscription.h"
 #include "common/NoopCallback.h"
 #include "utils/ModificationsNotifier.h"
 #include "compat/Mutex.h"
@@ -51,6 +52,12 @@ private:
         std::lock_guard<compat::Mutex> lock( m_lock );
         m_playlistsModified.insert( cbegin( batch ), cend( batch ) );
         m_cond.notify_all();
+    }
+
+    virtual void onSubscriptionNewMedia( std::set<int64_t> batch ) override
+    {
+        std::lock_guard<compat::Mutex> lock( m_lock );
+        m_subscriptionsWithNewMedia.insert( cbegin( batch ), cend( batch ) );
     }
 
 public:
@@ -97,12 +104,19 @@ public:
         return m_playlistsModified;
     }
 
+    std::set<int64_t> getSubscriptionsWithNewMedia()
+    {
+        std::lock_guard<compat::Mutex> lock( m_lock );
+        return m_subscriptionsWithNewMedia;
+    }
+
 private:
     compat::Mutex m_lock;
     compat::ConditionVariable m_cond;
     uint32_t m_nbMedia;
     uint32_t m_nbTotalMedia;
     std::set<int64_t> m_playlistsModified;
+    std::set<int64_t> m_subscriptionsWithNewMedia;
 };
 
 struct RemovalNotifierTests : public UnitTests<MockCallback>
@@ -231,6 +245,20 @@ static void ModifyPlaylists( RemovalNotifierTests* T )
     ASSERT_EQ( 1u, playlistModified.size() );
 }
 
+static void SubscriptionNewMedia( RemovalNotifierTests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub",
+                                   "artwork", 0 );
+    ASSERT_NON_NULL( s );
+
+    T->ml->getNotifier()->notifySubscriptionNewMedia( s->id() );
+    T->ml->getNotifier()->flush();
+
+    auto subscriptions = T->cbMock->getSubscriptionsWithNewMedia();
+    ASSERT_EQ( 1u, subscriptions.size() );
+    ASSERT_TRUE( subscriptions.count( s->id() ) );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( RemovalNotifierTests );
@@ -240,6 +268,7 @@ int main( int ac, char** av )
     ADD_TEST( Flush );
 
     ADD_TEST( ModifyPlaylists );
+    ADD_TEST( SubscriptionNewMedia );
 
     END_TESTS
 }

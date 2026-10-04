@@ -775,6 +775,7 @@ removal_notifier_tests = [
   'DeleteBatch',
   'Flush',
   'ModifyPlaylists',
+  'SubscriptionNewMedia',
 ]
 
 foreach t : removal_notifier_tests
