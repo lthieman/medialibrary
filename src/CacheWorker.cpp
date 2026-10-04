@@ -301,17 +301,29 @@ void CacheWorker::doSubscriptionCache()
     for ( auto& s : subscriptions )
     {
         auto uncachedMedia = s->uncachedMedia( true );
+        auto handled = true;
+        auto cancelled = false;
 
         if ( uncachedMedia.empty() == false )
         {
             for ( auto& m : uncachedMedia )
             {
-                doCache( m, s.get(), File::CacheType::Automatic );
+                auto status = doCache( m, s.get(), File::CacheType::Automatic );
+                if ( status == CacheStatus::Cancelled )
+                {
+                    cancelled = true;
+                    break;
+                }
+                if ( status == CacheStatus::Timeout )
+                    handled = false;
             }
             if ( cb != nullptr )
                 cb->onSubscriptionCacheUpdated( s->id() );
         }
-        s->markCacheAsHandled();
+        if ( cancelled == true )
+            return;
+        if ( handled == true )
+            s->markCacheAsHandled();
     }
 }
 
