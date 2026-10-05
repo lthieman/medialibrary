@@ -634,6 +634,7 @@ media_tests = [
   'HistorySearchByType',
   'SetReleaseDate',
   'SortByAlpha',
+  'SortByAlphaDiacritics',
   'SortByReleaseDate',
   'SortByLastModifDate',
   'SortByFileSize',

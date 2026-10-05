@@ -792,6 +792,37 @@ static void SortByAlpha( Tests* T )
     ASSERT_EQ( m1->id(), media[2]->id() );
 }
 
+static void SortByAlphaDiacritics( Tests* T )
+{
+    auto m1 = std::static_pointer_cast<Media>( T->ml->addMedia( "media1.mp3", Media::Type::Audio ) );
+    m1->setTitle( "Zebra", true );
+
+    auto m2 = std::static_pointer_cast<Media>( T->ml->addMedia( "media2.mp3", Media::Type::Audio ) );
+    m2->setTitle( "Éclair", true );
+
+    auto m3 = std::static_pointer_cast<Media>( T->ml->addMedia( "media3.mp3", Media::Type::Audio ) );
+    m3->setTitle( "eagle", true );
+
+    auto m4 = std::static_pointer_cast<Media>( T->ml->addMedia( "media4.mp3", Media::Type::Audio ) );
+    m4->setTitle( "Apple", true );
+
+    QueryParameters params { SortingCriteria::Alpha, false };
+    auto media = T->ml->audioFiles( &params )->all();
+    ASSERT_EQ( 4u, media.size() );
+    ASSERT_EQ( m4->id(), media[0]->id() );
+    ASSERT_EQ( m3->id(), media[1]->id() );
+    ASSERT_EQ( m2->id(), media[2]->id() );
+    ASSERT_EQ( m1->id(), media[3]->id() );
+
+    params.desc = true;
+    media = T->ml->audioFiles( &params )->all();
+    ASSERT_EQ( 4u, media.size() );
+    ASSERT_EQ( m1->id(), media[0]->id() );
+    ASSERT_EQ( m2->id(), media[1]->id() );
+    ASSERT_EQ( m3->id(), media[2]->id() );
+    ASSERT_EQ( m4->id(), media[3]->id() );
+}
+
 static void SortByReleaseDate( Tests* T )
 {
     auto m1 = std::static_pointer_cast<Media>( T->ml->addMedia( "media1.mp3", Media::Type::Audio ) );
@@ -2053,6 +2084,7 @@ int main( int ac, char** av )
     ADD_TEST( HistorySearchByType );
     ADD_TEST( SetReleaseDate );
     ADD_TEST( SortByAlpha );
+    ADD_TEST( SortByAlphaDiacritics );
     ADD_TEST( SortByReleaseDate );
     ADD_TEST( SortByLastModifDate );
     ADD_TEST( SortByFileSize );
