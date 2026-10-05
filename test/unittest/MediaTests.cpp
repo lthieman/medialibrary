@@ -380,6 +380,25 @@ static void SearchByLabel( Tests* T )
     ASSERT_EQ( 1u, media.size() );
 }
 
+static void SearchDiacritics( Tests* T )
+{
+    auto m = std::static_pointer_cast<Media>( T->ml->addMedia( "media.mp3", IMedia::Type::Audio ) );
+    m->setTitle( "moÚk", true );
+
+    auto media = T->ml->searchMedia( "moúk", nullptr )->all();
+    ASSERT_EQ( 1u, media.size() );
+    ASSERT_EQ( m->id(), media[0]->id() );
+
+    media = T->ml->searchMedia( "MOÚK", nullptr )->all();
+    ASSERT_EQ( 1u, media.size() );
+
+    media = T->ml->searchMedia( "mouk", nullptr )->all();
+    ASSERT_EQ( 1u, media.size() );
+
+    media = T->ml->searchMedia( "moak", nullptr )->all();
+    ASSERT_EQ( 0u, media.size() );
+}
+
 static void SearchTracks( Tests* T )
 {
     auto a = T->ml->createAlbum( "album" );
@@ -2069,6 +2088,7 @@ int main( int ac, char** av )
     ADD_TEST( SearchAfterEdit );
     ADD_TEST( SearchAfterDelete );
     ADD_TEST( SearchByLabel );
+    ADD_TEST( SearchDiacritics );
     ADD_TEST( SearchTracks );
     ADD_TEST( SortByLastPlayedDate );
     ADD_TEST( SearchWeirdPatterns );

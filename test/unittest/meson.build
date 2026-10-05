@@ -619,6 +619,7 @@ media_tests = [
   'SearchAfterEdit',
   'SearchAfterDelete',
   'SearchByLabel',
+  'SearchDiacritics',
   'SearchTracks',
   'SortByLastPlayedDate',
   'SearchWeirdPatterns',

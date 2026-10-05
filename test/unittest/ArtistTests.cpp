@@ -287,6 +287,14 @@ static void Search( Tests* T )
     ASSERT_EQ( 2u, artists.size() );
     ASSERT_EQ( artists[0]->id(), a2->id() );
     ASSERT_EQ( artists[1]->id(), a1->id() );
+
+    auto a3 = T->ml->createArtist( "Éric Satie" );
+    auto m3 = std::static_pointer_cast<Media>( T->ml->addMedia( "media4.mp3", IMedia::Type::Audio ) );
+    a3->addMedia( *m3 );
+
+    artists = T->ml->searchArtists( "eric", ArtistIncluded::All, nullptr )->all();
+    ASSERT_EQ( 1u, artists.size() );
+    ASSERT_EQ( artists[0]->id(), a3->id() );
 }
 
 static void SearchAfterDelete( Tests* T )

@@ -808,6 +808,8 @@ static void Upgrade39to40( DbModel* T )
                     "play_count = 7, last_time = 123 WHERE id_media = ?",
                     std::string{ filenames[i] }, i + 1 );
         }
+        sqlite::Tools::executeRequest( dbConn.get(),
+                "UPDATE Media SET title = ? WHERE id_media = 4", std::string{ "moÚk" } );
 
         // The old trigger skips the first played media in each subscription.
         sqlite::Tools::executeRequest( dbConn.get(),
@@ -850,6 +852,11 @@ static void Upgrade39to40( DbModel* T )
     ASSERT_NON_NULL( service );
     ASSERT_EQ( 2u, service->nbMedia() );
     ASSERT_EQ( 0u, service->nbUnplayedMedia() );
+    auto searched = T->ml->searchMedia( "moúk", nullptr )->all();
+    ASSERT_EQ( 1u, searched.size() );
+    ASSERT_EQ( 4, searched[0]->id() );
+    searched = T->ml->searchMedia( "mouk", nullptr )->all();
+    ASSERT_EQ( 1u, searched.size() );
     T->CheckTriggers( expectedTriggers );
     T->CheckIndexes( expectedIndexes );
     T->CheckTables( expectedTables );
