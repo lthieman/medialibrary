@@ -1032,6 +1032,7 @@ cache_worker_tests = [
   'RetryCancelledPass',
   'RetryTimedOutEpisode',
   'KeepCachedFilesOnStart',
+  'CacheFolderFromConfig',
 ]
 
 foreach t : cache_worker_tests

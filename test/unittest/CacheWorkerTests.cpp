@@ -115,14 +115,17 @@ private:
 struct CacheWorkerTests : public UnitTests<CacheWorkerCallback>
 {
     std::shared_ptr<CacherMock> cacher;
+    std::string cacheFolder;
 
     virtual void InstantiateMediaLibrary( const std::string& dbPath,
                                           const std::string& mlFolderDir,
                                           const SetupConfig* cfg ) override
     {
         cacher = std::make_shared<CacherMock>();
+        cacheFolder = mlFolderDir + "custom_cache/";
         auto config = *cfg;
         config.cacher = cacher;
+        config.cachePath = mlFolderDir + "custom_cache";
         ml.reset( new MediaLibraryTester( dbPath, mlFolderDir, &config ) );
     }
 
@@ -168,6 +171,12 @@ static void addCacheFile( CacheWorkerTests* T, const std::string& path )
 static bool fileExists( const std::string& path )
 {
     return std::ifstream{ path }.good();
+}
+
+static void CacheFolderFromConfig( CacheWorkerTests* T )
+{
+    ASSERT_EQ( T->cacheFolder, T->ml->cachePath() );
+    ASSERT_TRUE( utils::fs::isDirectory( T->cacheFolder ) );
 }
 
 static void SignalBusyOnStart( CacheWorkerTests* T )
@@ -272,6 +281,7 @@ int main( int ac, char** av )
     ADD_TEST( RetryCancelledPass );
     ADD_TEST( RetryTimedOutEpisode );
     ADD_TEST( KeepCachedFilesOnStart );
+    ADD_TEST( CacheFolderFromConfig );
 
     END_TESTS
 }
