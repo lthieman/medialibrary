@@ -159,7 +159,7 @@ Query<IMedia> Show::episodes( const QueryParameters* params ) const
     switch ( sort )
     {
         case SortingCriteria::Alpha:
-            orderBy += "med.name";
+            orderBy += "med.title COLLATE UTF8_NATURAL";
             if ( desc == true )
                 orderBy += " DESC";
             break;
