@@ -602,8 +602,11 @@ std::string Subscription::schema( const std::string& name, uint32_t dbModel )
     if ( name == FtsTable::Name )
     {
         assert( dbModel >= 38 );
+        if ( dbModel < 40 )
+            return "CREATE VIRTUAL TABLE " + FtsTable::Name +
+                   " USING FTS3(name)";
         return "CREATE VIRTUAL TABLE " + FtsTable::Name +
-               " USING FTS3(name)";
+               " USING FTS3(name,tokenize=unicode61 \"remove_diacritics=2\")";
     }
     else if ( name == MediaRelationTable::Name )
     {

@@ -227,8 +227,11 @@ std::string Show::schema( const std::string& tableName, uint32_t dbModelVersion 
 {
     if ( tableName == FtsTable::Name )
     {
+        if ( dbModelVersion < 40 )
+            return "CREATE VIRTUAL TABLE " + FtsTable::Name +
+                   " USING FTS3(title)";
         return "CREATE VIRTUAL TABLE " + FtsTable::Name +
-               " USING FTS3(title)";
+               " USING FTS3(title,tokenize=unicode61 \"remove_diacritics=2\")";
     }
     assert( tableName == Table::Name );
     if ( dbModelVersion < 23 )

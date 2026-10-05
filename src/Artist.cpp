@@ -382,8 +382,11 @@ std::string Artist::schema( const std::string& tableName, uint32_t dbModelVersio
 {
     if ( tableName == FtsTable::Name )
     {
+        if ( dbModelVersion < 40 )
+            return "CREATE VIRTUAL TABLE " + FtsTable::Name +
+                    " USING FTS3(name)";
         return "CREATE VIRTUAL TABLE " + FtsTable::Name +
-                " USING FTS3(name)";
+                " USING FTS3(name,tokenize=unicode61 \"remove_diacritics=2\")";
     }
     else if ( tableName == MediaRelationTable::Name )
     {

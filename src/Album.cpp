@@ -671,8 +671,11 @@ std::string Album::schema( const std::string& tableName, uint32_t dbModel )
     }
     else if ( tableName == FtsTable::Name )
     {
+        if ( dbModel < 40 )
+            return "CREATE VIRTUAL TABLE " + Album::FtsTable::Name +
+                    " USING FTS3(title,artist)";
         return "CREATE VIRTUAL TABLE " + Album::FtsTable::Name +
-                " USING FTS3(title,artist)";
+                " USING FTS3(title,artist,tokenize=unicode61 \"remove_diacritics=2\")";
     }
     assert( !"Invalid table name provided" );
     return "<not a valid request>";

@@ -583,8 +583,11 @@ std::string MediaGroup::schema( const std::string& name, uint32_t dbModel )
     assert( dbModel >= 24 );
     if ( name == FtsTable::Name )
     {
+        if ( dbModel < 40 )
+            return "CREATE VIRTUAL TABLE " + FtsTable::Name +
+                       " USING FTS3(name)";
         return "CREATE VIRTUAL TABLE " + FtsTable::Name +
-                   " USING FTS3(name)";
+                   " USING FTS3(name,tokenize=unicode61 \"remove_diacritics=2\")";
     }
     assert( name == Table::Name );
     if ( dbModel == 24 )

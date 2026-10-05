@@ -1884,8 +1884,11 @@ std::string Media::schema( const std::string& tableName, uint32_t dbModel )
 {
     if ( tableName == FtsTable::Name )
     {
+        if ( dbModel < 40 )
+            return "CREATE VIRTUAL TABLE " + FtsTable::Name +
+                   " USING FTS3(title,labels)";
         return "CREATE VIRTUAL TABLE " + FtsTable::Name +
-               " USING FTS3(title,labels)";
+               " USING FTS3(title,labels,tokenize=unicode61 \"remove_diacritics=2\")";
     }
     assert( tableName == Table::Name );
     if ( dbModel <= 16 )

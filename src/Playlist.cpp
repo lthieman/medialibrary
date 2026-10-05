@@ -692,8 +692,11 @@ std::string Playlist::schema( const std::string& tableName, uint32_t dbModel )
 {
     if ( tableName == FtsTable::Name )
     {
+        if ( dbModel < 40 )
+            return "CREATE VIRTUAL TABLE " + FtsTable::Name +
+                   " USING FTS3(name)";
         return "CREATE VIRTUAL TABLE " + FtsTable::Name +
-               " USING FTS3(name)";
+               " USING FTS3(name,tokenize=unicode61 \"remove_diacritics=2\")";
     }
     else if ( tableName == Table::Name )
     {
