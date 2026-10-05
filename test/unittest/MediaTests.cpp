@@ -1927,8 +1927,11 @@ static void AddCachedMrl( Tests* T )
     auto res = m->cache( "smb://not/a/valid/cache/file.mkv", IFile::CacheType::Manual, 1 );
     ASSERT_FALSE( res );
 
-    res = m->cache( utils::file::toMrl( T->ml->cachePath() + "media.mkv" ),
-                    IFile::CacheType::Manual, 1 );
+    res = m->cache( "file:///not/the/cache/folder/media.mkv", IFile::CacheType::Manual, 1 );
+    ASSERT_FALSE( res );
+
+    auto cachedMrl = utils::file::toMrl( T->ml->cachePath() + "media.mkv" );
+    res = m->cache( cachedMrl, IFile::CacheType::Manual, 1 );
     ASSERT_TRUE( res );
 
     auto files = m->files();
@@ -1938,11 +1941,15 @@ static void AddCachedMrl( Tests* T )
     ASSERT_NON_NULL( f );
     ASSERT_EQ( IFile::Type::Cache, f->type() );
     ASSERT_EQ( IFile::CacheType::Manual, f->cacheType() );
+    ASSERT_EQ( cachedMrl, f->mrl() );
+    ASSERT_EQ( "media.mkv", std::static_pointer_cast<File>( f )->rawMrl() );
 
     m = T->ml->media( m->id() );
     f = m->mainFile();
     ASSERT_NON_NULL( f );
     ASSERT_EQ( IFile::Type::Cache, f->type() );
+    ASSERT_EQ( cachedMrl, f->mrl() );
+    ASSERT_EQ( "media.mkv", std::static_pointer_cast<File>( f )->rawMrl() );
 
     res = m->removeCached();
     ASSERT_TRUE( res );
