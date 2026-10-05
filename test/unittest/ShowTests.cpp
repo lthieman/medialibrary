@@ -228,6 +228,25 @@ static void ListEpisodes( Tests* T )
     ASSERT_EQ( s02e01->id(), episodes[0]->id() );
     ASSERT_EQ( s01e02->id(), episodes[1]->id() );
     ASSERT_EQ( s01e01->id(), episodes[2]->id() );
+
+    m1->setTitle( "Zulu", true );
+    m2->setTitle( "Écho", true );
+    m3->setTitle( "alpha", true );
+
+    params.sort = SortingCriteria::Alpha;
+    params.desc = false;
+    episodes = show->episodes( &params )->all();
+    ASSERT_EQ( 3u, episodes.size() );
+    ASSERT_EQ( m3->id(), episodes[0]->id() );
+    ASSERT_EQ( m2->id(), episodes[1]->id() );
+    ASSERT_EQ( m1->id(), episodes[2]->id() );
+
+    params.desc = true;
+    episodes = show->episodes( &params )->all();
+    ASSERT_EQ( 3u, episodes.size() );
+    ASSERT_EQ( m1->id(), episodes[0]->id() );
+    ASSERT_EQ( m2->id(), episodes[1]->id() );
+    ASSERT_EQ( m3->id(), episodes[2]->id() );
 }
 
 static void Search( Tests* T )
