@@ -113,6 +113,20 @@ elif meson.can_run_host_binaries()
   if not fts3_check.compiled() or fts3_check.returncode() != 0
     error('sqlite3 is not built with FTS3 support')
   endif
+  unicode61_check = cxx.run('''#include <sqlite3.h>
+    int main(void) {
+      sqlite3* db;
+      if (sqlite3_open(":memory:", &db) != SQLITE_OK)
+        return 1;
+      int res = sqlite3_exec(db, "CREATE VIRTUAL TABLE t USING "
+          "FTS3(tokenize=unicode61 \"remove_diacritics=2\")", nullptr, nullptr, nullptr);
+      sqlite3_close(db);
+      return res == SQLITE_OK ? 0 : 1;
+    }''',
+    dependencies: sqlite3_dep, name: 'FTS3 unicode61 tokenizer')
+  if not unicode61_check.compiled() or unicode61_check.returncode() != 0
+    error('sqlite3 is not built with the FTS3 unicode61 tokenizer')
+  endif
 else
   warning('Cannot check for sqlite3 FTS3 support when cross-compiling without an exe_wrapper')
 endif
