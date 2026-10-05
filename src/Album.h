@@ -66,6 +66,7 @@ class Album : public IAlbum, public DatabaseHelpers<Album>
             ArtistId,
             NbTracks,
             Title,
+            TitleAlpha,
         };
 
         Album( MediaLibraryPtr ml, sqlite::Row& row );

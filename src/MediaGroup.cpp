@@ -1741,7 +1741,7 @@ std::string MediaGroup::orderBy(const QueryParameters* params)
             /* fall-through */
         case SortingCriteria::Default:
         case SortingCriteria::Alpha:
-            req += "mg.name";
+            req += "mg.name COLLATE UTF8_NATURAL";
             break;
     }
     if ( desc == true )

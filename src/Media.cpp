@@ -1530,22 +1530,22 @@ std::string Media::sortRequest( SortingCriteria sort, bool desc )
         break;
     case SortingCriteria::Album:
         if ( desc == true )
-            req += "alb.title DESC, alb.id_album DESC, m.disc_number, m.track_number";
+            req += "alb.title COLLATE UTF8_NATURAL DESC, alb.id_album DESC, m.disc_number, m.track_number";
         else
-            req += "alb.title, alb.id_album, m.disc_number, m.track_number";
+            req += "alb.title COLLATE UTF8_NATURAL, alb.id_album, m.disc_number, m.track_number";
         descAdded = true;
         break;
     case SortingCriteria::Artist:
-        req += "art.name";
+        req += "art.name COLLATE UTF8_NATURAL";
         break;
     case SortingCriteria::LastPlaybackDate:
         req += "m.last_played_date";
         break;
     case SortingCriteria::TrackId:
         if ( desc == true )
-            req += "alb.title, m.track_number DESC, m.disc_number";
+            req += "alb.title COLLATE UTF8_NATURAL, m.track_number DESC, m.disc_number";
         else
-            req += "alb.title, m.track_number, m.disc_number";
+            req += "alb.title COLLATE UTF8_NATURAL, m.track_number, m.disc_number";
         descAdded = true;
         break;
     case SortingCriteria::TrackNumberAlbumReleaseYear:
@@ -1568,7 +1568,7 @@ std::string Media::sortRequest( SortingCriteria sort, bool desc )
         /* fall-through */
     case SortingCriteria::Default:
     case SortingCriteria::Alpha:
-        req += "m.title";
+        req += "m.title COLLATE UTF8_NATURAL";
         break;
     }
     if ( desc == true && !descAdded )
@@ -2449,8 +2449,11 @@ std::string Media::index( Indexes index, uint32_t dbModel )
                     " ON " + Table::Name + "(play_count)";
         case Indexes::Title:
             assert( dbModel >= 34 );
+            if ( dbModel < 40 )
+                return "CREATE INDEX " + indexName( index, dbModel ) +
+                       " ON " + Table::Name + "(title)";
             return "CREATE INDEX " + indexName( index, dbModel ) +
-                    " ON " + Table::Name + "(title)";
+                    " ON " + Table::Name + "(title COLLATE UTF8_NATURAL)";
         case Indexes::FileName:
             assert( dbModel >= 34 );
             return "CREATE INDEX " + indexName( index, dbModel ) +
@@ -3182,7 +3185,7 @@ Query<IMedia> Media::tracksFromGenre( MediaLibraryPtr ml, int64_t genreId,
         orderBy += "m.release_date";
         break;
     case SortingCriteria::Alpha:
-        orderBy += "m.title";
+        orderBy += "m.title COLLATE UTF8_NATURAL";
         break;
     default:
         LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Default" );

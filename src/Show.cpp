@@ -410,7 +410,7 @@ std::string Show::orderBy( const QueryParameters* params )
         case SortingCriteria::Default:
         case SortingCriteria::Alpha:
         default:
-            req += "title";
+            req += "title COLLATE UTF8_NATURAL";
             break;
 
     }

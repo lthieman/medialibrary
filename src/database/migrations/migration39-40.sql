@@ -27,3 +27,8 @@ Folder::trigger( Folder::Triggers::UpdateNbMediaOnUpdate, 40 ),
         utils::enum_to_string( IMedia::Type::Audio ) + "),"
     " duration = (SELECT TOTAL(IIF(duration > 0, duration, 0)) FROM " +
         Media::Table::Name + " WHERE folder_id = id_folder)",
+
+"DROP INDEX " + Media::indexName( Media::Indexes::Title, 39 ),
+Media::index( Media::Indexes::Title, 40 ),
+Artist::index( Artist::Indexes::Name, 40 ),
+Album::index( Album::Indexes::TitleAlpha, 40 ),

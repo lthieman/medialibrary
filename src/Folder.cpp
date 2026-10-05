@@ -765,7 +765,7 @@ std::string Folder::sortRequest( const QueryParameters* params )
             /* fall-through */
         case SortingCriteria::Default:
         case SortingCriteria::Alpha:
-            req += "name";
+            req += "name COLLATE FILENAME";
     }
     if ( desc == true )
         req += " DESC";

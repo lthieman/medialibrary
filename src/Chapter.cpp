@@ -125,7 +125,7 @@ Query<IChapter> Chapter::fromMedia( MediaLibraryPtr ml, int64_t mediaId,
     switch ( sort )
     {
         case SortingCriteria::Alpha:
-            orderBy += "name";
+            orderBy += "name COLLATE UTF8_NATURAL";
             break;
         case SortingCriteria::Duration:
             orderBy += "duration";

@@ -998,7 +998,7 @@ std::shared_ptr<Subscription> Subscription::fromFile( MediaLibraryPtr ml, int64_
 std::string Subscription::orderBy( const QueryParameters* params )
 {
     auto desc = params != nullptr && params->desc;
-    std::string order = "ORDER BY name";
+    std::string order = "ORDER BY name COLLATE UTF8_NATURAL";
     if ( desc )
         order += " DESC";
     return order;

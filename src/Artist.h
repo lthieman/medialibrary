@@ -66,6 +66,7 @@ public:
     enum class Indexes : uint8_t
     {
         MediaRelArtistId,
+        Name,
     };
 
     Artist( MediaLibraryPtr ml, sqlite::Row& row );

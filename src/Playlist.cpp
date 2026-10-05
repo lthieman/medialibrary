@@ -1529,7 +1529,7 @@ std::string Playlist::sortRequest( const QueryParameters* params )
         /* fall-through */
     case SortingCriteria::Default:
     case SortingCriteria::Alpha:
-        req += "name";
+        req += "name COLLATE UTF8_NATURAL";
         break;
     }
     if ( params != nullptr && params->desc == true )

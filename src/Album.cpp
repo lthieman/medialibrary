@@ -329,16 +329,16 @@ std::string Album::orderBy( const QueryParameters* params )
     switch ( sort )
     {
     case SortingCriteria::Artist:
-        req += "art.name";
+        req += "art.name COLLATE UTF8_NATURAL";
         if ( desc == true )
             req += " DESC";
-        req += ", alb.title ";
+        req += ", alb.title COLLATE UTF8_NATURAL ";
         break;
     case SortingCriteria::ReleaseDate:
         if ( desc == true )
-            req += "release_year DESC, title";
+            req += "release_year DESC, title COLLATE UTF8_NATURAL";
         else
-            req += "release_year, title";
+            req += "release_year, title COLLATE UTF8_NATURAL";
         break;
     case SortingCriteria::Duration:
         req += "duration";
@@ -357,7 +357,7 @@ std::string Album::orderBy( const QueryParameters* params )
               " ORDER BY SUM(m.play_count) ";
         if ( desc == false )
             req += "DESC "; // Most played first by default
-        req += ", alb.title";
+        req += ", alb.title COLLATE UTF8_NATURAL";
         break;
     case SortingCriteria::InsertionDate:
         req = " GROUP BY alb.id_album"
@@ -370,10 +370,10 @@ std::string Album::orderBy( const QueryParameters* params )
         /* fall-through */
     case SortingCriteria::Default:
     case SortingCriteria::Alpha:
-        req += "title";
+        req += "title COLLATE UTF8_NATURAL";
         if ( desc == true )
             req += " DESC";
-        req += ", art.name";
+        req += ", art.name COLLATE UTF8_NATURAL";
         if ( desc == true )
             req += " DESC";
         break;
@@ -554,7 +554,7 @@ Query<IArtist> Album::artists( const QueryParameters* params ) const
     if ( params != nullptr && ( params->sort != SortingCriteria::Alpha &&
                                 params->sort != SortingCriteria::Default ) )
         LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Alpha" );
-    std::string orderBy = "GROUP BY art.id_artist ORDER BY art.name";
+    std::string orderBy = "GROUP BY art.id_artist ORDER BY art.name COLLATE UTF8_NATURAL";
     if ( params != nullptr && params->desc == true )
         orderBy += " DESC";
     if ( ( params != nullptr && params->publicOnly == true ) ||
@@ -601,6 +601,8 @@ void Album::createIndexes( sqlite::Connection* dbConnection )
                                    index( Indexes::NbTracks, Settings::DbModelVersion ) );
     sqlite::Tools::executeRequest( dbConnection,
                                    index( Indexes::Title, Settings::DbModelVersion ) );
+    sqlite::Tools::executeRequest( dbConnection,
+                                   index( Indexes::TitleAlpha, Settings::DbModelVersion ) );
 }
 
 std::string Album::schema( const std::string& tableName, uint32_t dbModel )
@@ -871,6 +873,10 @@ std::string Album::index( Indexes index, uint32_t dbModel )
             assert( dbModel >= 37 );
             return "CREATE INDEX " + indexName( index, dbModel ) + " ON " +
                     Table::Name + "(title)";
+        case Indexes::TitleAlpha:
+            assert( dbModel >= 40 );
+            return "CREATE INDEX " + indexName( index, dbModel ) + " ON " +
+                    Table::Name + "(title COLLATE UTF8_NATURAL)";
     }
     return "<invalid request>";
 }
@@ -890,6 +896,9 @@ std::string Album::indexName( Album::Indexes index, uint32_t dbModel )
         case Indexes::Title:
             assert( dbModel >= 37 );
             return "album_title_idx";
+        case Indexes::TitleAlpha:
+            assert( dbModel >= 40 );
+            return "album_title_alpha_idx";
     }
     return "<invalid request>";
 }
@@ -924,7 +933,8 @@ bool Album::checkDbModel( MediaLibraryPtr ml )
             check( Triggers::DeleteEmpty ) &&
             check( Triggers::UpdateOnMediaAlbumIdChange ) &&
             checkIndex( Indexes::ArtistId ) &&
-            checkIndex( Indexes::NbTracks );
+            checkIndex( Indexes::NbTracks ) &&
+            checkIndex( Indexes::TitleAlpha );
 }
 
 std::shared_ptr<Album> Album::create( MediaLibraryPtr ml, std::string title )
@@ -1000,7 +1010,7 @@ Query<IAlbum> Album::fromArtist( MediaLibraryPtr ml, int64_t artistId, const Que
     switch ( sort )
     {
     case SortingCriteria::Alpha:
-        groupAndOrder += "title";
+        groupAndOrder += "title COLLATE UTF8_NATURAL";
         if ( desc == true )
             groupAndOrder += " DESC";
         break;
@@ -1014,9 +1024,9 @@ Query<IAlbum> Album::fromArtist( MediaLibraryPtr ml, int64_t artistId, const Que
         // discrimination in case 2+ albums went out the same year)
         // This leads to DESC being used for "non-desc" case
         if ( desc == true )
-            groupAndOrder += "release_year, title";
+            groupAndOrder += "release_year, title COLLATE UTF8_NATURAL";
         else
-            groupAndOrder += "release_year DESC, title";
+            groupAndOrder += "release_year DESC, title COLLATE UTF8_NATURAL";
         break;
     }
 

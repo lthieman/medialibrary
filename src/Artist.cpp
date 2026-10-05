@@ -373,6 +373,9 @@ void Artist::createIndexes(sqlite::Connection* dbConnection)
     sqlite::Tools::executeRequest( dbConnection,
                                    index( Indexes::MediaRelArtistId,
                                           Settings::DbModelVersion ) );
+    sqlite::Tools::executeRequest( dbConnection,
+                                   index( Indexes::Name,
+                                          Settings::DbModelVersion ) );
 }
 
 std::string Artist::schema( const std::string& tableName, uint32_t dbModelVersion )
@@ -684,6 +687,10 @@ std::string Artist::index( Indexes index, uint32_t dbModel )
             assert( dbModel >= 34 );
             return "CREATE INDEX " + indexName( index, dbModel ) +
                    " ON " + MediaRelationTable::Name + "(artist_id)";
+        case Indexes::Name:
+            assert( dbModel >= 40 );
+            return "CREATE INDEX " + indexName( index, dbModel ) +
+                   " ON " + Table::Name + "(name COLLATE UTF8_NATURAL)";
     }
     return "<invalid request>";
 }
@@ -697,6 +704,9 @@ std::string Artist::indexName( Indexes index, uint32_t dbModel )
         case Indexes::MediaRelArtistId:
             assert( dbModel >= 34 );
             return "artist_media_rel_artist_id_idx";
+        case Indexes::Name:
+            assert( dbModel >= 40 );
+            return "artist_name_idx";
     }
     return "<invalid request>";
 }
@@ -735,7 +745,8 @@ bool Artist::checkDbModel(MediaLibraryPtr ml)
             check( Triggers::IncrementNbAlbums ) &&
             check( Triggers::InsertFts ) &&
             check( Triggers::DeleteFts ) &&
-            checkIndex( Indexes::MediaRelArtistId );
+            checkIndex( Indexes::MediaRelArtistId ) &&
+            checkIndex( Indexes::Name );
 }
 
 bool Artist::createDefaultArtists( sqlite::Connection* dbConnection )
@@ -822,7 +833,7 @@ Query<IArtist> Artist::fromGenre( MediaLibraryPtr ml, int64_t genreId,
 
     req += addRequestConditions( params );
 
-    std::string groupAndOrderBy = " GROUP BY m.artist_id ORDER BY art.name";
+    std::string groupAndOrderBy = " GROUP BY m.artist_id ORDER BY art.name COLLATE UTF8_NATURAL";
     if ( params != nullptr )
     {
         if ( params->sort != SortingCriteria::Default && params->sort != SortingCriteria::Alpha )
@@ -855,7 +866,7 @@ Query<IArtist> Artist::searchByGenre( MediaLibraryPtr ml, const std::string& pat
 
     req += addRequestConditions( params );
 
-    std::string groupBy = " GROUP BY m.artist_id ORDER BY art.name";
+    std::string groupBy = " GROUP BY m.artist_id ORDER BY art.name COLLATE UTF8_NATURAL";
     if ( params != nullptr )
     {
         if ( params->sort != SortingCriteria::Default && params->sort != SortingCriteria::Alpha )
@@ -894,7 +905,7 @@ std::string Artist::sortRequest( const QueryParameters* params )
             /* fall-through */
         case SortingCriteria::Default:
         case SortingCriteria::Alpha:
-            req += "art.name";
+            req += "art.name COLLATE UTF8_NATURAL";
             break;
         case SortingCriteria::NbAlbum:
             req += "art.nb_albums";

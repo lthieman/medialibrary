@@ -519,7 +519,7 @@ Query<IGenre> Genre::search( MediaLibraryPtr ml, const std::string& name,
     if ( cond.empty() == false )
         req += " AND" + cond;
 
-    std::string orderBy = "ORDER BY name";
+    std::string orderBy = "ORDER BY name COLLATE UTF8_NATURAL";
     if ( params != nullptr )
     {
         if ( params->sort != SortingCriteria::Default && params->sort != SortingCriteria::Alpha )
@@ -540,7 +540,7 @@ Query<IGenre> Genre::listAll( MediaLibraryPtr ml, const QueryParameters* params 
     if ( cond.empty() == false )
         req += " WHERE" + cond;
 
-    std::string orderBy = " ORDER BY name";
+    std::string orderBy = " ORDER BY name COLLATE UTF8_NATURAL";
     if ( params != nullptr )
     {
         if ( params->sort != SortingCriteria::Default && params->sort != SortingCriteria::Alpha )
