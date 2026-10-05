@@ -280,6 +280,20 @@ struct SetupConfig
      * provides as a remote mrl.
      */
     std::shared_ptr<ICacher> artworkCacher;
+
+    /**
+     * @brief cachePath The folder in which cached media are stored.
+     *
+     * If empty, a "cache" folder inside the medialibrary folder is used.
+     * The medialibrary takes exclusive ownership of this folder: any file it
+     * contains that doesn't match a known cached media will be deleted, so
+     * the folder must not be shared with other data.
+     * Cached files are referenced relatively to this folder, so it can change
+     * between two runs. The medialibrary won't move the files from the
+     * previous folder, and will forget about the cached files it can't find
+     * in the new one.
+     */
+    std::string cachePath;
 };
 
 class IMediaLibraryCb

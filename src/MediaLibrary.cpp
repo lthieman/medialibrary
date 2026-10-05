@@ -327,7 +327,9 @@ MediaLibrary::MediaLibrary( const std::string& dbPath,
     , m_mlFolderPath( utils::file::toFolderPath( mlFolderPath ) )
     , m_thumbnailPath( m_mlFolderPath + "thumbnails/" )
     , m_playlistPath( m_mlFolderPath + "playlists/" )
-    , m_cachePath( m_mlFolderPath + "cache/" )
+    , m_cachePath( cfg != nullptr && cfg->cachePath.empty() == false ?
+                   utils::file::toFolderPath( cfg->cachePath ) :
+                   m_mlFolderPath + "cache/" )
     , m_lockFile( std::move( lockFile ) )
     , m_callback( nullptr )
     , m_fsHolder( this )
