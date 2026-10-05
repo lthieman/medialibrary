@@ -428,7 +428,7 @@ void CacheWorker::checkCache()
     m_cacheSize.store( 0, std::memory_order_release );
     for ( auto cachedIt = begin( cachedFiles ); cachedIt != end( cachedFiles ); )
     {
-        auto wantedFileName = utils::url::encode( (*cachedIt)->cachedFileName() );
+        auto wantedFileName = utils::file::fileName( (*cachedIt)->mrl() );
 
         auto it = std::lower_bound( begin( files ), end( files ), wantedFileName,
                                  Comp{} );
