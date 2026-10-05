@@ -27,6 +27,7 @@
 #include "UnitTests.h"
 
 #include "Media.h"
+#include "File.h"
 #include "Subscription.h"
 #include "medialibrary/ICacher.h"
 #include "compat/Mutex.h"
@@ -154,6 +155,21 @@ static void runCachePass( CacheWorkerTests* T )
     ASSERT_TRUE( T->cbMock->waitForIdle() );
 }
 
+static void addCacheFile( CacheWorkerTests* T, const std::string& path )
+{
+    std::ofstream file{ path };
+    file << path;
+    auto mrl = utils::file::toMrl( path );
+    T->fsMock->addFile( mrl );
+    auto fsFile = std::static_pointer_cast<mock::File>( T->fsMock->file( mrl ) );
+    fsFile->setSize( 1 );
+}
+
+static bool fileExists( const std::string& path )
+{
+    return std::ifstream{ path }.good();
+}
+
 static void SignalBusyOnStart( CacheWorkerTests* T )
 {
     T->ml->cacheNewSubscriptionMedia();
@@ -218,6 +234,36 @@ static void RetryTimedOutEpisode( CacheWorkerTests* T )
     ASSERT_TRUE( isCached( T, *older ) );
 }
 
+static void KeepCachedFilesOnStart( CacheWorkerTests* T )
+{
+    auto cached = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/cached.mp3", -1 ) );
+    ASSERT_NON_NULL( cached );
+    auto mainFile = std::static_pointer_cast<File>( cached->mainFile() );
+    auto cachedPath = T->ml->cachePath() + mainFile->cachedFileName();
+    addCacheFile( T, cachedPath );
+    ASSERT_TRUE( cached->cache( utils::file::toMrl( cachedPath ),
+                                IFile::CacheType::Manual, 1 ) );
+
+    auto missing = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/missing.mp3", -1 ) );
+    ASSERT_NON_NULL( missing );
+    mainFile = std::static_pointer_cast<File>( missing->mainFile() );
+    auto missingPath = T->ml->cachePath() + mainFile->cachedFileName();
+    ASSERT_TRUE( missing->cache( utils::file::toMrl( missingPath ),
+                                 IFile::CacheType::Manual, 1 ) );
+
+    auto stalePath = T->ml->cachePath() + "stale.mp3";
+    addCacheFile( T, stalePath );
+
+    runCachePass( T );
+
+    ASSERT_TRUE( isCached( T, *cached ) );
+    ASSERT_TRUE( fileExists( cachedPath ) );
+    ASSERT_FALSE( isCached( T, *missing ) );
+    ASSERT_FALSE( fileExists( stalePath ) );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( CacheWorkerTests );
@@ -225,6 +271,7 @@ int main( int ac, char** av )
     ADD_TEST( SignalBusyOnStart );
     ADD_TEST( RetryCancelledPass );
     ADD_TEST( RetryTimedOutEpisode );
+    ADD_TEST( KeepCachedFilesOnStart );
 
     END_TESTS
 }

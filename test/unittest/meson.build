@@ -1031,6 +1031,7 @@ cache_worker_tests = [
   'SignalBusyOnStart',
   'RetryCancelledPass',
   'RetryTimedOutEpisode',
+  'KeepCachedFilesOnStart',
 ]
 
 foreach t : cache_worker_tests
