@@ -1927,7 +1927,8 @@ static void AddCachedMrl( Tests* T )
     auto res = m->cache( "smb://not/a/valid/cache/file.mkv", IFile::CacheType::Manual, 1 );
     ASSERT_FALSE( res );
 
-    res = m->cache( "file:///cache/media.mkv", IFile::CacheType::Manual, 1 );
+    res = m->cache( utils::file::toMrl( T->ml->cachePath() + "media.mkv" ),
+                    IFile::CacheType::Manual, 1 );
     ASSERT_TRUE( res );
 
     auto files = m->files();
@@ -1965,7 +1966,8 @@ static void IsCached( Tests* T )
     ASSERT_EQ( m->files().size(), 1u );
     ASSERT_FALSE( m->isCached() );
 
-    auto res = m->cache( "file:///cache/media.mkv", IFile::CacheType::Manual, 1 );
+    auto res = m->cache( utils::file::toMrl( T->ml->cachePath() + "media.mkv" ),
+                         IFile::CacheType::Manual, 1 );
     ASSERT_TRUE( res );
     ASSERT_TRUE( m->isCached() );
 

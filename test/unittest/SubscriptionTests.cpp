@@ -328,7 +328,8 @@ static void CachedSize( Tests* T )
     res = f1->updateFsInfo( 0, 123 );
     ASSERT_TRUE( res );
 
-    res = m1->cache( "file:///path/to/cache/media1.mkv", IFile::CacheType::Manual, f1->size() );
+    res = m1->cache( utils::file::toMrl( T->ml->cachePath() + "media1.mkv" ),
+                     IFile::CacheType::Manual, f1->size() );
     ASSERT_TRUE( res );
 
     s1 = Subscription::fetch( T->ml.get(), s1->id() );
@@ -338,7 +339,8 @@ static void CachedSize( Tests* T )
     res = f2->updateFsInfo( 0, 0 );
     ASSERT_TRUE( res );
 
-    res = m2->cache( "file:///path/to/cache/media2.mkv", IFile::CacheType::Manual, f2->size() );
+    res = m2->cache( utils::file::toMrl( T->ml->cachePath() + "media2.mkv" ),
+                     IFile::CacheType::Manual, f2->size() );
     ASSERT_FALSE( res );
 
     s1 = Subscription::fetch( T->ml.get(), s1->id() );
@@ -347,7 +349,8 @@ static void CachedSize( Tests* T )
     res = f2->updateFsInfo( 0, 987 );
     ASSERT_TRUE( res );
 
-    res = m2->cache( "file:///path/to/cache/media2.mkv", IFile::CacheType::Manual, f2->size() );
+    res = m2->cache( utils::file::toMrl( T->ml->cachePath() + "media2.mkv" ),
+                     IFile::CacheType::Manual, f2->size() );
     ASSERT_TRUE( res );
 
     s1 = Subscription::fetch( T->ml.get(), s1->id() );
@@ -391,13 +394,15 @@ static void FetchUncached( Tests* T )
     s->addMedia( *m2 );
 
     // Cache m3 but don't add it to the collection
-    auto res = m3->cache( "file:///path/to/somewhere/irrelevant.mkv", IFile::CacheType::Manual, 1 );
+    auto res = m3->cache( utils::file::toMrl( T->ml->cachePath() + "irrelevant.mkv" ),
+                          IFile::CacheType::Manual, 1 );
     ASSERT_TRUE( res );
 
     auto uncached = s->uncachedMedia( false );
     ASSERT_EQ( 2u, uncached.size() );
 
-    res = m1->cache( "file:///path/to/cache.mkv", IFile::CacheType::Manual, 1 );
+    res = m1->cache( utils::file::toMrl( T->ml->cachePath() + "cache.mkv" ),
+                     IFile::CacheType::Manual, 1 );
     ASSERT_TRUE( res );
 
     uncached = s->uncachedMedia( false );
@@ -435,7 +440,7 @@ static void FetchUncachedAmongNewest( Tests* T )
     ASSERT_TRUE( s->addMedia( *older ) );
     ASSERT_TRUE( s->addMedia( *newest ) );
 
-    ASSERT_TRUE( newest->cache( "file:///path/to/cache/newest.mp3",
+    ASSERT_TRUE( newest->cache( utils::file::toMrl( T->ml->cachePath() + "newest.mp3" ),
                                 IFile::CacheType::Automatic, 1 ) );
 
     auto uncached = s->uncachedMedia( true );
@@ -669,11 +674,11 @@ static void EvictableMedia( Tests* T )
     ASSERT_TRUE( playedUncached->setPlayCount( 1 ) );
     ASSERT_TRUE( manualPlayed->setPlayCount( 1 ) );
 
-    ASSERT_TRUE( autoCached->cache( "file:///path/to/cache/auto.mp3",
+    ASSERT_TRUE( autoCached->cache( utils::file::toMrl( T->ml->cachePath() + "auto.mp3" ),
                                     IFile::CacheType::Automatic, 1 ) );
-    ASSERT_TRUE( manualUnplayed->cache( "file:///path/to/cache/manual.mp3",
+    ASSERT_TRUE( manualUnplayed->cache( utils::file::toMrl( T->ml->cachePath() + "manual.mp3" ),
                                         IFile::CacheType::Manual, 1 ) );
-    ASSERT_TRUE( manualPlayed->cache( "file:///path/to/cache/manual_played.mp3",
+    ASSERT_TRUE( manualPlayed->cache( utils::file::toMrl( T->ml->cachePath() + "manual_played.mp3" ),
                                       IFile::CacheType::Manual, 1 ) );
 
     auto evictable = s->cachedMedia( true )->all();
@@ -761,7 +766,7 @@ static void RefreshKeepsEpisodes( Tests* T )
     auto cachedFile = std::static_pointer_cast<File>( cached->mainFile() );
     ASSERT_NON_NULL( cachedFile );
     ASSERT_TRUE( cachedFile->updateFsInfo( 0, 123 ) );
-    ASSERT_TRUE( cached->cache( "file:///path/to/cache/cached.mp3",
+    ASSERT_TRUE( cached->cache( utils::file::toMrl( T->ml->cachePath() + "cached.mp3" ),
                                 IFile::CacheType::Manual, cachedFile->size() ) );
 
     auto task = parser::Task::createRefreshTask( T->ml.get(), f );

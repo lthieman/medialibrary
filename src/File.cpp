@@ -62,6 +62,8 @@ File::File( MediaLibraryPtr ml, sqlite::Row& row )
     , m_cacheType( row.hasRemainingColumns() ? row.extract<decltype(m_cacheType)>() : CacheType::Uncached )
 {
     assert( row.hasRemainingColumns() == false );
+    if ( m_type == Type::Cache )
+        m_fullPath = utils::file::toMrl( m_ml->cachePath() ) + m_mrl;
 }
 
 File::File( MediaLibraryPtr ml, int64_t mediaId, int64_t playlistId, Type type,
@@ -122,6 +124,8 @@ int64_t File::id() const
 
 const std::string& File::mrl() const
 {
+    if ( m_type == Type::Cache )
+        return m_fullPath;
     if ( m_isRemovable == false )
         return m_mrl;
 
@@ -515,14 +519,18 @@ std::shared_ptr<File> File::createForCache( MediaLibraryPtr ml, int64_t mediaId,
     if ( fileSize == 0 )
         return nullptr;
     assert( mediaId > 0 );
+    auto cacheMrl = utils::file::toMrl( ml->cachePath() );
+    if ( mrl.compare( 0, cacheMrl.length(), cacheMrl ) != 0 )
+        return nullptr;
     auto self = std::make_shared<File>( ml, mediaId, 0, 0, Type::Cache, mrl,
                                         fileSize, insertionDate, cacheType );
+    self->m_mrl = utils::file::removePath( mrl, cacheMrl );
     static const std::string req = "INSERT INTO " + File::Table::Name +
             "(media_id, mrl, type, size, folder_id, is_removable, is_external,"
             "is_network, insertion_date, cache_type) "
             "VALUES(?, ?, ?, ?, NULL, 0, 1, 0, ?, ?)";
 
-    if ( insert( ml, self, req, mediaId, mrl, self->m_type, fileSize,
+    if ( insert( ml, self, req, mediaId, self->m_mrl, self->m_type, fileSize,
                  insertionDate, cacheType ) == false )
         return nullptr;
     return self;

@@ -218,7 +218,7 @@ public:
     /**
      * @brief cachePath Returns the path to the medialib cache folder
      */
-    const std::string& cachePath();
+    const std::string& cachePath() const;
 
     //Temporarily public, move back to private as soon as we start monitoring the FS
     virtual void reload() override;

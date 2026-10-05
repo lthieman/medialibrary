@@ -2590,7 +2590,7 @@ const std::string& MediaLibrary::playlistPath() const
     return m_playlistPath;
 }
 
-const std::string& MediaLibrary::cachePath()
+const std::string& MediaLibrary::cachePath() const
 {
     return m_cachePath;
 }
