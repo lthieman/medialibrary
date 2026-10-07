@@ -192,7 +192,7 @@ static void FilenameCollate( MiscTests* )
     ASSERT_TRUE( TestSqliteConnection::testCollate( "1 foo.mp3", "01 foo.mp3.wav" ) < 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "01 foo.mp3.wav", "1 foo.mp3" ) > 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "1", "1 a" ) < 0 );
-    ASSERT_TRUE( TestSqliteConnection::testCollate( "\xC3\xA9.mp3", "z.mp3" ) > 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "\xC3\xA9.mp3", "z.mp3" ) < 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "1\xC3\xA9.mp3", "2a.mp3" ) < 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "2147483648.mp3", "1.mp3" ) > 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "1.mp3", "2147483648.mp3" ) < 0 );

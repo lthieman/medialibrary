@@ -28,8 +28,9 @@
 
 #include "database/SqliteTools.h"
 
-#include <algorithm>
 #include <cstring>
+
+#include <utf8proc.h>
 
 #define DEBUG_SQLITE_TRIGGERS 0
 
@@ -316,41 +317,190 @@ void Connection::updateHook( void* data, int reason, const char*,
     }
 }
 
+namespace
+{
+
+class FoldedString
+{
+public:
+    enum class Level
+    {
+        Base,
+        Accents,
+        Case,
+    };
+
+    FoldedString( const void* str, int size, Level level )
+        : m_str( static_cast<const utf8proc_uint8_t*>( str ) )
+        , m_end( m_str + size )
+        , m_level( level )
+    {
+    }
+
+    static int compare( int lhsSize, const void* lhs, int rhsSize, const void* rhs )
+    {
+        if ( lhsSize == rhsSize && std::memcmp( lhs, rhs, lhsSize ) == 0 )
+            return 0;
+        for ( auto level : { Level::Base, Level::Accents, Level::Case } )
+        {
+            FoldedString str1{ lhs, lhsSize, level };
+            FoldedString str2{ rhs, rhsSize, level };
+            auto result = str1.compare( str2 );
+            if ( result != 0 )
+                return result;
+        }
+        return 0;
+    }
+
+private:
+    int compare( FoldedString& other )
+    {
+        while ( true )
+        {
+            if ( atDigit() == true && other.atDigit() == true )
+            {
+                auto result = compareNumbers( other );
+                if ( result != 0 )
+                    return result;
+                continue;
+            }
+            auto c1 = peek();
+            auto c2 = other.peek();
+            if ( c1 != c2 )
+            {
+                if ( m_level == Level::Accents )
+                {
+                    auto mark1 = isDiacritic( c1 );
+                    if ( mark1 != isDiacritic( c2 ) )
+                        return mark1 == true ? 1 : -1;
+                }
+                return c1 < c2 ? -1 : 1;
+            }
+            if ( c1 < 0 )
+                return 0;
+            next();
+            other.next();
+        }
+    }
+
+    int compareNumbers( FoldedString& other )
+    {
+        while ( peek() == '0' )
+            next();
+        while ( other.peek() == '0' )
+            other.next();
+        auto result = 0;
+        while ( true )
+        {
+            auto digit1 = atDigit();
+            auto digit2 = other.atDigit();
+            if ( digit1 != digit2 )
+                return digit1 == true ? 1 : -1;
+            if ( digit1 == false )
+                return result;
+            if ( result == 0 && peek() != other.peek() )
+                result = peek() < other.peek() ? -1 : 1;
+            next();
+            other.next();
+        }
+    }
+
+    bool atDigit()
+    {
+        auto c = peek();
+        return c >= '0' && c <= '9';
+    }
+
+    utf8proc_int32_t peek()
+    {
+        while ( m_pos == m_size )
+        {
+            if ( m_str == m_end )
+                return -1;
+            fill();
+        }
+        return m_buffer[m_pos];
+    }
+
+    void next()
+    {
+        ++m_pos;
+    }
+
+    void fill()
+    {
+        utf8proc_int32_t codepoint;
+        auto length = utf8proc_iterate( m_str, m_end - m_str, &codepoint );
+        m_pos = 0;
+        if ( length <= 0 )
+        {
+            m_buffer[0] = 0x110000 + *m_str++;
+            m_size = 1;
+            return;
+        }
+        const auto start = m_str;
+        m_str += length;
+        while ( m_str != m_end )
+        {
+            utf8proc_int32_t mark;
+            auto markLength = utf8proc_iterate( m_str, m_end - m_str, &mark );
+            if ( markLength <= 0 || utf8proc_get_property( mark )->combining_class == 0 )
+                break;
+            m_str += markLength;
+        }
+        const auto capacity = static_cast<utf8proc_ssize_t>(
+                    sizeof( m_buffer ) / sizeof( *m_buffer ) );
+        auto nbCodepoints = utf8proc_decompose( start, m_str - start, m_buffer,
+                                                capacity, options() );
+        if ( nbCodepoints < 0 || nbCodepoints > capacity )
+        {
+            m_str = start + length;
+            nbCodepoints = utf8proc_decompose( start, length, m_buffer,
+                                               capacity, options() );
+        }
+        if ( nbCodepoints < 0 || nbCodepoints > capacity )
+        {
+            m_buffer[0] = codepoint;
+            nbCodepoints = 1;
+        }
+        m_size = 0;
+        for ( auto i = 0; i < nbCodepoints; ++i )
+        {
+            if ( m_level != Level::Base || isDiacritic( m_buffer[i] ) == false )
+                m_buffer[m_size++] = m_buffer[i];
+        }
+    }
+
+    utf8proc_option_t options() const
+    {
+        if ( m_level == Level::Case )
+            return UTF8PROC_DECOMPOSE;
+        return static_cast<utf8proc_option_t>( UTF8PROC_DECOMPOSE | UTF8PROC_COMPAT |
+                                               UTF8PROC_CASEFOLD | UTF8PROC_IGNORE );
+    }
+
+    static constexpr utf8proc_propval_t ViramaClass = 9;
+
+    static bool isDiacritic( utf8proc_int32_t c )
+    {
+        auto combiningClass = utf8proc_get_property( c )->combining_class;
+        return combiningClass != 0 && combiningClass != ViramaClass;
+    }
+
+    const utf8proc_uint8_t* m_str;
+    const utf8proc_uint8_t* m_end;
+    Level m_level;
+    utf8proc_int32_t m_buffer[32];
+    utf8proc_ssize_t m_pos = 0;
+    utf8proc_ssize_t m_size = 0;
+};
+
+}
+
 int Connection::collateFilename( void*, int lhsSize, const void* lhs,
                                  int rhsSize, const void* rhs )
 {
-    /* The strings are NOT null terminated */
-    auto str1 = static_cast<const char*>( lhs );
-    auto str2 = static_cast<const char*>( rhs );
-    auto size = std::min( lhsSize, rhsSize );
-    if ( size == 0 )
-        return lhsSize - rhsSize;
-    if ( lhsSize == 0 || isdigit( static_cast<unsigned char>( *str1 ) ) == false ||
-         rhsSize == 0 || isdigit( static_cast<unsigned char>( *str2 ) ) == false )
-    {
-        auto result = sqlite3_strnicmp( str1, str2, size );
-        return result != 0 ? result : lhsSize - rhsSize;
-    }
-    auto countDigitsAdvance = []( const char*& str, int& size ) {
-        const auto end = str + size;
-        const auto digits = std::find_if_not( str, end,
-                []( char c ) { return c == '0'; } );
-        str = std::find_if_not( digits, end,
-                []( unsigned char c ) { return std::isdigit( c ); } );
-        size = static_cast<int>( end - str );
-        return static_cast<int>( str - digits );
-    };
-    // Compare significant digit counts, then digits, without integer conversion.
-    auto num1Size = countDigitsAdvance( str1, lhsSize );
-    auto num2Size = countDigitsAdvance( str2, rhsSize );
-    if ( num1Size != num2Size )
-        return num1Size - num2Size;
-    auto result = std::memcmp( str1 - num1Size, str2 - num2Size, num1Size );
-    if ( result != 0 )
-        return result;
-    size = std::min( lhsSize, rhsSize );
-    result = sqlite3_strnicmp( str1, str2, size );
-    return result != 0 ? result : lhsSize - rhsSize;
+    return FoldedString::compare( lhsSize, lhs, rhsSize, rhs );
 }
 
 #if DEBUG_SQLITE_TRIGGERS
