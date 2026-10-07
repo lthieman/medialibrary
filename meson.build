@@ -125,6 +125,8 @@ if libvlcpp_dep.found()
 endif
 
 libxxhash_dep = dependency('libxxhash', required: false)
+libutf8proc_dep = dependency('libutf8proc', version: '>= 2.3.0',
+                             fallback: ['utf8proc', 'utf8proc_dep'])
 
 if get_option('fuzz')
   if not cxx.has_argument('-fsanitize=fuzzer-no-link')
