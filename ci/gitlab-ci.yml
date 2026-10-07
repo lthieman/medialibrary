@@ -128,6 +128,44 @@ test:win64:
     WINEPREFIX: /home/videolan/.wine64
     MESON_CROSS_FILE: /opt/crossfiles/x86_64-w64-mingw32.meson
 
+test:macos:
+  stage: test
+  tags:
+    - macos-xcode26
+  rules:
+    - !reference [.rules:mr-and-default, rules]
+  variables:
+    VLC_PATH: /Users/videolanci/sandbox/bin
+  cache:
+    - key:
+        files:
+          - ci/macos-dependencies.sh
+      paths:
+        - macos-dependencies/
+    - key:
+        files:
+          - subprojects/sqlite3.wrap
+      paths:
+        - subprojects/packagecache/
+  script:
+    - export PATH="$VLC_PATH:$PATH"
+    - ci/macos-dependencies.sh macos-dependencies
+    - >
+      meson setup
+      -Dpkg_config_path=$CI_PROJECT_DIR/macos-dependencies/pkgconfig
+      --force-fallback-for=sqlite3
+      build
+    - cd build
+    - meson test --no-stdsplit
+  artifacts:
+    when: always
+    reports:
+      junit: build/meson-logs/testlog.junit.xml
+    paths:
+      - $MEDIALIB_TEST_FOLDER/**/test.db
+      - $CI_PROJECT_DIR/build/meson-logs/testlog.txt
+    expire_in: 1 week
+
 vlc-nightly:
   image: $VLC_DEBIAN_UNSTABLE_IMG
   rules:
