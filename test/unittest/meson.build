@@ -166,6 +166,7 @@ misc_tests = [
   'CheckTaskDbModel',
   'ClearDatabaseKeepPlaylist',
   'ClearDatabase',
+  'ReindexStaleCollations',
   'DateFromStr',
   'FilenameCollate',
 ]

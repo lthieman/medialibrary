@@ -252,6 +252,26 @@ static void ClearDatabase( Tests* T )
     ASSERT_TRUE( res );
 }
 
+static void ReindexStaleCollations( Tests* T )
+{
+    auto conn = T->ml->getConn();
+    auto userVersion = [conn]() {
+        OPEN_READ_CONTEXT( ctx, conn );
+        sqlite::Statement stmt( "PRAGMA user_version" );
+        stmt.execute();
+        auto row = stmt.row();
+        return row.load<int32_t>( 0 );
+    };
+    ASSERT_EQ( sqlite::Connection::collationVersion(), userVersion() );
+
+    sqlite::Tools::executeRequest( conn, "PRAGMA user_version = 1" );
+    ASSERT_EQ( 1, userVersion() );
+
+    conn->reindexStaleCollations();
+    ASSERT_EQ( sqlite::Connection::collationVersion(), userVersion() );
+    ASSERT_TRUE( conn->checkSchemaIntegrity() );
+}
+
 static void DateFromStr( Tests* )
 {
     struct
@@ -314,6 +334,7 @@ int test_with_ml_init( int ac, char** av )
     ADD_TEST( CheckTaskDbModel );
     ADD_TEST( ClearDatabaseKeepPlaylist );
     ADD_TEST( ClearDatabase );
+    ADD_TEST( ReindexStaleCollations );
 
     END_TESTS
 }
