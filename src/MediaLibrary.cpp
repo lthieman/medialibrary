@@ -736,6 +736,7 @@ InitializeResult MediaLibrary::initialize( IMediaLibraryCb* mlCallback )
             return InitializeResult::Failed;
         }
         auto dbModel = m_settings.dbModelVersion();
+        m_dbConnection->reindexStaleCollations();
         if ( dbModel == 0 )
         {
             if ( createAllTables() == false )
@@ -1383,16 +1384,6 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
 {
     LOG_INFO( "Updating database model from ", previousVersion, " to ", Settings::DbModelVersion );
     auto originalPreviousVersion = previousVersion;
-
-    // Rebuild indexes using corrected FILENAME collation before migrations
-    // access them. Keep this outside the retry loop: repair failures must not
-    // be assumed to indicate database corruption.
-    if ( previousVersion >= 15 && previousVersion < 40 )
-    {
-        auto t = m_dbConnection->newTransaction();
-        sqlite::Tools::executeRequest( m_dbConnection.get(), "REINDEX FILENAME" );
-        t->commit();
-    }
 
     Playlist::backupPlaylists( this, previousVersion );
 

@@ -28,6 +28,7 @@
 
 #include "database/SqliteTools.h"
 
+#include <cstdio>
 #include <cstring>
 
 #include <utf8proc.h>
@@ -354,7 +355,18 @@ public:
         return 0;
     }
 
+    static int32_t version()
+    {
+        auto major = 0;
+        auto minor = 0;
+        auto patch = 0;
+        std::sscanf( utf8proc_unicode_version(), "%d.%d.%d", &major, &minor, &patch );
+        return Revision * 1000000 + major * 10000 + minor * 100 + patch;
+    }
+
 private:
+    static constexpr int32_t Revision = 1;
+
     int compare( FoldedString& other )
     {
         while ( true )
@@ -503,6 +515,32 @@ int Connection::collateNatural( void*, int lhsSize, const void* lhs,
                                 int rhsSize, const void* rhs )
 {
     return FoldedString::compare( lhsSize, lhs, rhsSize, rhs );
+}
+
+int32_t Connection::collationVersion()
+{
+    return FoldedString::version();
+}
+
+void Connection::reindexStaleCollations()
+{
+    auto version = collationVersion();
+    auto t = newTransaction();
+    auto conn = handle();
+    {
+        sqlite::Statement stmt( conn, "PRAGMA user_version" );
+        stmt.execute();
+        auto row = stmt.row();
+        if ( row.load<int32_t>( 0 ) == version )
+            return;
+    }
+    LOG_INFO( "Rebuilding FILENAME and UTF8_NATURAL indexes for collation version ",
+              version );
+    sqlite::Tools::executeRequest( this, "REINDEX FILENAME" );
+    sqlite::Tools::executeRequest( this, "REINDEX UTF8_NATURAL" );
+    sqlite::Tools::executeRequest( this,
+                                   "PRAGMA user_version = " + std::to_string( version ) );
+    t->commit();
 }
 
 #if DEBUG_SQLITE_TRIGGERS

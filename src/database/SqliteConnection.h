@@ -265,6 +265,7 @@ public:
     void registerUpdateHook( const std::string& table, UpdateHookCb cb );
     bool checkSchemaIntegrity();
     bool checkForeignKeysIntegrity();
+    void reindexStaleCollations();
     const std::string& dbPath() const;
     /**
      * @brief flushAll Closes all connections for all threads
@@ -272,6 +273,7 @@ public:
     void flushAll();
 
     static std::shared_ptr<Connection> connect( const std::string& dbPath );
+    static int32_t collationVersion();
 
 protected:
     explicit Connection( const std::string& dbPath );
