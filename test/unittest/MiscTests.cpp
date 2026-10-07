@@ -194,12 +194,44 @@ static void FilenameCollate( MiscTests* )
     ASSERT_TRUE( TestSqliteConnection::testCollate( "1", "1 a" ) < 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "\xC3\xA9.mp3", "z.mp3" ) < 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "1\xC3\xA9.mp3", "2a.mp3" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Été.mp3", "Zèbre.mp3" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "01 Éa.mp3", "1 eb.mp3" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Été.mp3", "ete.mp3" ) != 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "\xCC\x81" "5.mp3", "9.mp3" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "\xCC\x81" "5.mp3", "10.mp3" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Track 9.mp3", "Track 10.mp3" ) < 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "2147483648.mp3", "1.mp3" ) > 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "1.mp3", "2147483648.mp3" ) < 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "20260921123456.mp4", "20260921123457.mp4" ) < 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "999999999999999999999999.mp3", "1000000000000000000000000.mp3" ) < 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "00020260921123456.mp4", "20260921123456.mp4" ) == 0 );
     ASSERT_TRUE( TestSqliteConnection::testCollate( "000.mp3", "0.mp3" ) == 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Abc", "abc" ) != 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Abc", "abd" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "eagle", "Éclair" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Éclair", "Zebra" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Úžerník", "Vlak" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Ďieťa", "Eagle" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "cafe", "CAFÉ" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "CAFÉ", "cafes" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "CAFÉ", "café" ) != 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "ecola", "E\xCC\x81" "cole" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "E\xCC\x81" "cole", "ecoles" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "\xE1\xBA\xAD", "\xC3\xA2\xCC\xA3" ) == 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "a\xCC\xA3\xCC\x82", "a\xCC\x82\xCC\xA3" ) == 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "a\xC3", "a" ) > 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Zebra", "Яблоко" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Știri", "Tren" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "lǚ", "lv" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Ơn", "pa" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Phở", "Phút" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "Ẩm thực", "Bánh" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "カキ", "ガラス" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "カラス", "ガラス" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "елка", "ёлка" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "דב", "דָּג" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "कमल", "काम" ) < 0 );
+    ASSERT_TRUE( TestSqliteConnection::testCollate( "पकवान", "पक्का" ) < 0 );
 }
 
 static void CheckTaskDbModel( Tests* T )
