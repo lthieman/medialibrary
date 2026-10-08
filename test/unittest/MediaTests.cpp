@@ -1951,6 +1951,10 @@ static void AddCachedMrl( Tests* T )
     ASSERT_EQ( cachedMrl, f->mrl() );
     ASSERT_EQ( "media.mkv", std::static_pointer_cast<File>( f )->rawMrl() );
 
+    auto fetched = T->ml->media( f->mrl() );
+    ASSERT_NON_NULL( fetched );
+    ASSERT_EQ( m->id(), fetched->id() );
+
     res = m->removeCached();
     ASSERT_TRUE( res );
 

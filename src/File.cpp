@@ -644,6 +644,14 @@ std::shared_ptr<File> File::fromExternalMrl( MediaLibraryPtr ml, const std::stri
     {
         return nullptr;
     }
+    auto cacheMrl = utils::file::toMrl( ml->cachePath() );
+    if ( mrl.compare( 0, cacheMrl.length(), cacheMrl ) == 0 )
+    {
+        static const std::string req = "SELECT * FROM " + File::Table::Name +
+                " WHERE mrl = ? AND type = ?";
+        return fetch( ml, req, utils::file::removePath( mrl, cacheMrl ),
+                      Type::Cache );
+    }
     static const std::string req = "SELECT * FROM " + File::Table::Name +
             " WHERE mrl = ? AND folder_id IS NULL";
     auto file = fetch( ml, req, mrl );
