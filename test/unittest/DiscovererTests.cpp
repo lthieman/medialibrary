@@ -119,6 +119,15 @@ static void ReduceDiscoverRemove( DiscovererTests* T )
     ASSERT_EQ( DiscovererWorkerTest::Task::Type::Reload, tasks[1].type );
 }
 
+static void RemoveWithPendingReload( DiscovererTests* T )
+{
+    T->discoverer->reload( "file:///test/" );
+    T->discoverer->remove( "file:///test/" );
+    auto tasks = T->discoverer->tasks();
+    ASSERT_EQ( 1u, tasks.size() );
+    ASSERT_EQ( DiscovererWorkerTest::Task::Type::Remove, tasks[0].type );
+}
+
 static void ReduceBanUnban( DiscovererTests* T )
 {
    T->discoverer->ban( "file:///test/" );
@@ -157,6 +166,7 @@ int main( int ac, char** av )
     ADD_TEST( FilterDoubleEnqueue );
     ADD_TEST( DontFilterUnrelatedDoubleEnqueue );
     ADD_TEST( ReduceDiscoverRemove );
+    ADD_TEST( RemoveWithPendingReload );
     ADD_TEST( ReduceBanUnban );
     ADD_TEST( InterruptDiscover );
     ADD_TEST( InterruptReload );

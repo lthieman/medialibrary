@@ -345,6 +345,7 @@ discoverer_tests = [
   'FilterDoubleEnqueue',
   'DontFilterUnrelatedDoubleEnqueue',
   'ReduceDiscoverRemove',
+  'RemoveWithPendingReload',
   'ReduceBanUnban',
   'InterruptDiscover',
   'InterruptReload',
