@@ -1708,6 +1708,9 @@ static void ConvertToExternal( Tests* T )
     auto videos = T->ml->videoFiles( nullptr )->all();
     ASSERT_EQ( 2u, videos.size() );
 
+    auto cachedMrl = utils::file::toMrl( T->ml->cachePath() + "media.mkv" );
+    ASSERT_TRUE( m1->cache( cachedMrl, IFile::CacheType::Manual, 1 ) );
+
     ASSERT_TRUE( m1->isDiscoveredMedia() );
     auto res = m1->convertToExternal();
     ASSERT_TRUE( res );
@@ -1719,6 +1722,7 @@ static void ConvertToExternal( Tests* T )
     m1 = T->ml->media( m1->id() );
     ASSERT_TRUE( m1->isExternalMedia() );
     ASSERT_EQ( 0, m1->deviceId() );
+    ASSERT_EQ( cachedMrl, m1->mainFile()->mrl() );
 
     auto files = m1->files();
     for ( const auto& f : files )

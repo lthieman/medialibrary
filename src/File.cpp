@@ -303,6 +303,8 @@ bool File::update( const fs::IFile& fileFs, int64_t folderId, bool isRemovable )
 
 bool File::convertToExternal()
 {
+    if ( m_type == Type::Cache )
+        return true;
     const std::string req = "UPDATE " + Table::Name + " SET "
         "mrl = ?, folder_id = NULL, is_removable = 0, is_external = 1 WHERE id_file = ?";
     return sqlite::Tools::executeUpdate( m_ml->getConn(), req, mrl(), m_id );
