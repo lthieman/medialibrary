@@ -147,7 +147,9 @@ Connection::Handle Connection::handle()
     m_conns.emplace( compat::this_thread::get_id(), std::move( dbConn ) );
     sqlite3_update_hook( dbConnection, &updateHook, this );
     sqlite3_create_collation_v2( dbConnection, "FILENAME", SQLITE_UTF8, this,
-                                 &collateFilename, nullptr );
+                                 &collateNatural, nullptr );
+    sqlite3_create_collation_v2( dbConnection, "UTF8_NATURAL", SQLITE_UTF8, this,
+                                 &collateNatural, nullptr );
 #if !defined(_WIN32) || defined(__clang__)
     /*
      * Thread local object with destructors don't behave properly when built
@@ -497,8 +499,8 @@ private:
 
 }
 
-int Connection::collateFilename( void*, int lhsSize, const void* lhs,
-                                 int rhsSize, const void* rhs )
+int Connection::collateNatural( void*, int lhsSize, const void* lhs,
+                                int rhsSize, const void* rhs )
 {
     return FoldedString::compare( lhsSize, lhs, rhsSize, rhs );
 }

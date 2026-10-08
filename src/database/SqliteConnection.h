@@ -310,8 +310,8 @@ private:
 
 protected:
     /* This is protected in order to be accessible from test code */
-    static int collateFilename( void* data, int lhsSize, const void* lhs,
-                                int rhsSize, const void* rhs );
+    static int collateNatural( void* data, int lhsSize, const void* lhs,
+                               int rhsSize, const void* rhs );
 private:
     struct ThreadSpecificConnection
     {

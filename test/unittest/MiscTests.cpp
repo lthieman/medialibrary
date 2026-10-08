@@ -53,7 +53,7 @@ namespace
     public:
         static int testCollate( const char* str1, const char* str2 )
         {
-            return sqlite::Connection::collateFilename( nullptr,
+            return sqlite::Connection::collateNatural( nullptr,
                         strlen( str1 ), str1, strlen( str2 ), str2 );
         }
     };
