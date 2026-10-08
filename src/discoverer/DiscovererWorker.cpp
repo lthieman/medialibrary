@@ -213,8 +213,9 @@ bool DiscovererWorker::filter( const DiscovererWorker::Task& newTask )
                     if ( (*it).type == Task::Type::AddRoot ||
                          (*it).type == Task::Type::Reload )
                     {
+                        if ( (*it).type == Task::Type::AddRoot )
+                            filterOut = true;
                         it = m_tasks.erase( it );
-                        filterOut = true;
                         continue;
                     }
                     if ( (*it).type == Task::Type::Remove )
