@@ -1034,6 +1034,7 @@ cache_worker_tests = [
   'SignalBusyOnStart',
   'RetryCancelledPass',
   'RetryTimedOutEpisode',
+  'CacheEpisodeLinkedDuringPass',
   'KeepCachedFilesOnStart',
   'CacheFolderFromConfig',
 ]

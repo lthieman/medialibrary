@@ -34,6 +34,7 @@
 #include "compat/ConditionVariable.h"
 
 #include <fstream>
+#include <functional>
 #include <unordered_map>
 
 class CacherMock : public ICacher
@@ -42,6 +43,9 @@ public:
     virtual CacheStatus cache( const std::string& inputMrl,
                                const std::string& outputPath ) override
     {
+        auto onCache = takeOnCache();
+        if ( onCache != nullptr )
+            onCache();
         auto status = statusForMrl( inputMrl );
         if ( status == CacheStatus::Success )
         {
@@ -61,6 +65,12 @@ public:
         m_statuses[mrl] = status;
     }
 
+    void setOnCache( std::function<void()> onCache )
+    {
+        std::lock_guard<compat::Mutex> lock{ m_lock };
+        m_onCache = std::move( onCache );
+    }
+
 private:
     CacheStatus statusForMrl( const std::string& mrl )
     {
@@ -71,9 +81,18 @@ private:
         return it->second;
     }
 
+    std::function<void()> takeOnCache()
+    {
+        std::lock_guard<compat::Mutex> lock{ m_lock };
+        std::function<void()> onCache;
+        std::swap( onCache, m_onCache );
+        return onCache;
+    }
+
 private:
     compat::Mutex m_lock;
     std::unordered_map<std::string, CacheStatus> m_statuses;
+    std::function<void()> m_onCache;
 };
 
 class CacheWorkerCallback : public mock::NoopCallback
@@ -243,6 +262,29 @@ static void RetryTimedOutEpisode( CacheWorkerTests* T )
     ASSERT_TRUE( isCached( T, *older ) );
 }
 
+static void CacheEpisodeLinkedDuringPass( CacheWorkerTests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub",
+                                   "artwork", 0 );
+    ASSERT_NON_NULL( s );
+
+    auto older = addEpisode( T, *s, "https://pod.ca/st/older.mp3", 1 );
+    std::shared_ptr<Media> linked;
+    T->cacher->setOnCache( [T, &s, &linked]() {
+        linked = addEpisode( T, *s, "https://pod.ca/st/linked.mp3", 2 );
+    } );
+    runCachePass( T );
+
+    ASSERT_TRUE( isCached( T, *older ) );
+    ASSERT_NON_NULL( linked );
+    ASSERT_FALSE( isCached( T, *linked ) );
+
+    runCachePass( T );
+
+    ASSERT_TRUE( isCached( T, *linked ) );
+    ASSERT_TRUE( isCached( T, *older ) );
+}
+
 static void KeepCachedFilesOnStart( CacheWorkerTests* T )
 {
     auto cached = std::static_pointer_cast<Media>(
@@ -280,6 +322,7 @@ int main( int ac, char** av )
     ADD_TEST( SignalBusyOnStart );
     ADD_TEST( RetryCancelledPass );
     ADD_TEST( RetryTimedOutEpisode );
+    ADD_TEST( CacheEpisodeLinkedDuringPass );
     ADD_TEST( KeepCachedFilesOnStart );
     ADD_TEST( CacheFolderFromConfig );
 
