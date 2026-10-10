@@ -812,7 +812,7 @@ bool Media::requestThumbnail( ThumbnailSizeType sizeType, uint32_t desiredWidth,
                               uint32_t desiredHeight, float position )
 {
     auto t = thumbnail( sizeType );
-    if ( t != nullptr && t->isRemote() == true )
+    if ( m_nbSubscriptions > 0 || ( t != nullptr && t->isRemote() == true ) )
         return m_ml->artworkFetcher()->requestMediaThumbnail( shared_from_this(),
                                                               sizeType );
     auto thumbnailer = m_ml->thumbnailer();
