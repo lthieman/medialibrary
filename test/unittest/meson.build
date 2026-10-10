@@ -1042,3 +1042,20 @@ cache_worker_tests = [
 foreach t : cache_worker_tests
   test('CacheWorker.' + t, cache_worker_test_exe, args: t, suite: ['unittest', 'CacheWorker'])
 endforeach
+
+artwork_fetcher_test_exe = executable('artwork_fetcher_tests', 'ArtworkFetcherTests.cpp',
+  objects: common_test_objs,
+  link_with: [medialib],
+  include_directories: [includes, test_include_dir],
+  dependencies: [sqlite3_dep, threads_dep],
+  build_by_default: false,
+)
+
+artwork_fetcher_tests = [
+  'KeepSharedEpisodeArtwork',
+  'NoGeneratedEpisodeThumbnail',
+]
+
+foreach t : artwork_fetcher_tests
+  test('ArtworkFetcher.' + t, artwork_fetcher_test_exe, args: t, suite: ['unittest', 'ArtworkFetcher'])
+endforeach
