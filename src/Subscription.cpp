@@ -457,11 +457,32 @@ std::vector<std::shared_ptr<Media>> Subscription::uncachedMedia( bool autoOnly )
     return Media::fetchAll<Media>( m_ml, req, m_id, IFile::Type::Cache );
 }
 
-bool Subscription::markCacheAsHandled()
+std::vector<std::shared_ptr<Media>> Subscription::prepareAutomaticCache()
 {
-    const std::string req = "UPDATE " + MediaRelationTable::Name +
-            " SET auto_cache_handled = 1 WHERE subscription_id = ?";
-    return sqlite::Tools::executeUpdate( m_ml->getConn(), req, m_id );
+    static const std::string handledReq = "UPDATE " + MediaRelationTable::Name +
+            " SET auto_cache_handled = 1 WHERE subscription_id = ?"
+            " AND auto_cache_handled = 0";
+    static const std::string pendingReq = "UPDATE " + MediaRelationTable::Name +
+            " SET auto_cache_handled = 0 WHERE subscription_id = ? AND media_id = ?";
+    auto t = m_ml->getConn()->newTransaction();
+    auto pending = uncachedMedia( true );
+    if ( sqlite::Tools::executeUpdate( m_ml->getConn(), handledReq, m_id ) == false )
+        return {};
+    for ( const auto& m : pending )
+    {
+        if ( sqlite::Tools::executeUpdate( m_ml->getConn(), pendingReq,
+                                           m_id, m->id() ) == false )
+            return {};
+    }
+    t->commit();
+    return pending;
+}
+
+bool Subscription::markCacheAsHandled( const Media& m )
+{
+    static const std::string req = "UPDATE " + MediaRelationTable::Name +
+            " SET auto_cache_handled = 1 WHERE subscription_id = ? AND media_id = ?";
+    return sqlite::Tools::executeUpdate( m_ml->getConn(), req, m_id, m.id() );
 }
 
 bool Subscription::addMedia( Media& m )

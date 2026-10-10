@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright © 2022 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright © 2022-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -300,8 +300,7 @@ void CacheWorker::doSubscriptionCache()
     auto subscriptions = Subscription::fetchAll( m_ml );
     for ( auto& s : subscriptions )
     {
-        auto uncachedMedia = s->uncachedMedia( true );
-        auto handled = true;
+        auto uncachedMedia = s->prepareAutomaticCache();
         auto cancelled = false;
 
         if ( uncachedMedia.empty() == false )
@@ -314,16 +313,14 @@ void CacheWorker::doSubscriptionCache()
                     cancelled = true;
                     break;
                 }
-                if ( status == CacheStatus::Timeout )
-                    handled = false;
+                if ( status != CacheStatus::Timeout )
+                    s->markCacheAsHandled( *m );
             }
             if ( cb != nullptr )
                 cb->onSubscriptionCacheUpdated( s->id() );
         }
         if ( cancelled == true )
             return;
-        if ( handled == true )
-            s->markCacheAsHandled();
     }
 }
 

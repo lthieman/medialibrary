@@ -183,14 +183,16 @@ public:
      */
     std::vector<std::shared_ptr<Media>> uncachedMedia(bool autoOnly) const;
     /**
-     * @brief markCacheAsHandled Will mark all the media belonging to a subscription
-     * as handed by the automatic cache pass.
-     * @return true in case of success, false otherwise
+     * @brief prepareAutomaticCache Will mark all the media belonging to a
+     * subscription as handled by the automatic cache pass, except the returned
+     * ones.
+     * @return The media the automatic cache pass is about to cache
      *
      * Once a media has been marked as handled by the automatic caching, it won't
      * be considered for automatic caching anymore.
      */
-    bool markCacheAsHandled();
+    std::vector<std::shared_ptr<Media>> prepareAutomaticCache();
+    bool markCacheAsHandled( const Media& m );
 
     std::shared_ptr<Subscription> addChildSubscription( std::string name, std::string artworkMRL );
 
