@@ -869,6 +869,85 @@ static void RefreshUpdatesEpisodeMetadata( Tests* T )
     ASSERT_EQ( "user title", m->title() );
 }
 
+static void RefreshRepublishedEpisode( Tests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub", "artwork", 0 );
+    ASSERT_NON_NULL( s );
+    ASSERT_TRUE( s->setMaxCachedMedia( 3 ) );
+    auto f = File::createFromSubscription( T->ml.get(), "https://pod.ca/st/feed.xml", s->id() );
+    ASSERT_NON_NULL( f );
+
+    auto rerun = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/rerun.mp3", -1 ) );
+    ASSERT_NON_NULL( rerun );
+    auto unchanged = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/unchanged.mp3", -1 ) );
+    ASSERT_NON_NULL( unchanged );
+    auto backdated = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/backdated.mp3", -1 ) );
+    ASSERT_NON_NULL( backdated );
+
+    ASSERT_TRUE( rerun->setReleaseDate( 1789663200 ) );
+    ASSERT_TRUE( unchanged->setReleaseDate( 1791996000 ) );
+    ASSERT_TRUE( backdated->setReleaseDate( 1792168800 ) );
+
+    ASSERT_TRUE( s->addMedia( *rerun ) );
+    ASSERT_TRUE( s->addMedia( *unchanged ) );
+    ASSERT_TRUE( s->addMedia( *backdated ) );
+    ASSERT_TRUE( s->markCacheAsHandled( *rerun ) );
+    ASSERT_TRUE( s->markCacheAsHandled( *unchanged ) );
+    ASSERT_TRUE( s->markCacheAsHandled( *backdated ) );
+    ASSERT_TRUE( rerun->cache( utils::file::toMrl( T->ml->cachePath() + "rerun.mp3" ),
+                               IFile::CacheType::Automatic, 1 ) );
+    ASSERT_TRUE( unchanged->cache( utils::file::toMrl( T->ml->cachePath() + "unchanged.mp3" ),
+                                   IFile::CacheType::Automatic, 1 ) );
+    ASSERT_EQ( 0u, s->uncachedMedia( true ).size() );
+    ASSERT_TRUE( rerun->markAsPlayed() );
+    ASSERT_TRUE( unchanged->markAsPlayed() );
+
+    auto task = parser::Task::createRefreshTask( T->ml.get(), f );
+    ASSERT_NON_NULL( task );
+    auto& rerunItem = task->createLinkedItem( "https://pod.ca/st/rerun.mp3",
+                                              IFile::Type::Main, 0 );
+    rerunItem.setMeta( parser::IItem::Metadata::Date, "Sun, 18 Oct 2026 18:40:00 +0200" );
+    rerunItem.setDuration( 1800000 );
+    auto& unchangedItem = task->createLinkedItem( "https://pod.ca/st/unchanged.mp3",
+                                                  IFile::Type::Main, 1 );
+    unchangedItem.setMeta( parser::IItem::Metadata::Date, "Wed, 14 Oct 2026 18:40:00 +0200" );
+    unchangedItem.setDuration( 1800000 );
+    auto& backdatedItem = task->createLinkedItem( "https://pod.ca/st/backdated.mp3",
+                                                  IFile::Type::Main, 2 );
+    backdatedItem.setMeta( parser::IItem::Metadata::Date, "Thu, 15 Oct 2026 18:40:00 +0200" );
+
+    MetadataAnalyzerTester analyzer;
+    ASSERT_TRUE( analyzer.initialize( T->ml.get() ) );
+    ASSERT_EQ( parser::Status::Completed, analyzer.run( *task ) );
+
+    auto m = T->ml->media( rerun->id() );
+    ASSERT_NON_NULL( m );
+    ASSERT_EQ( 1792341600, m->releaseDate() );
+    ASSERT_EQ( 1800000, m->duration() );
+    ASSERT_EQ( 0u, m->playCount() );
+    ASSERT_EQ( 0, m->lastPlayedDate() );
+    ASSERT_FALSE( m->isCached() );
+    m = T->ml->media( unchanged->id() );
+    ASSERT_NON_NULL( m );
+    ASSERT_EQ( 1791996000, m->releaseDate() );
+    ASSERT_EQ( -1, m->duration() );
+    ASSERT_EQ( 1u, m->playCount() );
+    ASSERT_TRUE( m->isCached() );
+    m = T->ml->media( backdated->id() );
+    ASSERT_NON_NULL( m );
+    ASSERT_EQ( 1792168800, m->releaseDate() );
+
+    s = Subscription::fetch( T->ml.get(), s->id() );
+    ASSERT_NON_NULL( s );
+    ASSERT_EQ( 2u, s->nbUnplayedMedia() );
+    auto uncached = s->uncachedMedia( true );
+    ASSERT_EQ( 1u, uncached.size() );
+    ASSERT_EQ( rerun->id(), uncached[0]->id() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS( Subscription )
@@ -896,6 +975,7 @@ int main( int ac, char** av )
     ADD_TEST( RefreshKeepsEpisodes );
     ADD_TEST( RefreshOnlyLinksNewEpisodes );
     ADD_TEST( RefreshUpdatesEpisodeMetadata );
+    ADD_TEST( RefreshRepublishedEpisode );
 
     END_TESTS
 }

@@ -780,6 +780,7 @@ removal_notifier_tests = [
   'Flush',
   'ModifyPlaylists',
   'SubscriptionNewMedia',
+  'SubscriptionRepublishedMedia',
 ]
 
 foreach t : removal_notifier_tests
@@ -970,6 +971,7 @@ subscription_tests = [
   'RefreshKeepsEpisodes',
   'RefreshOnlyLinksNewEpisodes',
   'RefreshUpdatesEpisodeMetadata',
+  'RefreshRepublishedEpisode',
 ]
 
 foreach t : subscription_tests

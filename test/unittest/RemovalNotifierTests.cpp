@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -33,6 +33,18 @@
 #include "common/NoopCallback.h"
 #include "utils/ModificationsNotifier.h"
 #include "compat/Mutex.h"
+#include "parser/Task.h"
+#include "metadata_services/MetadataParser.h"
+
+namespace
+{
+class MetadataAnalyzerTester : public parser::MetadataAnalyzer
+{
+public:
+    using parser::MetadataAnalyzer::initialize;
+    using parser::MetadataAnalyzer::run;
+};
+}
 
 class MockCallback : public mock::NoopCallback
 {
@@ -259,6 +271,39 @@ static void SubscriptionNewMedia( RemovalNotifierTests* T )
     ASSERT_TRUE( subscriptions.count( s->id() ) );
 }
 
+static void SubscriptionRepublishedMedia( RemovalNotifierTests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub",
+                                   "artwork", 0 );
+    ASSERT_NON_NULL( s );
+    auto f = File::createFromSubscription( T->ml.get(), "https://pod.ca/st/feed.xml", s->id() );
+    ASSERT_NON_NULL( f );
+    auto m = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/rerun.mp3", -1 ) );
+    ASSERT_NON_NULL( m );
+    ASSERT_TRUE( m->setReleaseDate( 1789663200 ) );
+    ASSERT_TRUE( s->addMedia( *m ) );
+
+    auto task = parser::Task::createRefreshTask( T->ml.get(), f );
+    ASSERT_NON_NULL( task );
+    auto& item = task->createLinkedItem( "https://pod.ca/st/rerun.mp3", IFile::Type::Main, 0 );
+    item.setMeta( parser::IItem::Metadata::Date, "Thu, 17 Sep 2026 18:40:00 +0200" );
+
+    MetadataAnalyzerTester analyzer;
+    ASSERT_TRUE( analyzer.initialize( T->ml.get() ) );
+    ASSERT_EQ( parser::Status::Completed, analyzer.run( *task ) );
+    T->ml->getNotifier()->flush();
+    ASSERT_EQ( 0u, T->cbMock->getSubscriptionsWithNewMedia().size() );
+
+    item.setMeta( parser::IItem::Metadata::Date, "Sun, 18 Oct 2026 18:40:00 +0200" );
+    ASSERT_EQ( parser::Status::Completed, analyzer.run( *task ) );
+    T->ml->getNotifier()->flush();
+
+    auto subscriptions = T->cbMock->getSubscriptionsWithNewMedia();
+    ASSERT_EQ( 1u, subscriptions.size() );
+    ASSERT_TRUE( subscriptions.count( s->id() ) );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( RemovalNotifierTests );
@@ -269,6 +314,7 @@ int main( int ac, char** av )
 
     ADD_TEST( ModifyPlaylists );
     ADD_TEST( SubscriptionNewMedia );
+    ADD_TEST( SubscriptionRepublishedMedia );
 
     END_TESTS
 }
