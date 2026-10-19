@@ -666,7 +666,18 @@ int64_t MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t sub
     }
     auto mediaId = file->mediaId();
     if ( linkedMediaIds.count( mediaId ) != 0 )
+    {
+        auto media = Media::fetch( m_ml, mediaId );
+        if ( media == nullptr )
+            return mediaId;
+        if ( title.empty() == false )
+            media->setTitle( std::move( title ), false );
+        auto desc = item.meta( IItem::Metadata::Description );
+        if ( desc.empty() == false )
+            media->setDescription( std::move( desc ) );
+        t->commit();
         return mediaId;
+    }
     try
     {
         auto task = Task::createLinkTask( m_ml, std::move( mrl ), subscriptionId,
