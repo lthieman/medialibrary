@@ -110,9 +110,11 @@ protected:
     Status parseSubscription( IItem& item ) const;
     int64_t addSubscriptionElement( const IItem& item, int64_t subscriptionId,
                                     std::string mrl, std::string title,
-                                    const std::unordered_set<int64_t>& linkedMediaIds ) const;
+                                    const std::unordered_set<int64_t>& linkedMediaIds,
+                                    bool& republished ) const;
 
 private:
+    static time_t toDate( const IItem& item );
     static int toInt( const IItem& item, IItem::Metadata meta );
     IMedia::Type guessMediaType( const IItem &item ) const;
 

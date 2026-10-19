@@ -485,6 +485,14 @@ bool Subscription::markCacheAsHandled( const Media& m )
     return sqlite::Tools::executeUpdate( m_ml->getConn(), req, m_id, m.id() );
 }
 
+bool Subscription::markCacheAsUnhandled( MediaLibraryPtr ml, int64_t subscriptionId,
+                                         int64_t mediaId )
+{
+    static const std::string req = "UPDATE " + MediaRelationTable::Name +
+            " SET auto_cache_handled = 0 WHERE subscription_id = ? AND media_id = ?";
+    return sqlite::Tools::executeUpdate( ml->getConn(), req, subscriptionId, mediaId );
+}
+
 bool Subscription::addMedia( Media& m )
 {
     if ( addMedia( m_ml, m_id, m.id() ) == false )

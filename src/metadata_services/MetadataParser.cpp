@@ -104,6 +104,20 @@ bool MetadataAnalyzer::initialize( IMediaLibrary* ml )
     return cacheUnknownArtist() && cacheUnknownShow();
 }
 
+time_t MetadataAnalyzer::toDate( const IItem& item )
+{
+    auto date = item.meta( IItem::Metadata::Date );
+    if ( date.empty() == true )
+        return 0;
+    struct tm tm;
+    if ( utils::date::fromStr( date, &tm ) == false )
+        return 0;
+    auto ts = utils::date::mktime( &tm );
+    if ( ts == static_cast<time_t>( -1 ) )
+        return 0;
+    return ts;
+}
+
 int MetadataAnalyzer::toInt( const IItem& item, IItem::Metadata meta )
 {
     auto str = item.meta( meta );
@@ -570,6 +584,7 @@ Status MetadataAnalyzer::parseSubscription( IItem& item ) const
     }
     auto linkedMediaIds = subscription->mediaIds();
     std::unordered_set<int64_t> mediaIds;
+    auto republished = false;
     for ( auto i = 0u; i < item.nbLinkedItems(); ++i )
     {
         if ( m_stopped.load() == true )
@@ -577,20 +592,33 @@ Status MetadataAnalyzer::parseSubscription( IItem& item ) const
         const auto& subItem = item.linkedItem( i );
         auto mediaId = addSubscriptionElement( subItem, subscription->id(), subItem.mrl(),
                                                subItem.meta( IItem::Metadata::Title ),
-                                               linkedMediaIds );
+                                               linkedMediaIds, republished );
         if ( mediaId != 0 )
             mediaIds.insert( mediaId );
     }
     if ( item.isRefresh() == true && mediaIds.empty() == false )
         subscription->removeStaleMedia( mediaIds );
+    if ( republished == true && m_notifier != nullptr )
+    {
+        auto notify = subscription->newMediaNotification() > 0;
+        if ( subscription->newMediaNotification() < 0 )
+        {
+            auto service = m_ml->service( subscription->service() );
+            notify = service != nullptr && service->isNewMediaNotificationEnabled();
+        }
+        if ( notify == true )
+            m_notifier->notifySubscriptionNewMedia( subscription->id() );
+    }
     return Status::Success;
 }
 
 int64_t MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t subscriptionId,
                                                   std::string mrl, std::string title,
-                                                  const std::unordered_set<int64_t>& linkedMediaIds ) const
+                                                  const std::unordered_set<int64_t>& linkedMediaIds,
+                                                  bool& republished ) const
 {
     auto t = m_ml->getConn()->newTransaction();
+    auto releaseDate = toDate( item );
     auto file = File::fromExternalMrl( m_ml, mrl );
     if ( file == nullptr )
     {
@@ -624,17 +652,8 @@ int64_t MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t sub
             if ( media->setSubscriptionEpisode( std::move( subscriptionEpisode ) ) == false )
                 return 0;
         }
-        auto date = item.meta( IItem::Metadata::Date );
-        if ( date.empty() == false )
-        {
-            struct tm tm;
-            if ( utils::date::fromStr( date, &tm ) == true )
-            {
-                auto ts = utils::date::mktime( &tm );
-                if ( ts != static_cast<time_t>( -1 ) )
-                    media->setReleaseDate( ts );
-            }
-        }
+        if ( releaseDate != 0 )
+            media->setReleaseDate( releaseDate );
         auto artworkMrl = item.meta( IItem::Metadata::ArtworkUrl );
         if ( artworkMrl.empty() == false )
         {
@@ -675,6 +694,21 @@ int64_t MetadataAnalyzer::addSubscriptionElement( const IItem& item, int64_t sub
         auto desc = item.meta( IItem::Metadata::Description );
         if ( desc.empty() == false )
             media->setDescription( std::move( desc ) );
+        if ( releaseDate > media->releaseDate() )
+        {
+            if ( media->setReleaseDate( releaseDate ) == false ||
+                 media->removeFromHistory() == false )
+                return mediaId;
+            if ( item.duration() > 0 &&
+                 media->setDuration( item.duration() ) == false )
+                return mediaId;
+            if ( media->isCached() == true && media->removeCached() == false )
+                return mediaId;
+            if ( Subscription::markCacheAsUnhandled( m_ml, subscriptionId,
+                                                     mediaId ) == false )
+                return mediaId;
+            republished = true;
+        }
         t->commit();
         return mediaId;
     }

@@ -209,6 +209,8 @@ public:
     static std::string indexName( Indexes index, uint32_t dbModel );
     static bool checkDbModel( MediaLibraryPtr ml );
     static bool addMedia( MediaLibraryPtr ml, int64_t collectionId, int64_t mediaId );
+    static bool markCacheAsUnhandled( MediaLibraryPtr ml, int64_t subscriptionId,
+                                      int64_t mediaId );
 
     static std::shared_ptr<Subscription> create( MediaLibraryPtr ml, IService::Type service,
                                                  std::string name, std::string artworkMRL,
