@@ -825,6 +825,50 @@ static void RefreshOnlyLinksNewEpisodes( Tests* T )
     ASSERT_EQ( "https://pod.ca/st/new.mp3", linkedMrls[0] );
 }
 
+static void RefreshUpdatesEpisodeMetadata( Tests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub", "artwork", 0 );
+    ASSERT_NON_NULL( s );
+    auto f = File::createFromSubscription( T->ml.get(), "https://pod.ca/st/feed.xml", s->id() );
+    ASSERT_NON_NULL( f );
+
+    auto episode = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/episode.mp3", -1 ) );
+    ASSERT_NON_NULL( episode );
+    ASSERT_TRUE( episode->setTitle( "old title", false ) );
+    ASSERT_TRUE( episode->setDescription( "old description" ) );
+    ASSERT_TRUE( s->addMedia( *episode ) );
+
+    auto renamed = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/renamed.mp3", -1 ) );
+    ASSERT_NON_NULL( renamed );
+    ASSERT_TRUE( renamed->setTitle( "user title", true ) );
+    ASSERT_TRUE( s->addMedia( *renamed ) );
+
+    auto task = parser::Task::createRefreshTask( T->ml.get(), f );
+    ASSERT_NON_NULL( task );
+    auto& episodeItem = task->createLinkedItem( "https://pod.ca/st/episode.mp3",
+                                                IFile::Type::Main, 0 );
+    episodeItem.setMeta( parser::IItem::Metadata::Title, "new title" );
+    episodeItem.setMeta( parser::IItem::Metadata::Description, "new description" );
+    auto& renamedItem = task->createLinkedItem( "https://pod.ca/st/renamed.mp3",
+                                                IFile::Type::Main, 1 );
+    renamedItem.setMeta( parser::IItem::Metadata::Title, "feed title" );
+
+    MetadataAnalyzerTester analyzer;
+    ASSERT_TRUE( analyzer.initialize( T->ml.get() ) );
+    ASSERT_EQ( parser::Status::Completed, analyzer.run( *task ) );
+
+    auto m = T->ml->media( episode->id() );
+    ASSERT_NON_NULL( m );
+    ASSERT_EQ( "new title", m->title() );
+    ASSERT_EQ( "new description", m->description() );
+
+    m = T->ml->media( renamed->id() );
+    ASSERT_NON_NULL( m );
+    ASSERT_EQ( "user title", m->title() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS( Subscription )
@@ -851,6 +895,7 @@ int main( int ac, char** av )
     ADD_TEST( RefreshStaleTask );
     ADD_TEST( RefreshKeepsEpisodes );
     ADD_TEST( RefreshOnlyLinksNewEpisodes );
+    ADD_TEST( RefreshUpdatesEpisodeMetadata );
 
     END_TESTS
 }

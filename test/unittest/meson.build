@@ -969,6 +969,7 @@ subscription_tests = [
   'RefreshStaleTask',
   'RefreshKeepsEpisodes',
   'RefreshOnlyLinksNewEpisodes',
+  'RefreshUpdatesEpisodeMetadata',
 ]
 
 foreach t : subscription_tests
