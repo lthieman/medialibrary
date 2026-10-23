@@ -1,5 +1,9 @@
 #define PROJECT_VERSION "@PROJECT_VERSION@"
 
+#mesondefine PROJECT_VERSION_MAJOR
+#mesondefine PROJECT_VERSION_MINOR
+#mesondefine PROJECT_VERSION_MICRO
+
 #mesondefine _FILE_OFFSET_BITS
 
 #ifndef _WIN32_WINNT

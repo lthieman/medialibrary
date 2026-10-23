@@ -24,6 +24,12 @@ medialib_major_version = ver_arr[0]
 medialib_minor_version = ver_arr[1]
 medialib_micro_version = ver_arr[2]
 
+cdata = configuration_data()
+
+cdata.set('PROJECT_VERSION_MAJOR', medialib_major_version)
+cdata.set('PROJECT_VERSION_MINOR', medialib_minor_version)
+cdata.set('PROJECT_VERSION_MICRO', medialib_micro_version)
+
 cxx = meson.get_compiler('cpp')
 
 if get_option('b_sanitize') == 'thread'
@@ -34,7 +40,6 @@ if get_option('b_sanitize') == 'thread'
   add_project_link_arguments('-stdlib=libc++', language: 'cpp')
 endif
 
-cdata = configuration_data()
 
 cdata.set('PROJECT_VERSION', meson.project_version())
 cdata.set('_FILE_OFFSET_BITS', 64)
