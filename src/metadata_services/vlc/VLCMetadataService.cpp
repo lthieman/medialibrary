@@ -126,7 +126,6 @@ Step VLCMetadataService::targetedStep() const
 
 void VLCMetadataService::stop()
 {
-    std::lock_guard<compat::Mutex> lock{ m_mutex };
     m_parser.cancelAll();
 }
 
