@@ -1059,6 +1059,7 @@ artwork_fetcher_test_exe = executable('artwork_fetcher_tests', 'ArtworkFetcherTe
 artwork_fetcher_tests = [
   'KeepSharedEpisodeArtwork',
   'NoGeneratedEpisodeThumbnail',
+  'DeletedEpisode',
 ]
 
 foreach t : artwork_fetcher_tests

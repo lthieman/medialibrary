@@ -111,9 +111,13 @@ void ArtworkFetcher::run()
             auto cb = m_ml->getCb();
             if ( t.isMediaTask() == true )
             {
-                auto res = fetchMediaThumbnail( *t.media, t.sizeType );
+                /* A stale media can trigger a redundant download whose failure deletes the
+                 * shared artwork. */
+                auto media = Media::fetch( m_ml, t.media->id() );
+                auto res = media != nullptr && fetchMediaThumbnail( *media, t.sizeType );
                 if ( cb != nullptr )
-                    cb->onMediaThumbnailReady( t.media, t.sizeType, res );
+                    cb->onMediaThumbnailReady( media != nullptr ? media : t.media,
+                                               t.sizeType, res );
             }
             else
             {

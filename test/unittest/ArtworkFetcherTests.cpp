@@ -134,10 +134,22 @@ static void KeepSharedEpisodeArtwork( ArtworkFetcherTests* T )
     ASSERT_TRUE( first->setThumbnail( artwork ) );
     ASSERT_TRUE( second->setThumbnail( artwork ) );
 
+    first = std::static_pointer_cast<Media>( T->ml->media( first->id() ) );
+    second = std::static_pointer_cast<Media>( T->ml->media( second->id() ) );
+    ASSERT_TRUE( first->thumbnail( ThumbnailSizeType::Thumbnail )->isRemote() );
+    ASSERT_TRUE( second->thumbnail( ThumbnailSizeType::Thumbnail )->isRemote() );
     requestThumbnail( T, *first, true );
 
-    second = std::static_pointer_cast<Media>( T->ml->media( second->id() ) );
-    requestThumbnail( T, *second, true );
+    auto downloaded = T->ml->media( first->id() );
+    auto path = utils::url::toLocalPath( downloaded->thumbnailMrl( ThumbnailSizeType::Thumbnail ) );
+    ASSERT_TRUE( std::ifstream{ path }.good() );
+    T->cacher->fail = true;
+    auto notified = requestThumbnail( T, *second, true );
+    ASSERT_EQ( ThumbnailStatus::Available,
+               notified->thumbnailStatus( ThumbnailSizeType::Thumbnail ) );
+    ASSERT_EQ( downloaded->thumbnailMrl( ThumbnailSizeType::Thumbnail ),
+               notified->thumbnailMrl( ThumbnailSizeType::Thumbnail ) );
+    ASSERT_TRUE( std::ifstream{ path }.good() );
 
     first = std::static_pointer_cast<Media>( T->ml->media( first->id() ) );
     second = std::static_pointer_cast<Media>( T->ml->media( second->id() ) );
@@ -163,12 +175,25 @@ static void NoGeneratedEpisodeThumbnail( ArtworkFetcherTests* T )
                episode->thumbnailStatus( ThumbnailSizeType::Thumbnail ) );
 }
 
+static void DeletedEpisode( ArtworkFetcherTests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub",
+                                   "artwork", 0 );
+    ASSERT_NON_NULL( s );
+    auto episode = addEpisode( T, *s, "https://pod.ca/st/episode.mp3" );
+    ASSERT_TRUE( Media::destroy( T->ml.get(), episode->id() ) );
+
+    auto notified = requestThumbnail( T, *episode, false );
+    ASSERT_EQ( episode, notified );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( ArtworkFetcherTests );
 
     ADD_TEST( KeepSharedEpisodeArtwork );
     ADD_TEST( NoGeneratedEpisodeThumbnail );
+    ADD_TEST( DeletedEpisode );
 
     END_TESTS
 }
