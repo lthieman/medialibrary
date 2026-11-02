@@ -98,6 +98,19 @@ private:
 class CacheWorkerCallback : public mock::NoopCallback
 {
 public:
+    virtual void onMediaCacheCompleted( int64_t, CacheOperation,
+                                        CacheStatus status ) override
+    {
+        std::lock_guard<compat::Mutex> lock{ m_lock };
+        m_cacheStatus = status;
+    }
+
+    CacheStatus cacheStatus()
+    {
+        std::lock_guard<compat::Mutex> lock{ m_lock };
+        return m_cacheStatus;
+    }
+
     virtual void onCacheIdleChanged( bool idle ) override
     {
         std::lock_guard<compat::Mutex> lock{ m_lock };
@@ -129,6 +142,7 @@ private:
     compat::Mutex m_lock;
     compat::ConditionVariable m_cond;
     std::vector<bool> m_idleChanges;
+    CacheStatus m_cacheStatus = CacheStatus::Failed;
 };
 
 struct CacheWorkerTests : public UnitTests<CacheWorkerCallback>
@@ -315,6 +329,30 @@ static void KeepCachedFilesOnStart( CacheWorkerTests* T )
     ASSERT_FALSE( fileExists( stalePath ) );
 }
 
+static void KeepCacheOnRepeatedRequest( CacheWorkerTests* T )
+{
+    const std::string mrl = "https://pod.ca/st/manual.mp3";
+    auto first = T->ml->addExternalMedia( mrl, -1 );
+    ASSERT_NON_NULL( first );
+    auto stale = T->ml->media( first->id() );
+    auto file = std::static_pointer_cast<File>( stale->mainFile() );
+    ASSERT_NON_NULL( file );
+    auto path = T->ml->cachePath() + file->cachedFileName();
+
+    ASSERT_TRUE( T->ml->cacheMedia( first ) );
+    ASSERT_TRUE( T->cbMock->waitForIdle() );
+    ASSERT_EQ( CacheStatus::Success, T->cbMock->cacheStatus() );
+    ASSERT_TRUE( fileExists( path ) );
+
+    T->cacher->setStatus( mrl, CacheStatus::Failed );
+    T->cbMock->resetIdleChanges();
+    ASSERT_TRUE( T->ml->cacheMedia( stale ) );
+    ASSERT_TRUE( T->cbMock->waitForIdle() );
+    ASSERT_EQ( CacheStatus::AlreadyCached, T->cbMock->cacheStatus() );
+    ASSERT_TRUE( T->ml->media( first->id() )->isCached() );
+    ASSERT_TRUE( fileExists( path ) );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( CacheWorkerTests );
@@ -324,6 +362,7 @@ int main( int ac, char** av )
     ADD_TEST( RetryTimedOutEpisode );
     ADD_TEST( CacheEpisodeLinkedDuringPass );
     ADD_TEST( KeepCachedFilesOnStart );
+    ADD_TEST( KeepCacheOnRepeatedRequest );
     ADD_TEST( CacheFolderFromConfig );
 
     END_TESTS

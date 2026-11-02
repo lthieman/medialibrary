@@ -236,6 +236,11 @@ void CacheWorker::run()
 CacheStatus CacheWorker::doCache( std::shared_ptr<Media> m, Subscription* s,
                                   IFile::CacheType cacheType )
 {
+    /* A stale media can trigger a redundant download whose failure deletes the
+     * cached file. */
+    m = Media::fetch( m_ml, m->id() );
+    if ( m == nullptr )
+        return CacheStatus::Failed;
     auto f = std::static_pointer_cast<File>( m->mainFile() );
     if ( f == nullptr )
     {

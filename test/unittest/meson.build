@@ -1040,6 +1040,7 @@ cache_worker_tests = [
   'RetryTimedOutEpisode',
   'CacheEpisodeLinkedDuringPass',
   'KeepCachedFilesOnStart',
+  'KeepCacheOnRepeatedRequest',
   'CacheFolderFromConfig',
 ]
 
