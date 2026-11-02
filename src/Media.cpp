@@ -2871,7 +2871,7 @@ Query<IMedia> Media::fetchHistoryInternal( MediaLibraryPtr ml, HistoryType type,
     req += " WHERE last_played_date IS NOT NULL";
 
     if ( media_type != IMedia::Type::Unknown )
-        req += " AND type = " + std::to_string( static_cast<uint8_t>( media_type ) );
+        req += " AND m.type = " + std::to_string( static_cast<uint8_t>( media_type ) );
 
     req += addRequestConditions( params, false );
 
@@ -2880,7 +2880,7 @@ Query<IMedia> Media::fetchHistoryInternal( MediaLibraryPtr ml, HistoryType type,
 
     if ( type == HistoryType::Global )
     {
-        return make_query<Media, IMedia>( ml, "*", req, sortRequest( sort, desc ) )
+        return make_query<Media, IMedia>( ml, "m.*", req, sortRequest( sort, desc ) )
             .markPublic( publicOnly )
             .build();
     }
@@ -2890,7 +2890,7 @@ Query<IMedia> Media::fetchHistoryInternal( MediaLibraryPtr ml, HistoryType type,
     else
         req += " AND import_type = ?";
 
-    return make_query<Media, IMedia>( ml, "*", req, sortRequest( sort, desc ),
+    return make_query<Media, IMedia>( ml, "m.*", req, sortRequest( sort, desc ),
                                       Media::ImportType::Stream )
         .markPublic( publicOnly )
         .build();
@@ -3005,7 +3005,7 @@ Query<IMedia> Media::searchFromFolderId( MediaLibraryPtr ml,
     if ( type != Type::Unknown )
     {
         req += " AND m.type = ?";
-        return make_query<Media, IMedia>( ml, "*", req, sortRequest( params ),
+        return make_query<Media, IMedia>( ml, "m.*", req, sortRequest( params ),
                                           folderId,
                                           sqlite::Tools::sanitizePattern( pattern ),
                                           type )
