@@ -1594,6 +1594,29 @@ static void SortByRating( Tests* T )
     ASSERT_EQ( m3->id(), media[1]->id() );
     ASSERT_EQ( m1->id(), media[2]->id() );
     ASSERT_EQ( m4->id(), media[3]->id() );
+
+    for ( const auto& m : media )
+        ASSERT_TRUE( m->markAsPlayed() );
+    for ( const auto& query : { T->ml->history( HistoryType::Global, &params ),
+                               T->ml->history( HistoryType::Local, &params ),
+                               T->ml->audioHistory( &params ) } )
+    {
+        auto history = query->all();
+        ASSERT_EQ( 4u, history.size() );
+        ASSERT_EQ( m2->id(), history[0]->id() );
+        ASSERT_EQ( m3->id(), history[1]->id() );
+        ASSERT_EQ( m1->id(), history[2]->id() );
+        ASSERT_EQ( m4->id(), history[3]->id() );
+    }
+    ASSERT_TRUE( T->ml->videoHistory( &params )->all().empty() );
+
+    auto stream = T->ml->addStream( "https://example.com/rated.mp3" );
+    ASSERT_NON_NULL( stream );
+    ASSERT_TRUE( stream->setMetadata( Media::MetadataType::Rating, 90 ) );
+    ASSERT_TRUE( stream->markAsPlayed() );
+    auto history = T->ml->history( HistoryType::Network, &params )->all();
+    ASSERT_EQ( 1u, history.size() );
+    ASSERT_EQ( stream->id(), history[0]->id() );
 }
 
 static void ForceTitle( Tests* T )

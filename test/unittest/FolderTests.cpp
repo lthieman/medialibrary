@@ -860,6 +860,12 @@ static void SearchMedia( FolderTests* T )
     auto audios = audioQuery->all();
     ASSERT_EQ( 1u, audios.size() );
 
+    ASSERT_TRUE( audios[0]->setMetadata( IMedia::MetadataType::Rating, 80 ) );
+    QueryParameters ratingParams{ SortingCriteria::Rating, true };
+    auto rated = folder->searchMedia( "audio", IMedia::Type::Audio, &ratingParams )->all();
+    ASSERT_EQ( 1u, rated.size() );
+    ASSERT_EQ( audios[0]->id(), rated[0]->id() );
+
     QueryParameters params;
     params.sort = SortingCriteria::Alpha;
     params.desc = true;
