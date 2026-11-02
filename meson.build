@@ -26,9 +26,10 @@ medialib_micro_version = ver_arr[2]
 
 cdata = configuration_data()
 
-cdata.set('PROJECT_VERSION_MAJOR', medialib_major_version)
-cdata.set('PROJECT_VERSION_MINOR', medialib_minor_version)
-cdata.set('PROJECT_VERSION_MICRO', medialib_micro_version)
+project_ver_arr = meson.project_version().split('.')
+cdata.set('PROJECT_VERSION_MAJOR', project_ver_arr[0])
+cdata.set('PROJECT_VERSION_MINOR', project_ver_arr[1])
+cdata.set('PROJECT_VERSION_MICRO', project_ver_arr[2])
 
 cxx = meson.get_compiler('cpp')
 
