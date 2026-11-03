@@ -115,9 +115,11 @@ elif host_machine.system() == 'windows'
 endif
 
 if host_machine.system() == 'windows'
+    # DLL version suffix is a single number on Windows, skip it until a stable 1.0.
     medialib_soversion = ''
 else
-    medialib_soversion = medialib_major_version
+    # Minor releases may break ABI.
+    medialib_soversion = project_ver_arr[0] + '.' + project_ver_arr[1]
 endif
 
 if host_machine.system() == 'windows'
@@ -138,6 +140,6 @@ medialib = library('medialibrary', medialib_src,
     ],
     install: true,
     soversion: medialib_soversion,
-    version: medialib_soname_version,
+    version: meson.project_version(),
     include_directories: includes
 )

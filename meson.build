@@ -18,12 +18,6 @@ if host_machine.system() == 'darwin'
   macosx_dep = dependency('appleframeworks', modules: 'foundation')
 endif
 
-medialib_soname_version = '0.0.0'
-ver_arr = medialib_soname_version.split('.')
-medialib_major_version = ver_arr[0]
-medialib_minor_version = ver_arr[1]
-medialib_micro_version = ver_arr[2]
-
 cdata = configuration_data()
 
 project_ver_arr = meson.project_version().split('.')
