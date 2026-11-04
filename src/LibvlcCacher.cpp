@@ -70,17 +70,18 @@ CacheStatus LibvlcCacher::cache( const std::string& inputMrl,
 
     std::unique_lock<compat::Mutex> lock{ m_mutex };
     auto done = false;
-    auto success = false;
+    auto failed = false;
     m_interrupted = false;
 
     VLC::MediaPlayer::Callbacks cbs;
-    cbs.onStateChanged( [this, &done, &success]( VLC::MediaPlayer::LibvlcState state ) {
+    cbs.onStateChanged( [this, &done, &failed]( VLC::MediaPlayer::LibvlcState state ) {
         if ( state != VLC::MediaPlayer::LibvlcState::Stopped &&
              state != VLC::MediaPlayer::LibvlcState::Error )
             return;
         std::unique_lock<compat::Mutex> lock{ m_mutex };
         done = true;
-        success = ( state == VLC::MediaPlayer::LibvlcState::Stopped );
+        if ( state == VLC::MediaPlayer::LibvlcState::Error )
+            failed = true;
         m_cond.notify_one();
     } );
 
@@ -118,7 +119,7 @@ CacheStatus LibvlcCacher::cache( const std::string& inputMrl,
         return CacheStatus::Cancelled;
     if ( stalled == true )
         return CacheStatus::Timeout;
-    return success == true ? CacheStatus::Success : CacheStatus::Failed;
+    return failed == true ? CacheStatus::Failed : CacheStatus::Success;
 }
 
 void LibvlcCacher::interrupt()
