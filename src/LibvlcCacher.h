@@ -26,11 +26,6 @@
 #include "compat/Mutex.h"
 #include "compat/ConditionVariable.h"
 
-namespace VLC
-{
-class MediaPlayer;
-}
-
 namespace medialibrary
 {
 
@@ -43,12 +38,8 @@ public:
     virtual void interrupt() override;
 
 private:
-    void stop();
-
-private:
     compat::Mutex m_mutex;
     compat::ConditionVariable m_cond;
-    VLC::MediaPlayer* m_currentMp;
     bool m_interrupted;
 };
 

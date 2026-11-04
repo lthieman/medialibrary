@@ -54,8 +54,7 @@ static uint64_t cachedSize( const std::string& path )
 }
 
 LibvlcCacher::LibvlcCacher()
-    : m_currentMp( nullptr )
-    , m_interrupted( false )
+    : m_interrupted( false )
 {
 }
 
@@ -64,14 +63,17 @@ CacheStatus LibvlcCacher::cache( const std::string& inputMrl,
 {
     LOG_INFO( "Caching ", inputMrl, " to ", outputPath );
 
+    {
+        std::lock_guard<compat::Mutex> lock{ m_mutex };
+        m_interrupted = false;
+    }
+
     VLC::Media m{ inputMrl, VLC::Media::FromLocation };
     m.addOption( ":demux=dump" );
     m.addOption( ":demuxdump-file=" + outputPath );
 
-    std::unique_lock<compat::Mutex> lock{ m_mutex };
     auto done = false;
     auto failed = false;
-    m_interrupted = false;
 
     VLC::MediaPlayer::Callbacks cbs;
     cbs.onStateChanged( [this, &done, &failed]( VLC::MediaPlayer::LibvlcState state ) {
@@ -86,23 +88,21 @@ CacheStatus LibvlcCacher::cache( const std::string& inputMrl,
     } );
 
     VLC::MediaPlayer mp{ VLCInstance::get(), m, cbs };
-    m_currentMp = &mp;
-
-    auto d = utils::make_defer([this]() {
-        /* /!\ The lock is already held /!\ */
-        stop();
-        m_currentMp = nullptr;
+    // Declare cleanup before the lock so callbacks can run during stop/destruction.
+    auto d = utils::make_defer([&mp]() {
+        mp.stopAsync();
     });
 
-    mp.play();
+    auto started = mp.play();
+    std::unique_lock<compat::Mutex> lock{ m_mutex };
+    if ( started == false )
+        return m_interrupted == true ? CacheStatus::Cancelled : CacheStatus::Failed;
 
-    auto isDone = [&done]() { return done; };
+    auto isDone = [this, &done]() { return done || m_interrupted; };
     auto lastSize = uint64_t{ 0 };
     auto stalled = false;
     while ( m_cond.wait_for( lock, STALL_TIMEOUT, isDone ) == false )
     {
-        if ( stalled == true || m_interrupted == true )
-            continue;
         auto size = cachedSize( outputPath );
         if ( size > lastSize )
         {
@@ -112,7 +112,7 @@ CacheStatus LibvlcCacher::cache( const std::string& inputMrl,
         LOG_WARN( "Caching of ", inputMrl, " didn't progress for ",
                   STALL_TIMEOUT.count(), "s, aborting" );
         stalled = true;
-        stop();
+        break;
     }
 
     if ( m_interrupted == true )
@@ -126,13 +126,7 @@ void LibvlcCacher::interrupt()
 {
     std::lock_guard<compat::Mutex> lock{ m_mutex };
     m_interrupted = true;
-    stop();
-}
-
-void LibvlcCacher::stop()
-{
-    if ( m_currentMp != nullptr )
-        m_currentMp->stopAsync();
+    m_cond.notify_one();
 }
 
 }
