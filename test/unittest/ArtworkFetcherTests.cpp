@@ -34,14 +34,19 @@
 #include "compat/ConditionVariable.h"
 
 #include <fstream>
+#include <atomic>
 #include <unordered_map>
 
 class ArtworkCacherMock : public ICacher
 {
 public:
+    std::atomic_bool fail{ false };
+
     virtual CacheStatus cache( const std::string& inputMrl,
                                const std::string& outputPath ) override
     {
+        if ( fail.load() == true )
+            return CacheStatus::Failed;
         std::ofstream file{ outputPath };
         file << inputMrl;
         return CacheStatus::Success;
@@ -59,36 +64,39 @@ public:
                                         bool success ) override
     {
         std::lock_guard<compat::Mutex> lock{ m_lock };
-        m_results[media->id()] = success;
+        m_results[media->id()] = { media, success };
         m_cond.notify_all();
     }
 
-    bool waitForThumbnail( int64_t mediaId, bool& success )
+    MediaPtr waitForThumbnail( int64_t mediaId, bool& success )
     {
         std::unique_lock<compat::Mutex> lock{ m_lock };
         auto res = m_cond.wait_for( lock, std::chrono::seconds{ 5 }, [this, mediaId]() {
             return m_results.count( mediaId ) != 0;
         } );
         if ( res == false )
-            return false;
-        success = m_results[mediaId];
-        return true;
+            return nullptr;
+        success = m_results[mediaId].second;
+        return m_results[mediaId].first;
     }
 
 private:
     compat::Mutex m_lock;
     compat::ConditionVariable m_cond;
-    std::unordered_map<int64_t, bool> m_results;
+    std::unordered_map<int64_t, std::pair<MediaPtr, bool>> m_results;
 };
 
 struct ArtworkFetcherTests : public UnitTests<ArtworkFetcherCallback>
 {
+    std::shared_ptr<ArtworkCacherMock> cacher;
+
     virtual void InstantiateMediaLibrary( const std::string& dbPath,
                                           const std::string& mlFolderDir,
                                           const SetupConfig* cfg ) override
     {
         auto config = *cfg;
-        config.artworkCacher = std::make_shared<ArtworkCacherMock>();
+        cacher = std::make_shared<ArtworkCacherMock>();
+        config.artworkCacher = cacher;
         ml.reset( new MediaLibraryTester( dbPath, mlFolderDir, &config ) );
     }
 };
@@ -102,12 +110,14 @@ static std::shared_ptr<Media> addEpisode( ArtworkFetcherTests* T, Subscription& 
     return std::static_pointer_cast<Media>( T->ml->media( m->id() ) );
 }
 
-static void requestThumbnail( ArtworkFetcherTests* T, Media& m, bool expectedSuccess )
+static MediaPtr requestThumbnail( ArtworkFetcherTests* T, Media& m, bool expectedSuccess )
 {
     ASSERT_TRUE( m.requestThumbnail( ThumbnailSizeType::Thumbnail, 0, 0, 0.f ) );
     bool success;
-    ASSERT_TRUE( T->cbMock->waitForThumbnail( m.id(), success ) );
+    auto media = T->cbMock->waitForThumbnail( m.id(), success );
+    ASSERT_NON_NULL( media );
     ASSERT_EQ( expectedSuccess, success );
+    return media;
 }
 
 static void KeepSharedEpisodeArtwork( ArtworkFetcherTests* T )
