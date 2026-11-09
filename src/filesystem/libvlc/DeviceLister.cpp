@@ -134,7 +134,7 @@ void DeviceLister::onInstanceReplaced( VLC::Instance& inst )
     if ( cb != nullptr )
         stop();
     for ( auto& sd : m_sds )
-        sd.discoverer = VLC::MediaDiscoverer{ inst, sd.name };
+        sd.discoverer = VLC::MediaDiscoverer{ inst, sd.name, m_callbacks };
     if ( cb != nullptr )
         start( cb );
 }
