@@ -43,6 +43,11 @@ DeviceLister::DeviceLister( std::string protocol )
     : m_protocol( std::move( protocol ) )
     , m_cb( nullptr )
 {
+    m_callbacks.onMediaAdded( [this]( VLC::Media&&, VLC::Media&& media ) {
+        onDeviceAdded( std::move( media ) );
+    } ).onMediaRemoved( [this]( VLC::Media&& media ) {
+        onDeviceRemoved( std::move( media ) );
+    } );
     VLCInstance::registerCb( this );
 }
 
@@ -94,20 +99,9 @@ void DeviceLister::stop()
 
 void DeviceLister::addSD( const std::string& name )
 {
-    const auto onMediaAdded = [this]( VLC::Media&&, VLC::Media&& media ) {
-        this->onDeviceAdded( std::move( media ) );
-    };
-    const auto onMediaRemoved = [this]( VLC::Media&& media ) {
-        this->onDeviceRemoved( std::move( media ) );
-    };
-
-    const auto callbacks = VLC::MediaDiscoverer::Callbacks()
-                         .onMediaAdded( onMediaAdded )
-                         .onMediaRemoved( onMediaRemoved );
-
     m_sds.push_back( SD{
         name,
-        VLC::MediaDiscoverer{ VLCInstance::get(), name, callbacks }
+        VLC::MediaDiscoverer{ VLCInstance::get(), name, m_callbacks }
     } );
 }
 

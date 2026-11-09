@@ -60,6 +60,8 @@ private:
 
 private:
     std::string m_protocol;
+    // The callbacks must outlive every discoverer that references them.
+    VLC::MediaDiscoverer::Callbacks m_callbacks;
     std::vector<SD> m_sds;
     IDeviceListerCb* m_cb;
 };
