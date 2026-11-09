@@ -49,9 +49,6 @@ private:
 
 class VLCMetadataService : public IParserService
 {
-public:
-    VLCMetadataService();
-
 private:
     virtual bool initialize( IMediaLibrary* ml ) override;
     virtual parser::Status run( parser::IItem& item ) override;
@@ -66,7 +63,7 @@ private:
 private:
     compat::Mutex m_mutex;
     compat::ConditionVariable m_cond;
-    VLC::Parser m_parser;
+    std::unique_ptr<VLC::Parser> m_parser;
 };
 
 }

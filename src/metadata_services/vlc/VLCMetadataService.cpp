@@ -45,9 +45,6 @@ namespace parser
 
 static constexpr auto TIMEOUT = std::chrono::seconds(5);
 
-VLCMetadataService::VLCMetadataService()
-    : m_parser(VLCInstance::get(), VLC::Parser::Config().setTimeout(TIMEOUT)) {}
-
 bool VLCMetadataService::initialize( IMediaLibrary* )
 {
     return true;
@@ -55,6 +52,12 @@ bool VLCMetadataService::initialize( IMediaLibrary* )
 
 Status VLCMetadataService::run( IItem& item )
 {
+    {
+        std::lock_guard<compat::Mutex> lock{ m_mutex };
+        if ( m_parser == nullptr )
+            m_parser = std::make_unique<VLC::Parser>( VLCInstance::get(),
+                    VLC::Parser::Config().setTimeout( TIMEOUT ) );
+    }
     auto mrl = item.mrl();
 
     // Having a valid media means we're re-executing this parser after the thumbnailer,
@@ -84,8 +87,8 @@ Status VLCMetadataService::run( IItem& item )
             }
         });
 
-    auto task = m_parser.createParseTask( req, callbacks );
-    auto submitted = m_parser.submit( std::move( task ) );
+    auto task = m_parser->createParseTask( req, callbacks );
+    auto submitted = m_parser->submit( std::move( task ) );
 
     std::unique_lock<compat::Mutex> lock( m_mutex );
     m_cond.wait( lock, [&done]() { return done == true; } );
@@ -126,7 +129,13 @@ Step VLCMetadataService::targetedStep() const
 
 void VLCMetadataService::stop()
 {
-    m_parser.cancelAll();
+    std::unique_lock<compat::Mutex> lock{ m_mutex };
+    if ( m_parser == nullptr )
+        return;
+    auto parser = *m_parser;
+    lock.unlock();
+
+    parser.cancelAll();
 }
 
 void VLCMetadataService::mediaToItem( VLC::Media& media, IItem& item )
