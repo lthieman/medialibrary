@@ -73,7 +73,7 @@ private:
     void run();
     void stop();
     bool queueTask( Task task );
-    bool fetchMediaThumbnail( const Task& task );
+    bool fetchMediaThumbnail( const Media& media, ThumbnailSizeType sizeType );
     bool fetchSubscriptionArtwork( int64_t subscriptionId );
 
 private:

@@ -111,7 +111,7 @@ void ArtworkFetcher::run()
             auto cb = m_ml->getCb();
             if ( t.isMediaTask() == true )
             {
-                auto res = fetchMediaThumbnail( t );
+                auto res = fetchMediaThumbnail( *t.media, t.sizeType );
                 if ( cb != nullptr )
                     cb->onMediaThumbnailReady( t.media, t.sizeType, res );
             }
@@ -145,9 +145,9 @@ void ArtworkFetcher::stop()
     }
 }
 
-bool ArtworkFetcher::fetchMediaThumbnail( const Task& task )
+bool ArtworkFetcher::fetchMediaThumbnail( const Media& media, ThumbnailSizeType sizeType )
 {
-    auto thumbnail = task.media->thumbnail( task.sizeType );
+    auto thumbnail = media.thumbnail( sizeType );
     if ( thumbnail == nullptr )
         return false;
     /* It might have been downloaded by a previous task in the meantime */
