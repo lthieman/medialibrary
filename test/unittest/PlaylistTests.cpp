@@ -1,7 +1,7 @@
 /*****************************************************************************
  * Media Library
  *****************************************************************************
- * Copyright (C) 2015-2019 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
+ * Copyright (C) 2015-2026 Hugo Beauzée-Luyssen, Videolabs, VideoLAN
  *
  * Authors: Hugo Beauzée-Luyssen <hugo@beauzee.fr>
  *
@@ -31,6 +31,17 @@
 #include "Playlist.h"
 #include "Media.h"
 #include "parser/Task.h"
+#include "metadata_services/MetadataParser.h"
+
+namespace
+{
+class MetadataAnalyzerTester : public parser::MetadataAnalyzer
+{
+public:
+    using parser::MetadataAnalyzer::initialize;
+    using parser::MetadataAnalyzer::run;
+};
+}
 
 struct PlaylistTests : public Tests
 {
@@ -1589,6 +1600,29 @@ static void Favorite( PlaylistTests* T )
     p2->setFavorite( true );
 }
 
+static void ImportExternalItemDurations( PlaylistTests* T )
+{
+    auto task = parser::Task::createRestoreTask( T->ml.get(), "file:///playlists/play.m3u",
+                                                 IFile::Type::Playlist );
+    ASSERT_NON_NULL( task );
+    task->setDuration( 60000 );
+    auto& timed = task->createLinkedItem( "https://example.org/timed.mp3",
+                                          IFile::Type::Main, 0 );
+    timed.setDuration( 3000 );
+    task->createLinkedItem( "https://example.org/live.mp3", IFile::Type::Main, 1 );
+
+    MetadataAnalyzerTester analyzer;
+    ASSERT_TRUE( analyzer.initialize( T->ml.get() ) );
+    ASSERT_EQ( parser::Status::Completed, analyzer.run( *task ) );
+
+    auto timedMedia = T->ml->media( "https://example.org/timed.mp3" );
+    ASSERT_NON_NULL( timedMedia );
+    ASSERT_EQ( 3000, timedMedia->duration() );
+    auto liveMedia = T->ml->media( "https://example.org/live.mp3" );
+    ASSERT_NON_NULL( liveMedia );
+    ASSERT_TRUE( liveMedia->duration() <= 0 );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( PlaylistTests );
@@ -1633,6 +1667,7 @@ int main( int ac, char** av )
     ADD_TEST( Public );
     ADD_TEST( SortMediaRequest );
     ADD_TEST( Favorite );
+    ADD_TEST( ImportExternalItemDurations );
 
     END_TESTS
 }

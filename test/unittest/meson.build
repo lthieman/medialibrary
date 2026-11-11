@@ -760,6 +760,7 @@ playlist_tests = [
   'Public',
   'SortMediaRequest',
   'Favorite',
+  'ImportExternalItemDurations',
 ]
 
 foreach t : playlist_tests
