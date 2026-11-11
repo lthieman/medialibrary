@@ -391,7 +391,8 @@ Status MetadataAnalyzer::parsePlaylist( IItem& item ) const
                 t->commit();
             }
         }
-        m_notifier->notifyPlaylistCreation( playlistPtr );
+        if ( m_notifier != nullptr )
+            m_notifier->notifyPlaylistCreation( playlistPtr );
     }
     // Now regardless of if the playlist is re-scanned or discovered from the
     // first time, just schedule all members for insertion. media & files will
@@ -418,7 +419,7 @@ Status MetadataAnalyzer::parsePlaylist( IItem& item ) const
         }
         addPlaylistElement( item, playlistPtr->id(), subItem.mrl(),
                             subItem.meta( Task::IItem::Metadata::Title ),
-                            subItem.linkExtra() );
+                            subItem.duration(), subItem.linkExtra() );
     }
 
     return Status::Success;
@@ -428,6 +429,7 @@ void MetadataAnalyzer::addPlaylistElement( IItem& item,
                                            int64_t playlistId,
                                            const std::string& mrl,
                                            const std::string& itemTitle,
+                                           int64_t itemDuration,
                                            int64_t itemIdx ) const
 {
     const auto& playlistMrl = item.mrl();
@@ -447,7 +449,7 @@ void MetadataAnalyzer::addPlaylistElement( IItem& item,
              * If the media ends up being discovered, it will be converted to
              *  an internal one
              */
-            media = Media::createExternal( m_ml, mrl, item.duration() );
+            media = Media::createExternal( m_ml, mrl, itemDuration );
             if ( media == nullptr )
                 return;
             auto files = media->files();
@@ -529,7 +531,7 @@ void MetadataAnalyzer::addFolderToPlaylist( IItem& item,
         auto t = m_ml->getConn()->newTransaction();
         for ( auto& f : subFiles )
         {
-            addPlaylistElement( item, playlistPtr->id(), f->mrl(), {}, itemIdx++ );
+            addPlaylistElement( item, playlistPtr->id(), f->mrl(), {}, -1, itemIdx++ );
         }
         t->commit();
     }
