@@ -198,6 +198,7 @@ public:
 
     std::unordered_set<int64_t> mediaIds() const;
     bool removeStaleMedia( const std::unordered_set<int64_t>& currentMediaIds );
+    bool removeMediaIfStale( int64_t mediaId );
 
     static void createTable( sqlite::Connection* connection );
     static void createTriggers( sqlite::Connection* connection );
@@ -227,6 +228,7 @@ public:
 
 private:
     static std::string orderBy( const QueryParameters* params );
+    void reloadMediaCounters();
 
 private:
     MediaLibraryPtr m_ml;

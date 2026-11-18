@@ -571,12 +571,42 @@ bool Subscription::removeStaleMedia( const std::unordered_set<int64_t>& currentM
                 staleMediaIds.push_back( mediaId );
         }
     }
+    auto res = true;
     for ( auto mediaId : staleMediaIds )
     {
-        if ( removeMedia( mediaId ) == false )
-            return false;
+        if ( removeMediaIfStale( mediaId ) == false )
+        {
+            res = false;
+            break;
+        }
     }
-    return true;
+    reloadMediaCounters();
+    return res;
+}
+
+bool Subscription::removeMediaIfStale( int64_t mediaId )
+{
+    const std::string req = "DELETE FROM " + MediaRelationTable::Name +
+            " WHERE media_id = ?1 AND subscription_id = ?2"
+            " AND EXISTS(SELECT 1 FROM " + Media::Table::Name +
+                " WHERE id_media = ?1 AND last_position < 0 AND last_time < 0)"
+            " AND NOT EXISTS(SELECT 1 FROM " + File::Table::Name +
+                " WHERE media_id = ?1 AND type = ?3)";
+    return sqlite::Tools::executeDelete( m_ml->getConn(), req, mediaId, m_id,
+                                         IFile::Type::Cache );
+}
+
+void Subscription::reloadMediaCounters()
+{
+    const std::string req = "SELECT nb_unplayed_media, nb_media FROM " + Table::Name +
+            " WHERE id_subscription = ?";
+    OPEN_READ_CONTEXT( ctx, m_ml->getConn() );
+    sqlite::Statement stmt{ req };
+    stmt.execute( m_id );
+    auto row = stmt.row();
+    if ( row == nullptr )
+        return;
+    row >> m_nbUnplayedMedia >> m_nbMedia;
 }
 
 void Subscription::createTable( sqlite::Connection* connection )
