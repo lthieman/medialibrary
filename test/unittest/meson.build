@@ -971,6 +971,9 @@ subscription_tests = [
   'RefreshStaleTask',
   'RefreshKeepsEpisodes',
   'RefreshOnlyLinksNewEpisodes',
+  'RemoveMediaIfStaleKeepsMediaWithProgress',
+  'RemoveMediaIfStaleKeepsCachedMedia',
+  'RemoveStaleMediaUpdatesCounters',
   'RefreshUpdatesEpisodeMetadata',
   'RefreshRepublishedEpisode',
 ]

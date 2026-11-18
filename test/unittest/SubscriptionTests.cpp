@@ -948,6 +948,71 @@ static void RefreshRepublishedEpisode( Tests* T )
     ASSERT_EQ( rerun->id(), uncached[0]->id() );
 }
 
+static void RemoveMediaIfStaleKeepsMediaWithProgress( Tests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub", "artwork", 0 );
+    ASSERT_NON_NULL( s );
+    auto m = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/ep.mp3", -1 ) );
+    ASSERT_NON_NULL( m );
+    ASSERT_TRUE( s->addMedia( *m ) );
+
+    ASSERT_EQ( IMedia::ProgressResult::AsIs, m->setLastPosition( 0.5f ) );
+    ASSERT_TRUE( s->removeMediaIfStale( m->id() ) );
+
+    ASSERT_EQ( 1u, s->mediaIds().count( m->id() ) );
+    s = Subscription::fetch( T->ml.get(), s->id() );
+    ASSERT_NON_NULL( s );
+    ASSERT_EQ( 1u, s->nbMedia() );
+}
+
+static void RemoveMediaIfStaleKeepsCachedMedia( Tests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub", "artwork", 0 );
+    ASSERT_NON_NULL( s );
+    auto m = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/ep.mp3", -1 ) );
+    ASSERT_NON_NULL( m );
+    ASSERT_TRUE( s->addMedia( *m ) );
+
+    ASSERT_TRUE( m->cache( utils::file::toMrl( T->ml->cachePath() + "ep.mp3" ),
+                           IFile::CacheType::Manual, 123 ) );
+    ASSERT_TRUE( s->removeMediaIfStale( m->id() ) );
+
+    ASSERT_EQ( 1u, s->mediaIds().count( m->id() ) );
+    s = Subscription::fetch( T->ml.get(), s->id() );
+    ASSERT_NON_NULL( s );
+    ASSERT_EQ( 1u, s->nbMedia() );
+}
+
+static void RemoveStaleMediaUpdatesCounters( Tests* T )
+{
+    auto s = Subscription::create( T->ml.get(), IService::Type::Podcast, "sub", "artwork", 0 );
+    ASSERT_NON_NULL( s );
+    auto current = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/current.mp3", -1 ) );
+    ASSERT_NON_NULL( current );
+    auto stale = std::static_pointer_cast<Media>(
+                T->ml->addExternalMedia( "https://pod.ca/st/stale.mp3", -1 ) );
+    ASSERT_NON_NULL( stale );
+    ASSERT_TRUE( s->addMedia( *current ) );
+    ASSERT_TRUE( s->addMedia( *stale ) );
+    ASSERT_EQ( 2u, s->nbMedia() );
+    ASSERT_EQ( 2u, s->nbUnplayedMedia() );
+
+    ASSERT_TRUE( s->removeStaleMedia( { current->id() } ) );
+
+    ASSERT_EQ( 1u, s->nbMedia() );
+    ASSERT_EQ( 1u, s->nbUnplayedMedia() );
+    auto ids = s->mediaIds();
+    ASSERT_EQ( 1u, ids.size() );
+    ASSERT_EQ( 1u, ids.count( current->id() ) );
+    s = Subscription::fetch( T->ml.get(), s->id() );
+    ASSERT_NON_NULL( s );
+    ASSERT_EQ( 1u, s->nbMedia() );
+    ASSERT_EQ( 1u, s->nbUnplayedMedia() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS( Subscription )
@@ -974,6 +1039,9 @@ int main( int ac, char** av )
     ADD_TEST( RefreshStaleTask );
     ADD_TEST( RefreshKeepsEpisodes );
     ADD_TEST( RefreshOnlyLinksNewEpisodes );
+    ADD_TEST( RemoveMediaIfStaleKeepsMediaWithProgress );
+    ADD_TEST( RemoveMediaIfStaleKeepsCachedMedia );
+    ADD_TEST( RemoveStaleMediaUpdatesCounters );
     ADD_TEST( RefreshUpdatesEpisodeMetadata );
     ADD_TEST( RefreshRepublishedEpisode );
 
