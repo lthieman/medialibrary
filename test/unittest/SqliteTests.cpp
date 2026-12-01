@@ -27,6 +27,19 @@
 #include "UnitTests.h"
 #include "database/SqliteTools.h"
 
+static void SanitizePattern( Tests* )
+{
+    // "" will become " "" "" *", (without spaces) as all double quotes are
+    // escaped, and the pattern itself is enclosed between " *"
+    ASSERT_EQ( "\"\"\"\"\"*\"", sqlite::Tools::sanitizePattern( "\"\"" ) );
+    ASSERT_EQ( "\"Little Bobby Table*\"", sqlite::Tools::sanitizePattern( "Little Bobby Table" ) );
+    ASSERT_EQ( "\"Test \"\" Pattern*\"", sqlite::Tools::sanitizePattern( "Test \" Pattern" ) );
+    ASSERT_EQ( "\"It''s a test*\"", sqlite::Tools::sanitizePattern( "It's a test" ) );
+    ASSERT_EQ( "\"''\"\"*\"", sqlite::Tools::sanitizePattern( "\'\"" ) );
+    ASSERT_EQ( "\"*\"", sqlite::Tools::sanitizePattern( "" ) );
+    ASSERT_EQ( "\"Beyoncé 日本語*\"", sqlite::Tools::sanitizePattern( "Beyoncé 日本語" ) );
+}
+
 static void TemporaryStrings( Tests* T )
 {
     const auto ctx = T->ml->getConn()->acquireReadContext();
@@ -189,6 +202,7 @@ static void ParameterLimit( Tests* T )
 int main( int ac, char** av )
 {
     INIT_TESTS( Sqlite );
+    ADD_TEST( SanitizePattern );
     ADD_TEST( TemporaryStrings );
     ADD_TEST( ScalarAndLists );
     ADD_TEST( EmptyLists );

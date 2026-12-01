@@ -156,7 +156,6 @@ misc_tests = [
   'PlaylistExtensions',
   'SubtitleExtensions',
   'TrimString',
-  'SanitizePattern',
   'Utf8NbChars',
   'Utf8NbBytes',
   'XmlEncode',
@@ -1079,6 +1078,7 @@ sqlite_test_exe = executable('sqlite_tests', 'SqliteTests.cpp',
 )
 
 sqlite_tests = [
+  'SanitizePattern',
   'TemporaryStrings',
   'ScalarAndLists',
   'EmptyLists',

@@ -105,17 +105,6 @@ static void TrimString( MiscTests* )
     ASSERT_EQ( utils::str::trim( "" ), "" );
 }
 
-static void SanitizePattern( MiscTests* )
-{
-    // "" will become " "" "" *", (without spaces) as all double quotes are
-    // escaped, and the pattern itself is enclosed between " *"
-    ASSERT_EQ( "\"\"\"\"\"*\"", sqlite::Tools::sanitizePattern( "\"\"" ) );
-    ASSERT_EQ( "\"Little Bobby Table*\"", sqlite::Tools::sanitizePattern( "Little Bobby Table" ) );
-    ASSERT_EQ( "\"Test \"\" Pattern*\"", sqlite::Tools::sanitizePattern( "Test \" Pattern" ) );
-    ASSERT_EQ( "\"It''s a test*\"", sqlite::Tools::sanitizePattern( "It's a test" ) );
-    ASSERT_EQ( "\"''\"\"*\"", sqlite::Tools::sanitizePattern( "\'\"" ) );
-}
-
 static void Utf8NbChars( MiscTests* )
 {
     ASSERT_EQ( 0u, utils::str::utf8::nbChars( "" ) );
@@ -314,7 +303,6 @@ int test_without_ml_init( int ac, char** av )
     ADD_TEST( PlaylistExtensions );
     ADD_TEST( SubtitleExtensions );
     ADD_TEST( TrimString );
-    ADD_TEST( SanitizePattern );
     ADD_TEST( Utf8NbChars );
     ADD_TEST( Utf8NbBytes );
     ADD_TEST( XmlEncode );
