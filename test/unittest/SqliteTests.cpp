@@ -98,6 +98,52 @@ static void EmptyRow( Tests* T )
     checkEmpty( stmt.row() );
 }
 
+static void CachedStatementBindings( Tests* T )
+{
+    const auto ctx = T->ml->getConn()->acquireReadContext();
+    const std::string req = "SELECT ?1, ?2 IS NULL, ?3 IS NULL UNION ALL SELECT 99, 0, 0";
+
+    // Release the statement before consuming every row.
+    {
+        sqlite::Statement stmt{ req };
+        stmt.execute( 7, std::string( 4096, 'a' ), 42 );
+
+        auto row = stmt.row();
+        ASSERT_TRUE( row != nullptr );
+        ASSERT_EQ( 7, row.extract<int>() );
+        ASSERT_FALSE( row.extract<bool>() );
+        ASSERT_FALSE( row.extract<bool>() );
+    }
+
+    // Reuse must restart the result set and leave omitted parameters NULL.
+    {
+        sqlite::Statement stmt{ req };
+        stmt.execute( 8 );
+
+        auto row = stmt.row();
+        ASSERT_TRUE( row != nullptr );
+        ASSERT_EQ( 8, row.extract<int>() );
+        ASSERT_TRUE( row.extract<bool>() );
+        ASSERT_TRUE( row.extract<bool>() );
+
+        row = stmt.row();
+        ASSERT_TRUE( row != nullptr );
+        ASSERT_EQ( 99, row.extract<int>() );
+
+        ASSERT_TRUE( stmt.row() == nullptr );
+    }
+
+    // Reuse after completion must also clear the old bindings.
+    sqlite::Statement stmt{ req };
+    stmt.execute();
+
+    auto row = stmt.row();
+    ASSERT_TRUE( row != nullptr );
+    ASSERT_EQ( 0, row.extract<int>() ); // SQLite decodes an unbound NULL as zero.
+    ASSERT_TRUE( row.extract<bool>() );
+    ASSERT_TRUE( row.extract<bool>() );
+}
+
 static void TemporaryStrings( Tests* T )
 {
     const auto ctx = T->ml->getConn()->acquireReadContext();
@@ -263,6 +309,7 @@ int main( int ac, char** av )
     ADD_TEST( SanitizePattern );
     ADD_TEST( RowAccess );
     ADD_TEST( EmptyRow );
+    ADD_TEST( CachedStatementBindings );
     ADD_TEST( TemporaryStrings );
     ADD_TEST( ScalarAndLists );
     ADD_TEST( EmptyLists );

@@ -1081,6 +1081,7 @@ sqlite_tests = [
   'SanitizePattern',
   'RowAccess',
   'EmptyRow',
+  'CachedStatementBindings',
   'TemporaryStrings',
   'ScalarAndLists',
   'EmptyLists',
