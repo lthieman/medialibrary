@@ -40,6 +40,64 @@ static void SanitizePattern( Tests* )
     ASSERT_EQ( "\"Beyoncé 日本語*\"", sqlite::Tools::sanitizePattern( "Beyoncé 日本語" ) );
 }
 
+static void RowAccess( Tests* T )
+{
+    const auto ctx = T->ml->getConn()->acquireReadContext();
+    sqlite::Statement stmt{ "SELECT 42, 'second'" };
+    stmt.execute();
+
+    auto row = stmt.row();
+    ASSERT_TRUE( row != nullptr );
+    ASSERT_EQ( 2u, row.nbColumns() );
+    ASSERT_TRUE( row.hasRemainingColumns() );
+
+    // Neither random access nor an invalid index advances extraction.
+    ASSERT_EQ( "second", row.load<std::string>( 1 ) );
+    ASSERT_EQ( 42, row.load<int>( 0 ) );
+    ASSERT_THROW( row.load<int>( 2 ), sqlite::errors::ColumnOutOfRange );
+    ASSERT_TRUE( row.hasRemainingColumns() );
+
+    ASSERT_EQ( 42, row.extract<int>() );
+    ASSERT_TRUE( row.hasRemainingColumns() );
+
+    std::string value;
+    row >> value;
+    ASSERT_EQ( "second", value );
+    ASSERT_FALSE( row.hasRemainingColumns() );
+
+    ASSERT_THROW( row.extract<int>(), sqlite::errors::ColumnOutOfRange );
+    ASSERT_THROW( row >> value, sqlite::errors::ColumnOutOfRange );
+
+    // Random access remains valid after sequential extraction is exhausted.
+    ASSERT_EQ( 42, row.load<int>( 0 ) );
+    ASSERT_FALSE( row.hasRemainingColumns() );
+
+    ASSERT_TRUE( stmt.row() == nullptr );
+}
+
+static void EmptyRow( Tests* T )
+{
+    const auto checkEmpty = []( sqlite::Row row ) {
+        ASSERT_TRUE( row == nullptr );
+        ASSERT_EQ( 0u, row.nbColumns() );
+        ASSERT_FALSE( row.hasRemainingColumns() );
+
+        ASSERT_THROW( row.load<int>( 0 ), sqlite::errors::ColumnOutOfRange );
+        ASSERT_THROW( row.extract<int>(), sqlite::errors::ColumnOutOfRange );
+
+        int value;
+        ASSERT_THROW( row >> value, sqlite::errors::ColumnOutOfRange );
+    };
+
+    checkEmpty( sqlite::Row{} );
+
+    const auto ctx = T->ml->getConn()->acquireReadContext();
+    sqlite::Statement stmt{ "SELECT 1 WHERE 0" };
+    stmt.execute();
+
+    checkEmpty( stmt.row() );
+}
+
 static void TemporaryStrings( Tests* T )
 {
     const auto ctx = T->ml->getConn()->acquireReadContext();
@@ -203,6 +261,8 @@ int main( int ac, char** av )
 {
     INIT_TESTS( Sqlite );
     ADD_TEST( SanitizePattern );
+    ADD_TEST( RowAccess );
+    ADD_TEST( EmptyRow );
     ADD_TEST( TemporaryStrings );
     ADD_TEST( ScalarAndLists );
     ADD_TEST( EmptyLists );

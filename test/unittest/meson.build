@@ -1079,6 +1079,8 @@ sqlite_test_exe = executable('sqlite_tests', 'SqliteTests.cpp',
 
 sqlite_tests = [
   'SanitizePattern',
+  'RowAccess',
+  'EmptyRow',
   'TemporaryStrings',
   'ScalarAndLists',
   'EmptyLists',
