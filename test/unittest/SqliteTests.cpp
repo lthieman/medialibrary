@@ -144,6 +144,162 @@ static void CachedStatementBindings( Tests* T )
     ASSERT_TRUE( row.extract<bool>() );
 }
 
+static void InsertConstraints( Tests* T )
+{
+    const auto conn = T->ml->getConn();
+    sqlite::Tools::executeRequest( conn,
+        "CREATE TABLE SqliteToolTest(id INTEGER PRIMARY KEY, "
+        "value TEXT NOT NULL UNIQUE CHECK(length(value) > 0))" );
+
+    const std::string req = "INSERT INTO SqliteToolTest(value) VALUES(?)";
+    const auto id = sqlite::Tools::executeInsert( conn, req, std::string{ "first" } );
+    ASSERT_TRUE( id > 0 );
+
+    // Constraint failures must throw rather than return an insertion ID.
+    int64_t failedId = -1;
+    ASSERT_THROW( failedId = sqlite::Tools::executeInsert( conn, req, std::string{ "first" } ),
+                  sqlite::errors::ConstraintUnique );
+
+    ASSERT_THROW( failedId = sqlite::Tools::executeInsert( conn, req, nullptr ),
+                  sqlite::errors::ConstraintNotNull );
+
+    ASSERT_THROW( failedId = sqlite::Tools::executeInsert( conn, req, std::string{} ),
+                  sqlite::errors::ConstraintCheck );
+    ASSERT_EQ( -1, failedId );
+
+    // Failed insertions leave only the original row.
+    {
+        const auto ctx = conn->acquireReadContext();
+        sqlite::Statement stmt{ "SELECT id, value FROM SqliteToolTest" };
+        stmt.execute();
+
+        auto row = stmt.row();
+        ASSERT_TRUE( row != nullptr );
+        ASSERT_EQ( id, row.extract<int64_t>() );
+        ASSERT_EQ( "first", row.extract<std::string>() );
+
+        ASSERT_TRUE( stmt.row() == nullptr );
+    }
+
+    // The cached statement remains usable after a failed insertion.
+    const auto secondId = sqlite::Tools::executeInsert( conn, req, std::string{ "second" } );
+    ASSERT_TRUE( secondId > 0 );
+    ASSERT_TRUE( secondId != id );
+
+    const auto ctx = conn->acquireReadContext();
+    sqlite::Statement stmt{ "SELECT value FROM SqliteToolTest WHERE id=?" };
+    stmt.execute( secondId );
+
+    auto row = stmt.row();
+    ASSERT_TRUE( row != nullptr );
+    ASSERT_EQ( "second", row.extract<std::string>() );
+
+    ASSERT_TRUE( stmt.row() == nullptr );
+}
+
+static void UpdateConstraints( Tests* T )
+{
+    const auto conn = T->ml->getConn();
+    sqlite::Tools::executeRequest( conn,
+        "CREATE TABLE SqliteToolTest(id INTEGER PRIMARY KEY, "
+        "value TEXT NOT NULL UNIQUE CHECK(length(value) > 0))" );
+
+    sqlite::Tools::executeRequest( conn,
+        "INSERT INTO SqliteToolTest VALUES(1, 'first'), (2, 'second')" );
+
+    // Exercise each constraint against the second row.
+    const std::string req = "UPDATE SqliteToolTest SET value=? WHERE id=?";
+    bool updated = false;
+    ASSERT_THROW( updated = sqlite::Tools::executeUpdate( conn, req, std::string{ "first" }, 2 ),
+                  sqlite::errors::ConstraintUnique );
+
+    ASSERT_THROW( updated = sqlite::Tools::executeUpdate( conn, req, nullptr, 2 ),
+                  sqlite::errors::ConstraintNotNull );
+
+    ASSERT_THROW( updated = sqlite::Tools::executeUpdate( conn, req, std::string{}, 2 ),
+                  sqlite::errors::ConstraintCheck );
+    ASSERT_FALSE( updated );
+
+    // Neither the target row nor its neighbor should have changed.
+    {
+        const auto ctx = conn->acquireReadContext();
+        sqlite::Statement stmt{ "SELECT value FROM SqliteToolTest ORDER BY id" };
+        stmt.execute();
+
+        for ( const auto expected : { "first", "second" } )
+        {
+            auto row = stmt.row();
+            ASSERT_TRUE( row != nullptr );
+            ASSERT_EQ( expected, row.extract<std::string>() );
+        }
+
+        ASSERT_TRUE( stmt.row() == nullptr );
+    }
+
+    // A valid update still succeeds through the same cached statement.
+    ASSERT_TRUE( sqlite::Tools::executeUpdate( conn, req, std::string{ "updated" }, 2 ) );
+
+    const auto ctx = conn->acquireReadContext();
+    sqlite::Statement stmt{ "SELECT value FROM SqliteToolTest ORDER BY id" };
+    stmt.execute();
+
+    for ( const auto expected : { "first", "updated" } )
+    {
+        auto row = stmt.row();
+        ASSERT_TRUE( row != nullptr );
+        ASSERT_EQ( expected, row.extract<std::string>() );
+    }
+
+    ASSERT_TRUE( stmt.row() == nullptr );
+}
+
+static void DeleteConstraints( Tests* T )
+{
+    const auto conn = T->ml->getConn();
+    sqlite::Tools::executeRequest( conn,
+        "CREATE TABLE SqliteToolParent(id INTEGER PRIMARY KEY)" );
+    sqlite::Tools::executeRequest( conn,
+        "CREATE TABLE SqliteToolChild(parent_id INTEGER NOT NULL "
+        "REFERENCES SqliteToolParent(id))" );
+
+    sqlite::Tools::executeRequest( conn, "INSERT INTO SqliteToolParent VALUES(1)" );
+    sqlite::Tools::executeRequest( conn, "INSERT INTO SqliteToolChild VALUES(1)" );
+
+    // The child prevents deletion of its parent.
+    const std::string req = "DELETE FROM SqliteToolParent WHERE id=?";
+    bool deleted = false;
+    ASSERT_THROW( deleted = sqlite::Tools::executeDelete( conn, req, 1 ),
+                  sqlite::errors::ConstraintForeignKey );
+    ASSERT_FALSE( deleted );
+
+    // The rejected deletion must preserve both rows.
+    {
+        const auto ctx = conn->acquireReadContext();
+        sqlite::Statement stmt{ "SELECT id, parent_id FROM SqliteToolParent, SqliteToolChild" };
+        stmt.execute();
+
+        auto row = stmt.row();
+        ASSERT_TRUE( row != nullptr );
+        ASSERT_EQ( 1, row.extract<int>() );
+        ASSERT_EQ( 1, row.extract<int>() );
+
+        ASSERT_TRUE( stmt.row() == nullptr );
+    }
+
+    // Removing the child allows the same parent deletion to succeed.
+    ASSERT_TRUE( sqlite::Tools::executeDelete( conn,
+                 "DELETE FROM SqliteToolChild WHERE parent_id=?", 1 ) );
+    ASSERT_TRUE( sqlite::Tools::executeDelete( conn, req, 1 ) );
+
+    const auto ctx = conn->acquireReadContext();
+    sqlite::Statement stmt{
+        "SELECT id FROM SqliteToolParent UNION ALL SELECT parent_id FROM SqliteToolChild"
+    };
+    stmt.execute();
+
+    ASSERT_TRUE( stmt.row() == nullptr );
+}
+
 static void TemporaryStrings( Tests* T )
 {
     const auto ctx = T->ml->getConn()->acquireReadContext();
@@ -310,6 +466,9 @@ int main( int ac, char** av )
     ADD_TEST( RowAccess );
     ADD_TEST( EmptyRow );
     ADD_TEST( CachedStatementBindings );
+    ADD_TEST( InsertConstraints );
+    ADD_TEST( UpdateConstraints );
+    ADD_TEST( DeleteConstraints );
     ADD_TEST( TemporaryStrings );
     ADD_TEST( ScalarAndLists );
     ADD_TEST( EmptyLists );
