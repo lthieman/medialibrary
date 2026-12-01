@@ -26,6 +26,8 @@
 #include <tuple>
 #include <atomic>
 #include <utility>
+#include <iterator>
+#include <vector>
 
 #include "SqliteErrors.h"
 
@@ -273,6 +275,53 @@ struct Traits<T, typename std::enable_if<
         // Decrement the position since the original SqliteTools::_bind call will
         // increment the position for each parameter.
         assert(pos >= 1);
+        --pos;
+        return SQLITE_OK;
+    }
+};
+
+/**
+ * Flatten a runtime-sized list into consecutive parameters.
+ */
+template <typename T>
+struct Traits<T, typename std::enable_if<
+        is_instanciation_of<typename std::decay<T>::type, std::vector>::value
+    >::type>
+{
+    using Vector = typename std::decay<T>::type;
+
+    static int Bind( sqlite3_stmt* stmt, int& pos, const Vector& values )
+    {
+        return bind( stmt, pos, values.begin(), values.end() );
+    }
+
+    static int Bind( sqlite3_stmt* stmt, int& pos, Vector&& values )
+    {
+        return bind( stmt, pos, std::make_move_iterator( values.begin() ),
+                               std::make_move_iterator( values.end() ) );
+    }
+
+    static int Bind( sqlite3_stmt* stmt, int& pos, const Vector&& values )
+    {
+        // A const temporary cannot forward mutable rvalues to the string binder.
+        return Bind( stmt, pos, Vector{ values } );
+    }
+
+private:
+    template <typename Iterator>
+    static int bind( sqlite3_stmt* stmt, int& pos, Iterator first, Iterator last )
+    {
+        for ( auto it = first; it != last; ++it )
+        {
+            auto&& value = *it;
+            const auto res = Traits<decltype(value)>::Bind( stmt, pos,
+                                    std::forward<decltype(value)>( value ) );
+            if ( res != SQLITE_OK )
+                return res;
+            ++pos;
+        }
+        // The enclosing tuple or Statement::_bind increments the position too.
+        assert( pos >= 1 );
         --pos;
         return SQLITE_OK;
     }
