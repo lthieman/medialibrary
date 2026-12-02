@@ -83,6 +83,7 @@ public:
         Language,
         Season,
         ShowNotes,
+        Composer,
 
         /* for convenience, please keep this last */
         NbValues,
