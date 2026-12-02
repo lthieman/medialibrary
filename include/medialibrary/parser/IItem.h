@@ -77,6 +77,7 @@ public:
         DiscTotal,
         Description,
         Rating,
+        Composer,
 
         /* for convenience, please keep this last */
         NbValues,
