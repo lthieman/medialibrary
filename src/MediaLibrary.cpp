@@ -1567,6 +1567,11 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
                 migrateModel39to40();
                 previousVersion = 40;
             }
+            if ( previousVersion == 40 )
+            {
+                migrateModel40to41();
+                previousVersion = 41;
+            }
             // To be continued in the future!
 
             migrationEpilogue( originalPreviousVersion );
@@ -2273,6 +2278,16 @@ void MediaLibrary::migrateModel39to40()
         sqlite::Tools::executeRequest( dbConn, req );
 
     m_settings.setDbModelVersion( 40 );
+    t->commit();
+}
+
+void MediaLibrary::migrateModel40to41()
+{
+    auto dbConn = getConn();
+    sqlite::Connection::WeakDbContext weakConnCtx{ dbConn };
+    auto t = dbConn->newTransaction();
+
+    m_settings.setDbModelVersion( 41 );
     t->commit();
 }
 
