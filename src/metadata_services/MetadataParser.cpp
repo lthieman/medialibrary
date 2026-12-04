@@ -34,6 +34,7 @@
 #include "medialibrary/filesystem/IFile.h"
 #include "Folder.h"
 #include "Genre.h"
+#include "Composer.h"
 #include "Media.h"
 #include "Playlist.h"
 #include "Show.h"
@@ -1201,6 +1202,7 @@ std::tuple<bool, bool> MetadataAnalyzer::refreshSubscription( IItem& item ) cons
 Status MetadataAnalyzer::parseAudioFile( IItem& item, Cache& cache )
 {
     auto genre = handleGenre( item );
+    auto composer = handleComposer( item );
     auto artists = findOrCreateArtist( item );
     if ( artists.first == nullptr && artists.second == nullptr )
         return Status::Fatal;
@@ -1236,10 +1238,13 @@ Status MetadataAnalyzer::parseAudioFile( IItem& item, Cache& cache )
     try
     {
         // If we know a track artist, specify it, otherwise, fallback to the album/unknown artist
-        if ( handleTrack( *album, item,
+        auto media = handleTrack( *album, item,
                           artists.second ? artists.second->id() : artists.first->id(),
-                          genre.get() ) == nullptr )
+                          genre.get() );
+        if ( media == nullptr )
             return Status::Fatal;
+        if ( composer != nullptr )
+            media->setComposer( composer->id() );
     }
     catch ( const sqlite::errors::ConstraintForeignKey& ex )
     {
@@ -1275,6 +1280,25 @@ Status MetadataAnalyzer::parseAudioFile( IItem& item, Cache& cache )
         thumbnail->relocate();
     }
     return Status::Success;
+}
+
+std::shared_ptr<Composer> MetadataAnalyzer::handleComposer( IItem& item ) const
+{
+    auto composerStr = item.meta( IItem::Metadata::Composer );
+    if ( composerStr.empty() == true )
+        return nullptr;
+    auto composer = Composer::fromName( m_ml, composerStr );
+    if ( composer == nullptr )
+    {
+        composer = Composer::create( m_ml, std::move( composerStr ) );
+        if ( composer == nullptr )
+        {
+            LOG_ERROR( "Failed to get/create Composer" );
+            return nullptr;
+        }
+        /* TODO: notify composer creation once a notifier exists */
+    }
+    return composer;
 }
 
 std::shared_ptr<Genre> MetadataAnalyzer::handleGenre( IItem& item ) const

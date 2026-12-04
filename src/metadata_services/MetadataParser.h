@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include "Composer.h"
 #include "medialibrary/parser/IItem.h"
 #include "medialibrary/parser/IParserService.h"
 #include "medialibrary/IMedia.h"
@@ -104,6 +105,7 @@ protected:
     std::shared_ptr<Album> createUnknownAlbum( Artist* albumArtist,
                                                Artist* trackArtist );
     std::shared_ptr<Genre> handleGenre( IItem& item ) const;
+    std::shared_ptr<Composer> handleComposer( IItem& item ) const;
     std::shared_ptr<Thumbnail> findAlbumArtwork( IItem& item );
     std::shared_ptr<Show> findShow( const std::string& showName ) const;
     bool assignMediaToGroup( IItem& item ) const;
