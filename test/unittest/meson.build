@@ -503,6 +503,24 @@ foreach t : genre_tests
   test('Genre.' + t, genre_test_exe, args: t, suite: ['unittest', 'Genre'])
 endforeach
 
+composer_test_exe = executable('composer_tests', 'ComposerTests.cpp',
+  objects: common_test_objs,
+  link_with: [medialib],
+  include_directories: [includes, test_include_dir],
+  dependencies: [sqlite3_dep],
+  build_by_default: false,
+)
+
+composer_tests = [
+  'Create',
+  'FromName',
+  'CaseInsensitive',
+]
+
+foreach t : composer_tests
+  test('Composer.' + t, composer_test_exe, args: t, suite: ['unittest', 'Composer'])
+endforeach
+
 label_test_exe = executable('label_tests', 'LabelTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],

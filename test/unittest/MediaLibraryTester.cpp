@@ -31,6 +31,7 @@
 #include "Device.h"
 #include "Playlist.h"
 #include "Genre.h"
+#include "Composer.h"
 #include "Media.h"
 #include "Folder.h"
 #include "Show.h"
@@ -129,6 +130,11 @@ void MediaLibraryTester::deleteAlbum( int64_t albumId )
 std::shared_ptr<Genre> MediaLibraryTester::createGenre( const std::string& name )
 {
     return Genre::create( this, name );
+}
+
+std::shared_ptr<Composer> MediaLibraryTester::createComposer( const std::string& name )
+{
+    return Composer::create( this, name );
 }
 
 void MediaLibraryTester::deleteGenre( int64_t genreId )

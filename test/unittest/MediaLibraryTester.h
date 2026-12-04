@@ -23,6 +23,7 @@
 #pragma once
 
 #include "MediaLibrary.h"
+#include "Composer.h"
 #include "Folder.h"
 #include "medialibrary/filesystem/IDirectory.h"
 
@@ -51,6 +52,7 @@ public:
     virtual FolderPtr folder( int64_t id ) const override;
     void deleteAlbum( int64_t albumId );
     std::shared_ptr<Genre> createGenre( const std::string& name );
+    std::shared_ptr<Composer> createComposer( const std::string& name );
     void deleteGenre( int64_t genreId );
     void deleteArtist( int64_t artistId );
     void deleteShow( int64_t showId );
