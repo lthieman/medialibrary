@@ -188,6 +188,8 @@ class Media : public IMedia,
         virtual float lastPosition() const override;
         virtual int64_t lastTime() const override;
         bool setDuration( int64_t duration);
+        bool setComposer( int64_t composerId );
+        int64_t composerId() const { return m_composerId; }
         virtual ShowEpisodePtr showEpisode() const override;
         bool setShowEpisode( ShowEpisodePtr episode );
         virtual bool addLabel( LabelPtr label ) override;

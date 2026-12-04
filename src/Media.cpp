@@ -1394,6 +1394,19 @@ const std::string& Media::description() const
     return m_description;
 }
 
+bool Media::setComposer( int64_t composerId )
+{
+    if ( m_composerId == composerId )
+        return true;
+    const std::string req = "UPDATE " + Table::Name +
+            " SET composer_id = ? WHERE id_media = ?";
+    if ( sqlite::Tools::executeUpdate( m_ml->getConn(), req,
+                                       sqlite::ForeignKey{ composerId }, m_id ) == false )
+        return false;
+    m_composerId = composerId;
+    return true;
+}
+
 bool Media::setDescription(std::string desc)
 {
     if ( m_description == desc )
