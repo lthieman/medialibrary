@@ -103,6 +103,7 @@ Media::Media( MediaLibraryPtr ml, sqlite::Row& row )
     , m_isPublic( row.extract<decltype(m_isPublic)>() )
     , m_nbSubscriptions( row.extract<decltype(m_nbSubscriptions)>() )
     , m_description( row.extract<decltype(m_description)>() )
+    , m_composerId( row.extract<decltype(m_composerId)>() )
 
     // End of DB fields extraction
     , m_metadata( m_ml, IMetadata::EntityType::Media )
@@ -2198,7 +2199,8 @@ std::string Media::schema( const std::string& tableName, uint32_t dbModel )
         "lyrics TEXT,"
         "is_public BOOLEAN NOT NULL DEFAULT FALSE,"
         "nb_subscriptions UNSIGNED INTEGER NOT NULL DEFAULT 0,"
-        "description TEXT,"
+        "description TEXT," +
+        std::string( dbModel >= 41 ? " composer_id UNSIGNED INTEGER," : "" ) +
         "FOREIGN KEY(group_id) REFERENCES " + MediaGroup::Table::Name +
             "(id_group) ON DELETE RESTRICT,"
         "FOREIGN KEY(folder_id) REFERENCES " + Folder::Table::Name

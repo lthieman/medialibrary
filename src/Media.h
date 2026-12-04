@@ -486,6 +486,7 @@ private:
         bool m_isPublic;
         uint32_t m_nbSubscriptions;
         std::string m_description;
+        int64_t m_composerId = 0;
 
         bool m_publicOnlyListing;
 
