@@ -181,6 +181,7 @@ namespace
         "AudioTrack",
         "Bookmark",
         "Chapter",
+        "Composer",
         "Device",
         "DeviceMountpoint",
         "File",

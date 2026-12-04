@@ -41,6 +41,7 @@
 #include "File.h"
 #include "Folder.h"
 #include "Genre.h"
+#include "Composer.h"
 #include "LockFile.h"
 #include "Media.h"
 #include "MediaLibrary.h"
@@ -406,6 +407,7 @@ bool MediaLibrary::createAllTables()
     Label::createTable( dbConn );
     Playlist::createTable( dbConn );
     Genre::createTable( dbConn );
+    Composer::createTable( dbConn );
     Album::createTable( dbConn );
     Show::createTable( dbConn );
     if ( Show::createUnknownShow( dbConn ) == false )
@@ -454,6 +456,7 @@ void MediaLibrary::deleteAllTables( sqlite::Connection* dbConn )
         Playlist::MediaRelationTable::Name,
         Genre::Table::Name,
         Genre::FtsTable::Name,
+        Composer::Table::Name,
         Album::Table::Name,
         Album::FtsTable::Name,
         Show::Table::Name,
@@ -548,6 +551,7 @@ InitializeResult MediaLibrary::checkDatabaseIntegrity()
             Label::checkDbModel( this ) &&
             Playlist::checkDbModel( this ) &&
             Genre::checkDbModel( this ) &&
+            Composer::checkDbModel( this ) &&
             Album::checkDbModel( this ) &&
             Show::checkDbModel( this ) &&
             ShowEpisode::checkDbModel( this ) &&
@@ -2286,6 +2290,13 @@ void MediaLibrary::migrateModel40to41()
     auto dbConn = getConn();
     sqlite::Connection::WeakDbContext weakConnCtx{ dbConn };
     auto t = dbConn->newTransaction();
+
+    std::string reqs[] = {
+#       include "database/migrations/migration40-41.sql"
+    };
+
+    for ( const auto& req : reqs )
+        sqlite::Tools::executeRequest( dbConn, req );
 
     m_settings.setDbModelVersion( 41 );
     t->commit();

@@ -8,6 +8,7 @@ medialib_src = [
   'Chapter.cpp',
   'Folder.cpp',
   'Genre.cpp',
+  'Composer.cpp',
   'Label.cpp',
   'LockFile.cpp',
   'Media.cpp',
