@@ -16,6 +16,14 @@ public:
         static int64_t Composer::*const PrimaryKey;
     };
 
+    enum class Triggers : uint8_t
+    {
+        UpdateOnMediaComposerIdChange,
+        UpdateIsPresent,
+        UpdateOnTrackDelete,
+        DeleteEmpty,
+    };
+
     Composer( MediaLibraryPtr ml, sqlite::Row& row );
     Composer( MediaLibraryPtr ml, std::string name );
 
@@ -25,6 +33,9 @@ public:
     uint32_t nbPresentTracks() const;
 
     static void createTable( sqlite::Connection* dbConn );
+    static void createTriggers( sqlite::Connection* dbConn );
+    static std::string trigger( Triggers trigger, uint32_t dbModel );
+    static std::string triggerName( Triggers trigger, uint32_t dbModel );
     static std::string schema( const std::string& tableName, uint32_t dbModel );
     static bool checkDbModel( MediaLibraryPtr ml );
     static std::shared_ptr<Composer> create( MediaLibraryPtr ml, std::string name );
