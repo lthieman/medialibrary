@@ -517,6 +517,7 @@ composer_tests = [
   'CaseInsensitive',
   'NbTracks',
   'Relink',
+  'NormalizeName',
 ]
 
 foreach t : composer_tests

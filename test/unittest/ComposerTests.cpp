@@ -6,6 +6,7 @@
 
 #include "Composer.h"
 #include "Media.h"
+#include "utils/Strings.h"
 
 struct ComposerTests : public Tests
 {
@@ -78,6 +79,20 @@ static void Relink( ComposerTests* T )
     ASSERT_EQ( 1u, c->nbTracks() );
 }
 
+static void NormalizeName( ComposerTests* )
+{
+    using medialibrary::utils::str::normalizeName;
+    ASSERT_EQ( "Antonín Dvořák", normalizeName( "Antonín Dvořák (1841-1904)" ) );
+    ASSERT_EQ( "Bach", normalizeName( "  Bach  (c. 1685-1750) " ) );
+    ASSERT_EQ( "Mahler", normalizeName( "Mahler (b. 1860)" ) );
+    ASSERT_EQ( "Satie", normalizeName( "Satie (1866\xE2\x80\x93" "1925)" ) );
+    ASSERT_EQ( "Ravel", normalizeName( "Ravel (1875-1937) (1900)" ) );
+    ASSERT_EQ( "Felix Mendelssohn", normalizeName( "Felix   Mendelssohn" ) );
+    ASSERT_EQ( "Handel (arr. Smith)", normalizeName( "Handel (arr. Smith)" ) );
+    ASSERT_EQ( "(1900)", normalizeName( "(1900)" ) );
+    ASSERT_EQ( "", normalizeName( "   " ) );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( ComposerTests )
@@ -87,6 +102,7 @@ int main( int ac, char** av )
     ADD_TEST( CaseInsensitive );
     ADD_TEST( NbTracks );
     ADD_TEST( Relink );
+    ADD_TEST( NormalizeName );
 
     END_TESTS
 }

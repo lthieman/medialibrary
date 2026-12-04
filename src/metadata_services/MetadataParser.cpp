@@ -35,6 +35,7 @@
 #include "Folder.h"
 #include "Genre.h"
 #include "Composer.h"
+#include "utils/Strings.h"
 #include "Media.h"
 #include "Playlist.h"
 #include "Show.h"
@@ -1284,7 +1285,7 @@ Status MetadataAnalyzer::parseAudioFile( IItem& item, Cache& cache )
 
 std::shared_ptr<Composer> MetadataAnalyzer::handleComposer( IItem& item ) const
 {
-    auto composerStr = item.meta( IItem::Metadata::Composer );
+    auto composerStr = utils::str::normalizeName( item.meta( IItem::Metadata::Composer ) );
     if ( composerStr.empty() == true )
         return nullptr;
     auto composer = Composer::fromName( m_ml, composerStr );

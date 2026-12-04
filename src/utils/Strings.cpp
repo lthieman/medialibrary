@@ -49,6 +49,63 @@ std::string trim( std::string value )
     return value;
 }
 
+static bool isDateGroup( std::string inner )
+{
+    // Treat an en dash (UTF-8 E2 80 93) as a regular dash
+    const std::string enDash = "\xE2\x80\x93";
+    for ( auto pos = inner.find( enDash ); pos != std::string::npos;
+          pos = inner.find( enDash, pos ) )
+        inner.replace( pos, enDash.size(), "-" );
+
+    bool hasDigit = false;
+    for ( auto c : inner )
+    {
+        if ( isdigit( static_cast<unsigned char>( c ) ) )
+            hasDigit = true;
+        else if ( c == ' ' || c == '-' || c == '?' || c == '.' || c == ',' )
+            continue;
+        else if ( c == 'b' || c == 'd' || c == 'c' || c == 'a' ||
+                  c == 'f' || c == 'l' )
+            continue; /* b. d. c. ca. fl. */
+        else
+            return false;
+    }
+    return hasDigit;
+}
+
+std::string normalizeName( std::string value )
+{
+    value = trim( std::move( value ) );
+    for ( ;; )
+    {
+        if ( value.empty() || value.back() != ')' )
+            break;
+        auto open = value.rfind( '(' );
+        if ( open == std::string::npos || open == 0 )
+            break;
+        if ( isDateGroup( value.substr( open + 1, value.size() - open - 2 ) ) == false )
+            break;
+        value = trim( value.substr( 0, open ) );
+    }
+    std::string out;
+    bool prevSpace = false;
+    for ( auto c : value )
+    {
+        if ( isspace( static_cast<unsigned char>( c ) ) )
+        {
+            if ( prevSpace == false )
+                out.push_back( ' ' );
+            prevSpace = true;
+        }
+        else
+        {
+            out.push_back( c );
+            prevSpace = false;
+        }
+    }
+    return out;
+}
+
 namespace utf8
 {
 

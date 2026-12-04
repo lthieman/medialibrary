@@ -36,6 +36,15 @@ namespace str
  */
 std::string trim( std::string value );
 
+/**
+ * @brief normalizeName Tidies a person's name coming from a tag.
+ *
+ * Trims the name, strips trailing parenthesized date ranges such as
+ * "(1841-1904)" or "(b. 1900)", and collapses repeated whitespace.
+ * Anything in parentheses that isn't clearly a date is left alone.
+ */
+std::string normalizeName( std::string value );
+
 namespace utf8
 {
 
