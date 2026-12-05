@@ -1250,7 +1250,10 @@ Status MetadataAnalyzer::parseAudioFile( IItem& item, Cache& cache )
             media->setComposer( composer->id() );
             auto work = handleWork( item, *composer );
             if ( work != nullptr )
+            {
                 media->setWork( work->id() );
+                handleMovement( item, *media );
+            }
         }
     }
     catch ( const sqlite::errors::ConstraintForeignKey& ex )
@@ -1339,6 +1342,33 @@ std::shared_ptr<Work> MetadataAnalyzer::handleWork( IItem& item,
     if ( work == nullptr )
         LOG_ERROR( "Failed to get/create Work" );
     return work;
+}
+
+void MetadataAnalyzer::handleMovement( IItem& item, Media& media ) const
+{
+    /* The number tag can be "2" or "2/4": keep the leading digits */
+    auto numberStr = utils::str::trim( item.meta( IItem::Metadata::MovementNumber ) );
+    uint32_t number = 0;
+    for ( auto c : numberStr )
+    {
+        if ( c < '0' || c > '9' )
+            break;
+        number = number * 10 + static_cast<uint32_t>( c - '0' );
+    }
+
+    auto name = utils::str::trim( item.meta( IItem::Metadata::MovementName ) );
+    if ( name.empty() == true )
+    {
+        /* No movement name tag: use the text after "Work: " in the title */
+        auto title = item.meta( IItem::Metadata::Title );
+        auto sep = title.find( ": " );
+        if ( sep != std::string::npos )
+            name = utils::str::trim( title.substr( sep + 2 ) );
+    }
+    if ( number == 0 && name.empty() == true )
+        return;
+    if ( media.setMovement( number, std::move( name ) ) == false )
+        LOG_ERROR( "Failed to set movement" );
 }
 
 std::shared_ptr<Genre> MetadataAnalyzer::handleGenre( IItem& item ) const
