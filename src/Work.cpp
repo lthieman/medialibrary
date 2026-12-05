@@ -3,6 +3,7 @@
 #endif
 
 #include "Work.h"
+#include "utils/Catalogue.h"
 #include "Settings.h"
 #include "Media.h"
 #include "database/SqliteTools.h"
@@ -26,6 +27,9 @@ Work::Work( MediaLibraryPtr ml, sqlite::Row& row )
 {
     /* title_folded is only a lookup key, it isn't kept in memory */
     row.extract<std::string>();
+    m_cataloguePrefix = row.extract<std::string>();
+    m_catalogueMajor = row.extract<uint32_t>();
+    m_catalogueMinor = row.extract<uint32_t>();
 
     assert( row.hasRemainingColumns() == false );
 }
@@ -37,7 +41,16 @@ Work::Work( MediaLibraryPtr ml, int64_t composerId, std::string title )
     , m_title( std::move( title ) )
     , m_nbTracks( 0 )
     , m_nbPresentTracks( 0 )
+    , m_catalogueMajor( 0 )
+    , m_catalogueMinor( 0 )
 {
+    utils::catalogue::Number n;
+    if ( utils::catalogue::parse( m_title, n ) == true )
+    {
+        m_cataloguePrefix = std::move( n.prefix );
+        m_catalogueMajor = n.major;
+        m_catalogueMinor = n.minor;
+    }
 }
 
 int64_t Work::id() const { return m_id; }
@@ -57,7 +70,7 @@ void Work::createTable( sqlite::Connection* dbConn )
                                    schema( Table::Name, Settings::DbModelVersion ) );
 }
 
-std::string Work::schema( const std::string& tableName, uint32_t )
+std::string Work::schema( const std::string& tableName, uint32_t dbModel )
 {
     assert( tableName == Table::Name );
     return "CREATE TABLE " + Table::Name +
@@ -68,8 +81,13 @@ std::string Work::schema( const std::string& tableName, uint32_t )
         "nb_tracks INTEGER NOT NULL DEFAULT 0,"
         "is_present INTEGER NOT NULL DEFAULT 0 "
             "CHECK(is_present <= nb_tracks),"
-        "title_folded TEXT NOT NULL,"
-        "UNIQUE(composer_id, title_folded) ON CONFLICT FAIL"
+        "title_folded TEXT NOT NULL" +
+        /* Columns added by ALTER TABLE end up before the table constraints */
+        std::string( dbModel >= 46 ?
+            ", catalogue_prefix TEXT"
+            ", catalogue_major UNSIGNED INTEGER"
+            ", catalogue_minor UNSIGNED INTEGER" : "" ) +
+        ",UNIQUE(composer_id, title_folded) ON CONFLICT FAIL"
     ")";
 }
 
@@ -172,14 +190,30 @@ bool Work::checkDbModel( MediaLibraryPtr ml )
            check( Triggers::DeleteEmpty );
 }
 
+bool Work::updateCatalogue( MediaLibraryPtr ml, int64_t workId,
+                            const std::string& title )
+{
+    static const std::string req = "UPDATE " + Table::Name +
+            " SET catalogue_prefix = ?, catalogue_major = ?, catalogue_minor = ?"
+            " WHERE id_work = ?";
+    utils::catalogue::Number n;
+    if ( utils::catalogue::parse( title, n ) == false )
+        return true;
+    return sqlite::Tools::executeUpdate( ml->getConn(), req, n.prefix, n.major,
+                                         n.minor, workId );
+}
+
 std::shared_ptr<Work> Work::create( MediaLibraryPtr ml, int64_t composerId,
                                     std::string title )
 {
     static const std::string req = "INSERT INTO " + Table::Name +
-            "(composer_id, title, title_folded) VALUES(?, ?, ?)";
+            "(composer_id, title, title_folded, catalogue_prefix, catalogue_major,"
+            " catalogue_minor) VALUES(?, ?, ?, NULLIF(?, ''), ?, ?)";
     auto folded = utils::str::foldName( title );
     auto self = std::make_shared<Work>( ml, composerId, std::move( title ) );
-    if ( insert( ml, self, req, composerId, self->m_title, folded ) == false )
+    if ( insert( ml, self, req, composerId, self->m_title, folded,
+                 self->m_cataloguePrefix,
+                 self->m_catalogueMajor, self->m_catalogueMinor ) == false )
         return nullptr;
     return self;
 }

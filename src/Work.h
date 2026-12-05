@@ -40,6 +40,9 @@ namespace medialibrary
     static std::string triggerName( Triggers trigger, uint32_t dbModel );
     static std::string schema( const std::string& tableName, uint32_t dbModel );
         static bool checkDbModel( MediaLibraryPtr ml );
+        /// Recompute the catalogue columns of a work from its title (migration)
+        static bool updateCatalogue( MediaLibraryPtr ml, int64_t workId,
+                                     const std::string& title );
         static std::shared_ptr<Work> create( MediaLibraryPtr ml, int64_t composerId,
                                              std::string title );
         static std::shared_ptr<Work> fromTitle( MediaLibraryPtr ml, int64_t composerId,
@@ -54,6 +57,9 @@ namespace medialibrary
         const std::string m_title;
         uint32_t m_nbTracks;
         uint32_t m_nbPresentTracks;
+        std::string m_cataloguePrefix;
+        uint32_t m_catalogueMajor;
+        uint32_t m_catalogueMinor;
 
         friend Work::Table;
     };

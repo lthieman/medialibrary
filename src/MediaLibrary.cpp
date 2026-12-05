@@ -1631,6 +1631,12 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
                 migrateModel44to45();
                 previousVersion = 45;
             }
+
+            if ( previousVersion == 45 )
+            {
+                migrateModel45to46();
+                previousVersion = 46;
+            }
             // To be continued in the future!
 
             migrationEpilogue( originalPreviousVersion );
@@ -2422,6 +2428,28 @@ void MediaLibrary::migrateModel44to45()
         sqlite::Tools::executeRequest( dbConn, req );
 
     m_settings.setDbModelVersion( 45 );
+    t->commit();
+}
+
+void MediaLibrary::migrateModel45to46()
+{
+    auto dbConn = getConn();
+    sqlite::Connection::WeakDbContext weakConnCtx{ dbConn };
+    auto t = dbConn->newTransaction();
+
+    std::string reqs[] = {
+        #       include "database/migrations/migration45-46.sql"
+    };
+
+    for ( const auto& req : reqs )
+        sqlite::Tools::executeRequest( dbConn, req );
+
+    /* Fill the catalogue number of the existing works */
+    auto works = Work::fetchAll<Work>( this );
+    for ( const auto& w : works )
+        Work::updateCatalogue( this, w->id(), w->title() );
+
+    m_settings.setDbModelVersion( 46 );
     t->commit();
 }
 
