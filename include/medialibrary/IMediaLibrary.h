@@ -106,6 +106,9 @@ enum class SortingCriteria
     // Only valid for works: by catalogue number (BWV, Hob., K, Op., ...),
     // works without one last
     CatalogueNumber,
+    // Only valid for works: grouped by category (symphonies, concertos, ...,
+    // see IWork::category()), then by title
+    Category,
 };
 
 

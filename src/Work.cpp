@@ -4,6 +4,7 @@
 
 #include "Work.h"
 #include "utils/Catalogue.h"
+#include "utils/WorkCategory.h"
 #include "Settings.h"
 #include "Media.h"
 #include "database/SqliteTools.h"
@@ -30,6 +31,7 @@ Work::Work( MediaLibraryPtr ml, sqlite::Row& row )
     m_cataloguePrefix = row.extract<std::string>();
     m_catalogueMajor = row.extract<uint32_t>();
     m_catalogueMinor = row.extract<uint32_t>();
+    m_category = row.extract<uint32_t>();
 
     assert( row.hasRemainingColumns() == false );
 }
@@ -43,6 +45,7 @@ Work::Work( MediaLibraryPtr ml, int64_t composerId, std::string title )
     , m_nbPresentTracks( 0 )
     , m_catalogueMajor( 0 )
     , m_catalogueMinor( 0 )
+    , m_category( static_cast<uint32_t>( utils::category::classify( m_title ) ) )
 {
     utils::catalogue::Number n;
     if ( utils::catalogue::parse( m_title, n ) == true )
@@ -65,6 +68,7 @@ std::string Work::catalogueNumber() const
     n.minor = m_catalogueMinor;
     return utils::catalogue::format( n );
 }
+uint32_t Work::category() const { return m_category; }
 uint32_t Work::nbTracks() const { return m_nbTracks; }
 uint32_t Work::nbPresentTracks() const { return m_nbPresentTracks; }
 
@@ -96,6 +100,7 @@ std::string Work::schema( const std::string& tableName, uint32_t dbModel )
             ", catalogue_prefix TEXT"
             ", catalogue_major UNSIGNED INTEGER"
             ", catalogue_minor UNSIGNED INTEGER" : "" ) +
+        std::string( dbModel >= 49 ? ", category UNSIGNED INTEGER" : "" ) +
         ",UNIQUE(composer_id, title_folded) ON CONFLICT FAIL"
     ")";
 }
@@ -212,17 +217,27 @@ bool Work::updateCatalogue( MediaLibraryPtr ml, int64_t workId,
                                          n.minor, workId );
 }
 
+bool Work::updateCategory( MediaLibraryPtr ml, int64_t workId, const std::string& title )
+{
+    static const std::string req = "UPDATE " + Table::Name +
+            " SET category = ? WHERE id_work = ?";
+    return sqlite::Tools::executeUpdate(
+                ml->getConn(), req,
+                static_cast<uint32_t>( utils::category::classify( title ) ), workId );
+}
+
 std::shared_ptr<Work> Work::create( MediaLibraryPtr ml, int64_t composerId,
                                     std::string title )
 {
     static const std::string req = "INSERT INTO " + Table::Name +
             "(composer_id, title, title_folded, catalogue_prefix, catalogue_major,"
-            " catalogue_minor) VALUES(?, ?, ?, NULLIF(?, ''), ?, ?)";
+            " catalogue_minor, category) VALUES(?, ?, ?, NULLIF(?, ''), ?, ?, ?)";
     auto folded = utils::str::foldName( title );
     auto self = std::make_shared<Work>( ml, composerId, std::move( title ) );
     if ( insert( ml, self, req, composerId, self->m_title, folded,
                  self->m_cataloguePrefix,
-                 self->m_catalogueMajor, self->m_catalogueMinor ) == false )
+                 self->m_catalogueMajor, self->m_catalogueMinor,
+                 self->m_category ) == false )
         return nullptr;
     return self;
 }
@@ -243,7 +258,15 @@ Query<IWork> Work::listForComposer( MediaLibraryPtr ml, int64_t composerId,
         req += " AND is_present > 0";
 
     std::string orderBy;
-    if ( params != nullptr && params->sort == SortingCriteria::CatalogueNumber )
+    if ( params != nullptr && params->sort == SortingCriteria::Category )
+    {
+        /* Grouped by category, alphabetically inside a group (the catalogue
+         * numbers of different forms and instruments don't mix well) */
+        const char* dir = params->desc == true ? " DESC" : "";
+        orderBy = " ORDER BY category" + std::string( dir ) +
+                  ", title COLLATE UTF8_NATURAL" + dir;
+    }
+    else if ( params != nullptr && params->sort == SortingCriteria::CatalogueNumber )
     {
         /* Works without a catalogue number go last, in either direction.
          * A composer's main catalogue (the prefix shared by most of their

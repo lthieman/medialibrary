@@ -31,6 +31,7 @@ namespace medialibrary
         virtual int64_t composerId() const override;
         virtual const std::string& title() const override;
         virtual std::string catalogueNumber() const override;
+        virtual uint32_t category() const override;
         virtual uint32_t nbTracks() const override;
         virtual uint32_t nbPresentTracks() const override;
         virtual Query<IMedia> tracks( const QueryParameters* params ) const override;
@@ -42,6 +43,9 @@ namespace medialibrary
     static std::string schema( const std::string& tableName, uint32_t dbModel );
         static bool checkDbModel( MediaLibraryPtr ml );
         /// Recompute the catalogue columns of a work from its title (migration)
+        /// Recompute the category of a work from its title (migration)
+        static bool updateCategory( MediaLibraryPtr ml, int64_t workId,
+                                    const std::string& title );
         static bool updateCatalogue( MediaLibraryPtr ml, int64_t workId,
                                      const std::string& title );
         static std::shared_ptr<Work> create( MediaLibraryPtr ml, int64_t composerId,
@@ -61,6 +65,7 @@ namespace medialibrary
         std::string m_cataloguePrefix;
         uint32_t m_catalogueMajor;
         uint32_t m_catalogueMinor;
+        uint32_t m_category;
 
         friend Work::Table;
     };

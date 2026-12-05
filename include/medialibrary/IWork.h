@@ -19,6 +19,12 @@ public:
     /// Catalogue number found in the title ("BWV 828", "K. 551", "Op. 10 no. 6",
     /// "Hob. XVI:8"), or an empty string
     virtual std::string catalogueNumber() const = 0;
+    /**
+     * @brief category The kind of work guessed from its title (symphony,
+     *        concerto, ...). The value is the position of the group when
+     *        sorting by SortingCriteria::Category; the last value is "other".
+     */
+    virtual uint32_t category() const = 0;
     /// Number of tracks of this work, present or not
     virtual uint32_t nbTracks() const = 0;
     /// Number of tracks of this work that are currently present

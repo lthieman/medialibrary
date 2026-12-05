@@ -1687,6 +1687,12 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
                 migrateModel47to48();
                 previousVersion = 48;
             }
+
+            if ( previousVersion == 48 )
+            {
+                migrateModel48to49();
+                previousVersion = 49;
+            }
             // To be continued in the future!
 
             migrationEpilogue( originalPreviousVersion );
@@ -2539,6 +2545,28 @@ void MediaLibrary::migrateModel47to48()
         Composer::updateSortName( this, c->id(), c->name() );
 
     m_settings.setDbModelVersion( 48 );
+    t->commit();
+}
+
+void MediaLibrary::migrateModel48to49()
+{
+    auto dbConn = getConn();
+    sqlite::Connection::WeakDbContext weakConnCtx{ dbConn };
+    auto t = dbConn->newTransaction();
+
+    std::string reqs[] = {
+        #       include "database/migrations/migration48-49.sql"
+    };
+
+    for ( const auto& req : reqs )
+        sqlite::Tools::executeRequest( dbConn, req );
+
+    /* Fill the category of the existing works */
+    auto works = Work::fetchAll<Work>( this );
+    for ( const auto& w : works )
+        Work::updateCategory( this, w->id(), w->title() );
+
+    m_settings.setDbModelVersion( 49 );
     t->commit();
 }
 

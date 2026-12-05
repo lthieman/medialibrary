@@ -10,6 +10,7 @@
 #include "Album.h"
 #include "database/SqliteErrors.h"
 #include "utils/Catalogue.h"
+#include "utils/WorkCategory.h"
 
 struct WorkTests : public Tests
 {
@@ -230,6 +231,78 @@ static void SortByCatalogue( WorkTests* T )
     ASSERT_EQ( "Rondo", works[4]->title() );
 }
 
+static void SortByCategory( WorkTests* T )
+{
+    auto add = [T]( const std::string& title ) {
+        auto w = Work::create( T->ml.get(), T->composer->id(), title );
+        auto m = std::static_pointer_cast<Media>(
+                    T->ml->addMedia( title + ".mp3", IMedia::Type::Audio ) );
+        ASSERT_TRUE( m->setWork( w->id() ) );
+    };
+    add( "Piano Sonata no. 2, op. 2 no. 2" );
+    add( "Bagatelle, op. 33 no. 1" );
+    add( "Symphony no. 9, op. 125" );
+    add( "Piano Sonata no. 1, op. 2 no. 1" );
+    add( "Symphony no. 1, op. 21" );
+    add( "Fidelio" );
+    add( "Violin Concerto, op. 61" );
+    auto composer = T->ml->composer( T->composer->id() );
+
+    QueryParameters params{};
+    params.sort = SortingCriteria::Category;
+    auto works = composer->works( &params )->all();
+    ASSERT_EQ( 7u, works.size() );
+    /* Symphonies, concertos, sonatas, piano pieces, other; by title inside */
+    ASSERT_EQ( "Symphony no. 1, op. 21", works[0]->title() );
+    ASSERT_EQ( "Symphony no. 9, op. 125", works[1]->title() );
+    ASSERT_EQ( "Violin Concerto, op. 61", works[2]->title() );
+    ASSERT_EQ( "Piano Sonata no. 1, op. 2 no. 1", works[3]->title() );
+    ASSERT_EQ( "Piano Sonata no. 2, op. 2 no. 2", works[4]->title() );
+    ASSERT_EQ( "Bagatelle, op. 33 no. 1", works[5]->title() );
+    ASSERT_EQ( "Fidelio", works[6]->title() );
+    ASSERT_EQ( 0u, works[0]->category() );
+    ASSERT_EQ( 10u, works[6]->category() );
+}
+
+static void Classify( WorkTests* )
+{
+    using medialibrary::utils::category::Category;
+    using medialibrary::utils::category::classify;
+    auto check = []( Category expected, const char* title ) {
+        ASSERT_EQ( static_cast<uint32_t>( expected ),
+                   static_cast<uint32_t>( classify( title ) ) );
+    };
+    check( Category::Symphony, "Symphony no. 24 in B-flat major, K. 173dA" );
+    check( Category::Symphony, "Symfonie č. 2 B dur, op. 4" );
+    check( Category::Symphony, "Sinfonie Nr. 5 c-Moll" );
+    check( Category::Orchestral, "Symphonic Dances, op. 45" );
+    check( Category::Concerto, "Concerto for Violin and Orchestra in D major Op. 77" );
+    check( Category::Concerto, "Violinkonzert in e-Moll, op. 64" );
+    check( Category::Concerto, "Italienisches Konzert F-Dur, BWV 971" );
+    check( Category::ChamberMusic, "String Quartet no. 16 in F major, op. 135" );
+    check( Category::ChamberMusic, "Klaviertrio Es-dur, Hob. XV:29" );
+    check( Category::ChamberMusic, "Piano Quintet in E-flat major, op. 44" );
+    check( Category::Sonata, "Sonata for Piano no. 28 in A major, op. 101" );
+    check( Category::Sonata, "Sonate Nr. 1 G-Dur für Klavier und Violine" );
+    check( Category::Variations, "Variationen über ein ungarishes Lied D-dur" );
+    check( Category::Variations, "Variations brillantes on \"Je vends\" from the Opera \"Ludovic\"" );
+    check( Category::SacredAndChoral, "Ein deutsches Requiem, op. 45" );
+    check( Category::SacredAndChoral, "Mass in B minor, BWV 232" );
+    check( Category::OperaAndBallet, "Swan Lake, ballet" );
+    check( Category::Vocal, "Winterreise, D. 911" );
+    check( Category::Vocal, "Song in G major, op. 74 no. 9" );
+    check( Category::Orchestral, "Englische Suite Nr. 4 F-Dur, BWV 809" );
+    check( Category::PianoAndSolo, "Präludium C-Dur, BWV 939" );
+    check( Category::PianoAndSolo, "Étude in A minor, op. 25 no. 4" );
+    check( Category::PianoAndSolo, "6 Klavierstücke, op. 118" );
+    check( Category::PianoAndSolo, "Polonaise in F minor, op. 71 no. 3" );
+    check( Category::Other, "The Tale of the Tsar Saltan" );
+    check( Category::Other, "" );
+    /* Whole words only where it matters */
+    check( Category::Other, "Massimo" );
+    check( Category::Other, "Operations" );
+}
+
 static void Catalogue( WorkTests* T )
 {
     using medialibrary::utils::catalogue::Number;
@@ -295,6 +368,8 @@ int main( int ac, char** av )
     ADD_TEST( Tracks );
     ADD_TEST( Catalogue );
     ADD_TEST( SortByCatalogue );
+    ADD_TEST( SortByCategory );
+    ADD_TEST( Classify );
 
     END_TESTS
 }

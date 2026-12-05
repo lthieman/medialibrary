@@ -51,6 +51,7 @@ medialib_src = [
   'utils/Filename.cpp',
   'utils/ModificationsNotifier.cpp',
   'utils/Catalogue.cpp',
+  'utils/WorkCategory.cpp',
   'utils/Strings.cpp',
   'utils/Url.cpp',
   'utils/File.cpp',

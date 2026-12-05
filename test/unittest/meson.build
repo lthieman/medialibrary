@@ -604,6 +604,8 @@ work_tests = [
   'Tracks',
   'Catalogue',
   'SortByCatalogue',
+  'SortByCategory',
+  'Classify',
 ]
 
 foreach t : work_tests
