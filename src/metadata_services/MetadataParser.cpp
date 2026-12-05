@@ -1323,7 +1323,20 @@ std::shared_ptr<Work> MetadataAnalyzer::handleWork( IItem& item,
                                                     const Composer& composer ) const
 {
     auto workStr = utils::str::trim( item.meta( IItem::Metadata::Work ) );
-    if ( workStr.empty() == true )
+    if ( workStr.empty() == false )
+    {
+        /* MusicBrainz Picard writes the movement-level work ("Work: Movement"):
+         * keep only the part before the first ": " so movements group together */
+        auto sep = workStr.find( ": " );
+        if ( sep != std::string::npos )
+        {
+            auto head = utils::str::trim( workStr.substr( 0, sep ) );
+            if ( head.empty() == false &&
+                 utils::str::trim( workStr.substr( sep + 2 ) ).empty() == false )
+                workStr = std::move( head );
+        }
+    }
+    else
     {
         /* No work tag: assume a "Work: Movement" title */
         auto title = item.meta( IItem::Metadata::Title );
