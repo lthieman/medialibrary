@@ -32,7 +32,7 @@
 namespace medialibrary
 {
 
-const uint32_t Settings::DbModelVersion = 41u;
+const uint32_t Settings::DbModelVersion = 42u;
 const uint32_t Settings::MaxTaskAttempts = 2u;
 const uint32_t Settings::MaxLinkTaskAttempts = 6u;
 const uint32_t Settings::DefaultNbCachedMediaPerSubscription = 2u;

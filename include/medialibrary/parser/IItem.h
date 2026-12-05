@@ -84,6 +84,7 @@ public:
         Season,
         ShowNotes,
         Composer,
+        Work,
 
         /* for convenience, please keep this last */
         NbValues,

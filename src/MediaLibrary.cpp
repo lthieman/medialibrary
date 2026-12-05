@@ -42,6 +42,7 @@
 #include "Folder.h"
 #include "Genre.h"
 #include "Composer.h"
+#include "Work.h"
 #include "LockFile.h"
 #include "Media.h"
 #include "MediaLibrary.h"
@@ -408,6 +409,7 @@ bool MediaLibrary::createAllTables()
     Playlist::createTable( dbConn );
     Genre::createTable( dbConn );
     Composer::createTable( dbConn );
+    Work::createTable( dbConn );
     Album::createTable( dbConn );
     Show::createTable( dbConn );
     if ( Show::createUnknownShow( dbConn ) == false )
@@ -457,6 +459,7 @@ void MediaLibrary::deleteAllTables( sqlite::Connection* dbConn )
         Genre::Table::Name,
         Genre::FtsTable::Name,
         Composer::Table::Name,
+        Work::Table::Name,
         Album::Table::Name,
         Album::FtsTable::Name,
         Show::Table::Name,
@@ -553,6 +556,7 @@ InitializeResult MediaLibrary::checkDatabaseIntegrity()
             Playlist::checkDbModel( this ) &&
             Genre::checkDbModel( this ) &&
             Composer::checkDbModel( this ) &&
+            Work::checkDbModel( this ) &&
             Album::checkDbModel( this ) &&
             Show::checkDbModel( this ) &&
             ShowEpisode::checkDbModel( this ) &&
@@ -1577,6 +1581,12 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
                 migrateModel40to41();
                 previousVersion = 41;
             }
+
+            if ( previousVersion == 41 )
+            {
+                migrateModel41to42();
+                previousVersion = 42;
+            }
             // To be continued in the future!
 
             migrationEpilogue( originalPreviousVersion );
@@ -2300,6 +2310,23 @@ void MediaLibrary::migrateModel40to41()
         sqlite::Tools::executeRequest( dbConn, req );
 
     m_settings.setDbModelVersion( 41 );
+    t->commit();
+}
+
+void MediaLibrary::migrateModel41to42()
+{
+    auto dbConn = getConn();
+    sqlite::Connection::WeakDbContext weakConnCtx{ dbConn };
+    auto t = dbConn->newTransaction();
+
+    std::string reqs[] = {
+        #       include "database/migrations/migration41-42.sql"
+    };
+
+    for ( const auto& req : reqs )
+        sqlite::Tools::executeRequest( dbConn, req );
+
+    m_settings.setDbModelVersion( 42 );
     t->commit();
 }
 

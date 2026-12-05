@@ -534,6 +534,25 @@ label_test_exe = executable('label_tests', 'LabelTests.cpp',
   build_by_default: false,
 )
 
+work_test_exe = executable('work_tests', 'WorkTests.cpp',
+  objects: common_test_objs,
+  link_with: [medialib],
+  include_directories: [includes, test_include_dir],
+  dependencies: [sqlite3_dep],
+  build_by_default: false,
+)
+
+work_tests = [
+  'Create',
+  'FromTitle',
+  'CaseAndAccents',
+  'PerComposer',
+]
+
+foreach t : work_tests
+  test('Work.' + t, work_test_exe, args: t, suite: ['unittest', 'Work'])
+endforeach
+
 label_tests = [
   'Add',
   'Remove',

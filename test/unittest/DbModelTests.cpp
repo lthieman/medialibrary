@@ -220,6 +220,7 @@ namespace
         "ThumbnailCleanup",
         "ThumbnailLinking",
         "VideoTrack",
+        "Work"
     };
 
     bool checkAlphaOrderedVector( const std::vector<const char*>& in )
