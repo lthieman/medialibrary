@@ -526,6 +526,26 @@ foreach t : composer_tests
   test('Composer.' + t, composer_test_exe, args: t, suite: ['unittest', 'Composer'])
 endforeach
 
+conductor_test_exe = executable('conductor_tests', 'ConductorTests.cpp',
+  objects: common_test_objs,
+  link_with: [medialib],
+  include_directories: [includes, test_include_dir],
+  dependencies: [sqlite3_dep],
+  build_by_default: false,
+)
+
+conductor_tests = [
+  'Create',
+  'FromName',
+  'Accents',
+  'NbTracks',
+  'Relink',
+]
+
+foreach t : conductor_tests
+  test('Conductor.' + t, conductor_test_exe, args: t, suite: ['unittest', 'Conductor'])
+endforeach
+
 label_test_exe = executable('label_tests', 'LabelTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],
