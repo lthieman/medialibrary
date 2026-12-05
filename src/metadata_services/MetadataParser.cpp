@@ -1449,6 +1449,9 @@ void MetadataAnalyzer::handleMovement( IItem& item, Media& media ) const
         if ( sep != std::string::npos )
             name = utils::str::trim( title.substr( sep + 2 ) );
     }
+    /* No number tag: "II. Andante" is the second movement */
+    if ( number == 0 )
+        number = utils::str::leadingRoman( name );
     if ( number == 0 && name.empty() == true )
         return;
     if ( media.setMovement( number, std::move( name ) ) == false )

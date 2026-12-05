@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 namespace medialibrary
@@ -63,6 +64,11 @@ std::string sortName( const std::string& value );
  * accents: "Ludwig van Beethoven" -> "Beethoven, Ludwig van".
  */
 std::string surnameFirst( const std::string& value );
+/**
+ * @brief leadingRoman Returns the value of an upper case Roman numeral that
+ * starts \a value and is followed by '.' or ')' ("IV. Finale" -> 4), or 0.
+ */
+uint32_t leadingRoman( const std::string& value );
 /**
  * @brief likePattern Builds a LIKE pattern (to use with ESCAPE '\\') matching
  *        names that contain \a value, compared through foldName().

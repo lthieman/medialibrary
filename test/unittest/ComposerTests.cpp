@@ -153,6 +153,21 @@ static void DisplayName( ComposerTests* )
     ASSERT_EQ( "", surnameFirst( "" ) );
 }
 
+static void LeadingRoman( ComposerTests* )
+{
+    using medialibrary::utils::str::leadingRoman;
+    ASSERT_EQ( 1u, leadingRoman( "I. Allegro molto" ) );
+    ASSERT_EQ( 4u, leadingRoman( "IV. Finale" ) );
+    ASSERT_EQ( 9u, leadingRoman( "IX) Presto" ) );
+    ASSERT_EQ( 14u, leadingRoman( "  XIV. Scherzo" ) );
+    ASSERT_EQ( 0u, leadingRoman( "Allegro" ) );
+    ASSERT_EQ( 0u, leadingRoman( "Vivace" ) );
+    ASSERT_EQ( 0u, leadingRoman( "I want it" ) );
+    ASSERT_EQ( 0u, leadingRoman( "iv. lower" ) );
+    ASSERT_EQ( 0u, leadingRoman( "IV" ) );
+    ASSERT_EQ( 0u, leadingRoman( "" ) );
+}
+
 static void SortBySurname( ComposerTests* T )
 {
     std::vector<std::string> names = { "Ludwig van Beethoven", "Johann Sebastian Bach",
@@ -329,6 +344,7 @@ int main( int ac, char** av )
     ADD_TEST( FoldName );
     ADD_TEST( SortName );
     ADD_TEST( DisplayName );
+    ADD_TEST( LeadingRoman );
     ADD_TEST( SortBySurname );
     ADD_TEST( Accents );
     ADD_TEST( ListAll );

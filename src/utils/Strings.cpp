@@ -211,6 +211,39 @@ std::string surnameFirst( const std::string& value )
     return given.empty() ? surname : surname + ", " + given;
 }
 
+uint32_t leadingRoman( const std::string& value )
+{
+    auto digit = []( char c ) -> uint32_t {
+        switch ( c )
+        {
+            case 'I': return 1;
+            case 'V': return 5;
+            case 'X': return 10;
+            case 'L': return 50;
+            default: return 0;
+        }
+    };
+    size_t i = 0;
+    while ( i < value.size() && isspace( static_cast<unsigned char>( value[i] ) ) )
+        ++i;
+    uint32_t total = 0;
+    uint32_t prev = 0;
+    size_t start = i;
+    while ( i < value.size() && digit( value[i] ) != 0 )
+    {
+        auto v = digit( value[i] );
+        total += v;
+        if ( prev != 0 && prev < v )
+            total -= 2 * prev;
+        prev = v;
+        ++i;
+    }
+    if ( i == start || i - start > 8 || i >= value.size() ||
+         ( value[i] != '.' && value[i] != ')' ) )
+        return 0;
+    return total;
+}
+
 std::string likePattern( const std::string& value )
 {
     std::string res{ "%" };

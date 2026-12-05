@@ -522,6 +522,7 @@ composer_tests = [
   'FoldName',
   'SortName',
   'DisplayName',
+  'LeadingRoman',
   'SortBySurname',
   'Accents',
   'ListAll',
