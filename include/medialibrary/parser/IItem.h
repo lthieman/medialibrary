@@ -88,6 +88,7 @@ public:
         MovementName,
         MovementNumber,
         Conductor,
+        Ensemble,
 
         /* for convenience, please keep this last */
         NbValues,

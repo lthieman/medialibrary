@@ -37,6 +37,7 @@
 #include "Composer.h"
 #include "Work.h"
 #include "Conductor.h"
+#include "Ensemble.h"
 #include "utils/Strings.h"
 #include "Media.h"
 #include "Playlist.h"
@@ -1249,6 +1250,9 @@ Status MetadataAnalyzer::parseAudioFile( IItem& item, Cache& cache )
         auto conductor = handleConductor( item );
         if ( conductor != nullptr )
             media->setConductor( conductor->id() );
+        auto ensemble = handleEnsemble( item );
+        if ( ensemble != nullptr )
+            media->setEnsemble( ensemble->id() );
         if ( composer != nullptr )
         {
             media->setComposer( composer->id() );
@@ -1369,6 +1373,29 @@ std::shared_ptr<Conductor> MetadataAnalyzer::handleConductor( IItem& item ) cons
         LOG_ERROR( "Failed to get/create Conductor" );
     /* TODO: notify conductor creation once a notifier exists */
     return conductor;
+}
+
+std::shared_ptr<Ensemble> MetadataAnalyzer::handleEnsemble( IItem& item ) const
+{
+    auto name = utils::str::normalizeName( item.meta( IItem::Metadata::Ensemble ) );
+    if ( name.empty() == true )
+        return nullptr;
+    auto ensemble = Ensemble::fromName( m_ml, name );
+    if ( ensemble != nullptr )
+        return ensemble;
+    try
+    {
+        ensemble = Ensemble::create( m_ml, name );
+    }
+    catch ( const sqlite::errors::ConstraintUnique& )
+    {
+        /* Another track with the same ensemble was parsed concurrently */
+        ensemble = Ensemble::fromName( m_ml, name );
+    }
+    if ( ensemble == nullptr )
+        LOG_ERROR( "Failed to get/create Ensemble" );
+    /* TODO: notify ensemble creation once a notifier exists */
+    return ensemble;
 }
 
 void MetadataAnalyzer::handleMovement( IItem& item, Media& media ) const
