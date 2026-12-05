@@ -7,6 +7,7 @@
 #include "Media.h"
 #include "database/SqliteTools.h"
 #include "database/SqliteQuery.h"
+#include "utils/Strings.h"
 
 namespace medialibrary
 {
@@ -22,6 +23,9 @@ Composer::Composer( MediaLibraryPtr ml, sqlite::Row& row )
     , m_nbTracks( row.extract<decltype(m_nbTracks)>() )
     , m_nbPresentTracks( row.extract<decltype(m_nbPresentTracks)>() )
 {
+    /* name_folded is only a lookup key, it isn't kept in memory */
+    row.extract<std::string>();
+
     assert( row.hasRemainingColumns() == false );
 }
 
@@ -48,13 +52,14 @@ void Composer::createTable( sqlite::Connection* dbConn )
 std::string Composer::schema( const std::string& tableName, uint32_t )
 {
     assert( tableName == Table::Name );
-    return "CREATE TABLE " + Table::Name +
+        return "CREATE TABLE " + Table::Name +
     "("
         "id_composer INTEGER PRIMARY KEY AUTOINCREMENT,"
-        "name TEXT COLLATE NOCASE UNIQUE ON CONFLICT FAIL,"
+        "name TEXT COLLATE NOCASE,"
         "nb_tracks INTEGER NOT NULL DEFAULT 0,"
         "is_present INTEGER NOT NULL DEFAULT 0 "
-            "CHECK(is_present <= nb_tracks)"
+            "CHECK(is_present <= nb_tracks),"
+        "name_folded TEXT UNIQUE ON CONFLICT FAIL"
     ")";
 }
 
@@ -160,17 +165,20 @@ bool Composer::checkDbModel( MediaLibraryPtr ml )
 
 std::shared_ptr<Composer> Composer::create( MediaLibraryPtr ml, std::string name )
 {
-    static const std::string req = "INSERT INTO " + Table::Name + "(name) VALUES(?)";
+    static const std::string req = "INSERT INTO " + Table::Name +
+            "(name, name_folded) VALUES(?, ?)";
+    auto folded = utils::str::foldName( name );
     auto self = std::make_shared<Composer>( ml, std::move( name ) );
-    if ( insert( ml, self, req, self->m_name ) == false )
+    if ( insert( ml, self, req, self->m_name, folded ) == false )
         return nullptr;
     return self;
 }
 
 std::shared_ptr<Composer> Composer::fromName( MediaLibraryPtr ml, const std::string& name )
 {
-    static const std::string req = "SELECT * FROM " + Table::Name + " WHERE name = ?";
-    return fetch( ml, req, name );
+    static const std::string req = "SELECT * FROM " + Table::Name +
+            " WHERE name_folded = ?";
+    return fetch( ml, req, utils::str::foldName( name ) );
 }
 
 }

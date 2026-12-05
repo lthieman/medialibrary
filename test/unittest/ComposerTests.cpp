@@ -103,6 +103,16 @@ static void FoldName( ComposerTests* )
     ASSERT_EQ( "", foldName( "" ) );
 }
 
+static void Accents( ComposerTests* T )
+{
+    auto c2 = T->ml->createComposer( "Antonín Dvořák" );
+    ASSERT_NON_NULL( c2 );
+    auto c3 = Composer::fromName( T->ml.get(), "Antonin Dvorak" );
+    ASSERT_NON_NULL( c3 );
+    ASSERT_EQ( c2->id(), c3->id() );
+    ASSERT_EQ( "Antonín Dvořák", c3->name() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( ComposerTests )
@@ -114,6 +124,7 @@ int main( int ac, char** av )
     ADD_TEST( Relink );
     ADD_TEST( NormalizeName );
     ADD_TEST( FoldName );
+    ADD_TEST( Accents );
 
     END_TESTS
 }

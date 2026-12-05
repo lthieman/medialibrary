@@ -519,6 +519,7 @@ composer_tests = [
   'Relink',
   'NormalizeName',
   'FoldName',
+  'Accents',
 ]
 
 foreach t : composer_tests
