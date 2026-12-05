@@ -30,6 +30,7 @@ namespace medialibrary
         virtual int64_t id() const override;
         virtual int64_t composerId() const override;
         virtual const std::string& title() const override;
+        virtual std::string catalogueNumber() const override;
         virtual uint32_t nbTracks() const override;
         virtual uint32_t nbPresentTracks() const override;
         virtual Query<IMedia> tracks( const QueryParameters* params ) const override;

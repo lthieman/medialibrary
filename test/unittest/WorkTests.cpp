@@ -228,7 +228,7 @@ static void SortByCatalogue( WorkTests* T )
     ASSERT_EQ( "Rondo", works[4]->title() );
 }
 
-static void Catalogue( WorkTests* )
+static void Catalogue( WorkTests* T )
 {
     using medialibrary::utils::catalogue::Number;
     using medialibrary::utils::catalogue::parse;
@@ -254,6 +254,24 @@ static void Catalogue( WorkTests* )
     check( "Symphony in D, D. 944", "D", 944u, 0u );
     check( "Sonata in B, B. 4", "B", 4u, 0u );
     check( "String Quartet in F major, Hess 34", "Hess", 34u, 0u );
+    Number f;
+    f.prefix = "Hob"; f.major = 16; f.minor = 8;
+    ASSERT_EQ( std::string( "Hob. XVI:8" ), medialibrary::utils::catalogue::format( f ) );
+    f.prefix = "Hob"; f.major = 18; f.minor = 0;
+    ASSERT_EQ( std::string( "Hob. XVIII" ), medialibrary::utils::catalogue::format( f ) );
+    f.prefix = "Op"; f.major = 10; f.minor = 6;
+    ASSERT_EQ( std::string( "Op. 10 no. 6" ), medialibrary::utils::catalogue::format( f ) );
+    f.prefix = "K"; f.major = 551; f.minor = 0;
+    ASSERT_EQ( std::string( "K. 551" ), medialibrary::utils::catalogue::format( f ) );
+    f.prefix = "BWV"; f.major = 828;
+    ASSERT_EQ( std::string( "BWV 828" ), medialibrary::utils::catalogue::format( f ) );
+    ASSERT_EQ( std::string(), medialibrary::utils::catalogue::format( Number{} ) );
+    /* Through the entity */
+    {
+        auto c = Work::create( T->ml.get(), T->composer->id(), "Sonata, op. 10 no. 2" );
+        ASSERT_EQ( std::string( "Op. 10 no. 2" ), c->catalogueNumber() );
+        ASSERT_EQ( std::string(), T->w->catalogueNumber() );
+    }
     /* Key letters and movement numbers are not catalogue numbers */
     ASSERT_FALSE( parse( "Sonata in D major", n ) );
     ASSERT_FALSE( parse( "Piano Sonata in B flat, 3 pieces", n ) );

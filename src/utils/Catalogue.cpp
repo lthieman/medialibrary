@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <cstring>
+#include <string>
 
 namespace medialibrary
 {
@@ -89,6 +90,34 @@ uint32_t readNo( const std::string& s, size_t i )
     return readNumber( s, i );
 }
 
+}
+
+std::string format( const Number& n )
+{
+    if ( n.prefix.empty() == true )
+        return {};
+    const auto major = std::to_string( n.major );
+    const auto minor = std::to_string( n.minor );
+    if ( n.prefix == "Hob" )
+    {
+        static const struct { uint32_t v; const char* s; } romans[] = {
+            { 100, "C" }, { 90, "XC" }, { 50, "L" }, { 40, "XL" }, { 10, "X" },
+            { 9, "IX" }, { 5, "V" }, { 4, "IV" }, { 1, "I" } };
+        std::string roman;
+        auto v = n.major;
+        for ( const auto& r : romans )
+            while ( v >= r.v )
+            {
+                roman += r.s;
+                v -= r.v;
+            }
+        return "Hob. " + roman + ( n.minor != 0 ? ":" + minor : std::string{} );
+    }
+    if ( n.prefix == "Op" )
+        return "Op. " + major + ( n.minor != 0 ? " no. " + minor : std::string{} );
+    if ( n.prefix == "K" || n.prefix == "D" || n.prefix == "B" || n.prefix == "L" )
+        return n.prefix + ". " + major;
+    return n.prefix + " " + major;
 }
 
 bool parse( const std::string& title, Number& out )

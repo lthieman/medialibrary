@@ -30,6 +30,12 @@ struct Number
  */
 bool parse( const std::string& title, Number& out );
 
+/**
+ * Display text of a catalogue number: "BWV 828", "K. 551", "Op. 10 no. 6",
+ * "Hob. XVI:8". Empty if the prefix is empty.
+ */
+std::string format( const Number& n );
+
 }
 }
 }

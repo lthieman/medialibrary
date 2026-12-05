@@ -16,6 +16,9 @@ public:
     virtual int64_t id() const = 0;
     virtual int64_t composerId() const = 0;
     virtual const std::string& title() const = 0;
+    /// Catalogue number found in the title ("BWV 828", "K. 551", "Op. 10 no. 6",
+    /// "Hob. XVI:8"), or an empty string
+    virtual std::string catalogueNumber() const = 0;
     /// Number of tracks of this work, present or not
     virtual uint32_t nbTracks() const = 0;
     /// Number of tracks of this work that are currently present

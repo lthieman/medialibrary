@@ -56,6 +56,15 @@ Work::Work( MediaLibraryPtr ml, int64_t composerId, std::string title )
 int64_t Work::id() const { return m_id; }
 int64_t Work::composerId() const { return m_composerId; }
 const std::string& Work::title() const { return m_title; }
+
+std::string Work::catalogueNumber() const
+{
+    utils::catalogue::Number n;
+    n.prefix = m_cataloguePrefix;
+    n.major = m_catalogueMajor;
+    n.minor = m_catalogueMinor;
+    return utils::catalogue::format( n );
+}
 uint32_t Work::nbTracks() const { return m_nbTracks; }
 uint32_t Work::nbPresentTracks() const { return m_nbPresentTracks; }
 
