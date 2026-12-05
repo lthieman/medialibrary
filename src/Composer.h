@@ -29,6 +29,7 @@ public:
 
     virtual int64_t id() const override;
     virtual const std::string& name() const override;
+    virtual std::string displayName() const override;
     virtual uint32_t nbTracks() const override;
     virtual uint32_t nbPresentTracks() const override;
     virtual Query<IWork> works( const QueryParameters* params ) const override;
@@ -43,6 +44,7 @@ public:
     static bool checkDbModel( MediaLibraryPtr ml );
     static std::shared_ptr<Composer> create( MediaLibraryPtr ml, std::string name,
                                              const std::string& mbid = {} );
+    static bool updateSortName( MediaLibraryPtr ml, int64_t id, const std::string& name );
     static std::shared_ptr<Composer> fromMbid( MediaLibraryPtr ml, const std::string& mbid );
     const std::string& mbid() const;
     bool setMbid( const std::string& mbid );

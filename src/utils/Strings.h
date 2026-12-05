@@ -51,6 +51,19 @@ std::string normalizeName( std::string value );
  */
 std::string foldName( const std::string& value );
 /**
+ * @brief sortName Returns the key used to sort people by surname: the folded
+ * name with the last word first ("Ludwig van Beethoven" -> "beethoven ludwig van").
+ *
+ * "Surname, Given" is understood, and trailing suffixes (Jr., Sr., II, III...)
+ * stay at the end. A single word is returned as is.
+ */
+std::string sortName( const std::string& value );
+/**
+ * @brief surnameFirst The display form matching sortName(), keeping case and
+ * accents: "Ludwig van Beethoven" -> "Beethoven, Ludwig van".
+ */
+std::string surnameFirst( const std::string& value );
+/**
  * @brief likePattern Builds a LIKE pattern (to use with ESCAPE '\\') matching
  *        names that contain \a value, compared through foldName().
  */

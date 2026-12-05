@@ -31,6 +31,8 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
+#include <sstream>
+#include <vector>
 #include <utf8proc.h>
 
 namespace medialibrary
@@ -135,6 +137,78 @@ std::string foldName( const std::string& value )
     std::string res( reinterpret_cast<char*>( out ), static_cast<size_t>( len ) );
     free( out );
     return res;
+}
+
+namespace
+{
+
+/* Splits a person's name in surname and given names (suffixes such as "Jr."
+ * or "III" stay with the given names). "Surname, Given" is understood. */
+void splitPersonName( const std::string& name, std::string& surname, std::string& given )
+{
+    auto join = []( const std::vector<std::string>& words ) {
+        std::string res;
+        for ( const auto& w : words )
+            res += ( res.empty() ? "" : " " ) + w;
+        return res;
+    };
+    auto split = []( const std::string& s ) {
+        std::vector<std::string> words;
+        std::istringstream ss( s );
+        for ( std::string w; ss >> w; )
+            words.push_back( std::move( w ) );
+        return words;
+    };
+
+    auto comma = name.find( ',' );
+    if ( comma != std::string::npos )
+    {
+        surname = join( split( name.substr( 0, comma ) ) );
+        given = join( split( name.substr( comma + 1 ) ) );
+        return;
+    }
+    auto words = split( name );
+    std::vector<std::string> suffixes;
+    static const char* const known[] = { "jr", "jr.", "sr", "sr.", "ii", "iii", "iv" };
+    while ( words.size() > 1 )
+    {
+        bool isSuffix = false;
+        std::string lowered = foldName( words.back() );
+        for ( auto k : known )
+            if ( lowered == k )
+                isSuffix = true;
+        if ( isSuffix == false )
+            break;
+        suffixes.insert( suffixes.begin(), words.back() );
+        words.pop_back();
+    }
+    if ( words.empty() == true )
+    {
+        surname.clear();
+        given.clear();
+        return;
+    }
+    surname = words.back();
+    words.pop_back();
+    for ( auto& s : suffixes )
+        words.push_back( s );
+    given = join( words );
+}
+
+}
+
+std::string sortName( const std::string& value )
+{
+    std::string surname, given;
+    splitPersonName( normalizeName( value ), surname, given );
+    return foldName( given.empty() ? surname : surname + " " + given );
+}
+
+std::string surnameFirst( const std::string& value )
+{
+    std::string surname, given;
+    splitPersonName( normalizeName( value ), surname, given );
+    return given.empty() ? surname : surname + ", " + given;
 }
 
 std::string likePattern( const std::string& value )

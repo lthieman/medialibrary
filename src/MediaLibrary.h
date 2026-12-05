@@ -364,6 +364,7 @@ private:
     void migrateModel44to45();
     void migrateModel45to46();
     void migrateModel46to47();
+    void migrateModel47to48();
     /**
      * Runs some migration steps that depend on the actual C++ code, and that
      * therefore require the migration to have already completed

@@ -27,6 +27,8 @@ Composer::Composer( MediaLibraryPtr ml, sqlite::Row& row )
     /* name_folded is only a lookup key, it isn't kept in memory */
     row.extract<std::string>();
     m_mbid = row.extract<std::string>();
+    /* sort_name is only used for ordering */
+    row.extract<std::string>();
 
     assert( row.hasRemainingColumns() == false );
 }
@@ -42,6 +44,7 @@ Composer::Composer( MediaLibraryPtr ml, std::string name )
 
 int64_t Composer::id() const { return m_id; }
 const std::string& Composer::name() const { return m_name; }
+std::string Composer::displayName() const { return utils::str::surnameFirst( m_name ); }
 uint32_t Composer::nbTracks() const { return m_nbTracks; }
 uint32_t Composer::nbPresentTracks() const { return m_nbPresentTracks; }
 
@@ -78,6 +81,7 @@ std::string Composer::schema( const std::string& tableName, uint32_t dbModel )
             "CHECK(is_present <= nb_tracks),"
         "name_folded TEXT UNIQUE ON CONFLICT FAIL" +
         std::string( dbModel >= 47 ? ", mbid TEXT" : "" ) +
+        std::string( dbModel >= 48 ? ", sort_name TEXT" : "" ) +
     ")";
 }
 
@@ -185,11 +189,12 @@ std::shared_ptr<Composer> Composer::create( MediaLibraryPtr ml, std::string name
                                             const std::string& mbid )
 {
     static const std::string req = "INSERT INTO " + Table::Name +
-            "(name, name_folded, mbid) VALUES(?, ?, NULLIF(?, ''))";
+            "(name, name_folded, mbid, sort_name) VALUES(?, ?, NULLIF(?, ''), ?)";
     auto folded = utils::str::foldName( name );
     auto self = std::make_shared<Composer>( ml, std::move( name ) );
     self->m_mbid = mbid;
-    if ( insert( ml, self, req, self->m_name, folded, mbid ) == false )
+    if ( insert( ml, self, req, self->m_name, folded, mbid,
+                utils::str::sortName( self->m_name ) ) == false )
         return nullptr;
     return self;
 }
@@ -201,6 +206,14 @@ std::shared_ptr<Composer> Composer::fromMbid( MediaLibraryPtr ml, const std::str
     static const std::string req = "SELECT * FROM " + Table::Name +
             " WHERE mbid = ?";
     return fetch( ml, req, mbid );
+}
+
+bool Composer::updateSortName( MediaLibraryPtr ml, int64_t id, const std::string& name )
+{
+    static const std::string req = "UPDATE " + Table::Name +
+            " SET sort_name = ? WHERE id_composer = ?";
+    return sqlite::Tools::executeUpdate( ml->getConn(), req,
+                                         utils::str::sortName( name ), id );
 }
 
 const std::string& Composer::mbid() const { return m_mbid; }
@@ -237,14 +250,17 @@ Query<IComposer> Composer::listAll( MediaLibraryPtr ml, const QueryParameters* p
         req += " name_folded LIKE ? ESCAPE '\\'";
     }
 
-    std::string orderBy = " ORDER BY name COLLATE UTF8_NATURAL";
+    /* By surname, see utils::str::sortName */
+    const char* dir = "";
     if ( params != nullptr )
     {
         if ( params->sort != SortingCriteria::Default && params->sort != SortingCriteria::Alpha )
             LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Alpha" );
         if ( params->desc == true )
-            orderBy += " DESC";
+            dir = " DESC";
     }
+    std::string orderBy = " ORDER BY sort_name COLLATE UTF8_NATURAL" + std::string( dir ) +
+                          ", name COLLATE UTF8_NATURAL" + dir;
     if ( pattern.empty() == true )
         return make_query<Composer, IComposer>( ml, "*", std::move( req ),
                                     std::move( orderBy ) ).build();

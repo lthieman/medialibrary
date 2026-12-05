@@ -129,6 +129,50 @@ static void FoldName( ComposerTests* )
     ASSERT_EQ( "", foldName( "" ) );
 }
 
+static void SortName( ComposerTests* )
+{
+    using medialibrary::utils::str::sortName;
+    ASSERT_EQ( "beethoven ludwig van", sortName( "Ludwig van Beethoven" ) );
+    ASSERT_EQ( "dvorak antonin", sortName( "Antonín Dvořák" ) );
+    ASSERT_EQ( "bach johann sebastian", sortName( "Bach, Johann Sebastian" ) );
+    ASSERT_EQ( "strauss johann ii", sortName( "Johann Strauss II" ) );
+    ASSERT_EQ( "bach johann sebastian", sortName( "Johann Sebastian Bach (1685-1750)" ) );
+    ASSERT_EQ( "palestrina", sortName( "Palestrina" ) );
+    ASSERT_EQ( "", sortName( "" ) );
+}
+
+static void DisplayName( ComposerTests* )
+{
+    using medialibrary::utils::str::surnameFirst;
+    ASSERT_EQ( "Beethoven, Ludwig van", surnameFirst( "Ludwig van Beethoven" ) );
+    ASSERT_EQ( "Dvořák, Antonín", surnameFirst( "Antonín Dvořák" ) );
+    ASSERT_EQ( "Bach, Johann Sebastian", surnameFirst( "Bach, Johann Sebastian" ) );
+    ASSERT_EQ( "Strauss, Johann II", surnameFirst( "Johann Strauss II" ) );
+    ASSERT_EQ( "Mozart, Wolfgang Amadeus", surnameFirst( "Wolfgang Amadeus Mozart (1756-1791)" ) );
+    ASSERT_EQ( "Palestrina", surnameFirst( "Palestrina" ) );
+    ASSERT_EQ( "", surnameFirst( "" ) );
+}
+
+static void SortBySurname( ComposerTests* T )
+{
+    std::vector<std::string> names = { "Ludwig van Beethoven", "Johann Sebastian Bach",
+                                       "Antonín Dvořák", "Béla Bartók" };
+    int i = 0;
+    for ( const auto& n : names )
+    {
+        auto c = T->ml->createComposer( n );
+        auto m = std::static_pointer_cast<Media>(
+                    T->ml->addMedia( "t" + std::to_string( i++ ) + ".mp3", IMedia::Type::Audio ) );
+        ASSERT_TRUE( m->setComposer( c->id() ) );
+    }
+    auto composers = T->ml->composers( nullptr )->all();
+    ASSERT_EQ( 4u, composers.size() );
+    ASSERT_EQ( "Johann Sebastian Bach", composers[0]->name() );
+    ASSERT_EQ( "Béla Bartók", composers[1]->name() );
+    ASSERT_EQ( "Ludwig van Beethoven", composers[2]->name() );
+    ASSERT_EQ( "Antonín Dvořák", composers[3]->name() );
+}
+
 static void Accents( ComposerTests* T )
 {
     auto c2 = T->ml->createComposer( "Antonín Dvořák" );
@@ -283,6 +327,9 @@ int main( int ac, char** av )
     ADD_TEST( Mbid );
     ADD_TEST( NormalizeName );
     ADD_TEST( FoldName );
+    ADD_TEST( SortName );
+    ADD_TEST( DisplayName );
+    ADD_TEST( SortBySurname );
     ADD_TEST( Accents );
     ADD_TEST( ListAll );
     ADD_TEST( Search );
