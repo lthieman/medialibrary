@@ -245,10 +245,18 @@ Query<IWork> Work::listForComposer( MediaLibraryPtr ml, int64_t composerId,
     std::string orderBy;
     if ( params != nullptr && params->sort == SortingCriteria::CatalogueNumber )
     {
-        /* Works without a catalogue number go last, in either direction */
+        /* Works without a catalogue number go last, in either direction.
+         * A composer's main catalogue (the prefix shared by most of their
+         * works, e.g. Op. for Beethoven) comes first, then the others
+         * alphabetically (Hess, WoO), each by number. */
         const char* dir = params->desc == true ? " DESC" : "";
-        orderBy = " ORDER BY catalogue_prefix IS NULL, catalogue_prefix" +
-                  std::string( dir ) + ", catalogue_major" + dir +
+        orderBy = " ORDER BY catalogue_prefix IS NULL,"
+                  " (SELECT COUNT(*) FROM " + Table::Name + " w2"
+                  " WHERE w2.composer_id = " + Table::Name + ".composer_id"
+                  " AND w2.catalogue_prefix = " + Table::Name + ".catalogue_prefix) " +
+                  ( params->desc == true ? "ASC" : "DESC" ) +
+                  ", catalogue_prefix" + std::string( dir ) +
+                  ", catalogue_major" + dir +
                   ", catalogue_minor" + dir + ", title COLLATE UTF8_NATURAL";
     }
     else

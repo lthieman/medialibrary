@@ -214,17 +214,19 @@ static void SortByCatalogue( WorkTests* T )
     params.sort = SortingCriteria::CatalogueNumber;
     auto works = composer->works( &params )->all();
     ASSERT_EQ( 5u, works.size() );
-    ASSERT_EQ( "Fugue, BWV 5", works[0]->title() );
-    ASSERT_EQ( "Sonata, op. 9", works[1]->title() );
-    ASSERT_EQ( "Sonata, op. 10 no. 2", works[2]->title() );
-    ASSERT_EQ( "Sonata, op. 10 no. 10", works[3]->title() );
+    /* Op. is the main catalogue (3 works), BWV has only one */
+    ASSERT_EQ( "Sonata, op. 9", works[0]->title() );
+    ASSERT_EQ( "Sonata, op. 10 no. 2", works[1]->title() );
+    ASSERT_EQ( "Sonata, op. 10 no. 10", works[2]->title() );
+    ASSERT_EQ( "Fugue, BWV 5", works[3]->title() );
     ASSERT_EQ( "Rondo", works[4]->title() );
 
     params.desc = true;
     works = composer->works( &params )->all();
     ASSERT_EQ( 5u, works.size() );
-    ASSERT_EQ( "Sonata, op. 10 no. 10", works[0]->title() );
-    ASSERT_EQ( "Fugue, BWV 5", works[3]->title() );
+    ASSERT_EQ( "Fugue, BWV 5", works[0]->title() );
+    ASSERT_EQ( "Sonata, op. 10 no. 10", works[1]->title() );
+    ASSERT_EQ( "Sonata, op. 9", works[3]->title() );
     ASSERT_EQ( "Rondo", works[4]->title() );
 }
 
