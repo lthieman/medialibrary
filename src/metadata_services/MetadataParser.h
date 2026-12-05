@@ -39,6 +39,7 @@ class AlbumTrack;
 class Thumbnail;
 class Playlist;
 class Media;
+class Conductor;
 class File;
 class Artist;
 class Album;
@@ -109,6 +110,7 @@ protected:
     std::shared_ptr<Composer> handleComposer( IItem& item ) const;
     std::shared_ptr<Work> handleWork( IItem& item, const Composer& composer ) const;
     void handleMovement( IItem& item, Media& media ) const;
+    std::shared_ptr<Conductor> handleConductor( IItem& item ) const;
     std::shared_ptr<Thumbnail> findAlbumArtwork( IItem& item );
     std::shared_ptr<Show> findShow( const std::string& showName ) const;
     bool assignMediaToGroup( IItem& item ) const;

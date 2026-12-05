@@ -87,6 +87,7 @@ public:
         Work,
         MovementName,
         MovementNumber,
+        Conductor,
 
         /* for convenience, please keep this last */
         NbValues,

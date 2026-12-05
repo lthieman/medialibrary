@@ -36,6 +36,7 @@
 #include "Genre.h"
 #include "Composer.h"
 #include "Work.h"
+#include "Conductor.h"
 #include "utils/Strings.h"
 #include "Media.h"
 #include "Playlist.h"
@@ -1245,6 +1246,9 @@ Status MetadataAnalyzer::parseAudioFile( IItem& item, Cache& cache )
                           genre.get() );
         if ( media == nullptr )
             return Status::Fatal;
+        auto conductor = handleConductor( item );
+        if ( conductor != nullptr )
+            media->setConductor( conductor->id() );
         if ( composer != nullptr )
         {
             media->setComposer( composer->id() );
@@ -1342,6 +1346,29 @@ std::shared_ptr<Work> MetadataAnalyzer::handleWork( IItem& item,
     if ( work == nullptr )
         LOG_ERROR( "Failed to get/create Work" );
     return work;
+}
+
+std::shared_ptr<Conductor> MetadataAnalyzer::handleConductor( IItem& item ) const
+{
+    auto name = utils::str::normalizeName( item.meta( IItem::Metadata::Conductor ) );
+    if ( name.empty() == true )
+        return nullptr;
+    auto conductor = Conductor::fromName( m_ml, name );
+    if ( conductor != nullptr )
+        return conductor;
+    try
+    {
+        conductor = Conductor::create( m_ml, name );
+    }
+    catch ( const sqlite::errors::ConstraintUnique& )
+    {
+        /* Another track with the same conductor was parsed concurrently */
+        conductor = Conductor::fromName( m_ml, name );
+    }
+    if ( conductor == nullptr )
+        LOG_ERROR( "Failed to get/create Conductor" );
+    /* TODO: notify conductor creation once a notifier exists */
+    return conductor;
 }
 
 void MetadataAnalyzer::handleMovement( IItem& item, Media& media ) const
