@@ -45,6 +45,12 @@ std::string trim( std::string value );
  */
 std::string normalizeName( std::string value );
 
+/**
+ * @brief foldName Returns a comparison key for a name: Unicode-decomposed,
+ * case-folded, with combining marks (accents) removed.
+ */
+std::string foldName( const std::string& value );
+
 namespace utf8
 {
 

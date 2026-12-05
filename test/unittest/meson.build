@@ -518,6 +518,7 @@ composer_tests = [
   'NbTracks',
   'Relink',
   'NormalizeName',
+  'FoldName',
 ]
 
 foreach t : composer_tests

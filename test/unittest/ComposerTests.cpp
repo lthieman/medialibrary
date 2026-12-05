@@ -93,6 +93,16 @@ static void NormalizeName( ComposerTests* )
     ASSERT_EQ( "", normalizeName( "   " ) );
 }
 
+static void FoldName( ComposerTests* )
+{
+    using medialibrary::utils::str::foldName;
+    ASSERT_EQ( "antonin dvorak", foldName( "Antonín Dvořák" ) );
+    ASSERT_EQ( "antonin dvorak", foldName( "ANTONIN DVORAK" ) );
+    ASSERT_EQ( foldName( "Antonín Dvořák" ), foldName( "Antonin Dvorak" ) );
+    ASSERT_EQ( "felix mendelssohn", foldName( "Felix Mendelssohn" ) );
+    ASSERT_EQ( "", foldName( "" ) );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( ComposerTests )
@@ -103,6 +113,7 @@ int main( int ac, char** av )
     ADD_TEST( NbTracks );
     ADD_TEST( Relink );
     ADD_TEST( NormalizeName );
+    ADD_TEST( FoldName );
 
     END_TESTS
 }

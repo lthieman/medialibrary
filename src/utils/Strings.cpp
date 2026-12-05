@@ -30,6 +30,8 @@
 #include <cassert>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>
+#include <utf8proc.h>
 
 namespace medialibrary
 {
@@ -104,6 +106,22 @@ std::string normalizeName( std::string value )
         }
     }
     return out;
+}
+
+std::string foldName( const std::string& value )
+{
+    utf8proc_uint8_t* out = nullptr;
+    auto len = utf8proc_map(
+        reinterpret_cast<const utf8proc_uint8_t*>( value.data() ),
+        static_cast<utf8proc_ssize_t>( value.size() ), &out,
+        static_cast<utf8proc_option_t>( UTF8PROC_DECOMPOSE | UTF8PROC_COMPAT |
+                                        UTF8PROC_CASEFOLD | UTF8PROC_STRIPMARK |
+                                        UTF8PROC_IGNORE ) );
+    if ( len < 0 )
+        return value;
+    std::string res( reinterpret_cast<char*>( out ), static_cast<size_t>( len ) );
+    free( out );
+    return res;
 }
 
 namespace utf8
