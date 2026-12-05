@@ -9,6 +9,7 @@
 #include "Media.h"
 #include "Album.h"
 #include "database/SqliteErrors.h"
+#include "utils/Catalogue.h"
 
 struct WorkTests : public Tests
 {
@@ -193,6 +194,39 @@ static void Tracks( WorkTests* T )
     ASSERT_EQ( "movement 1", m->movementName() );
 }
 
+static void Catalogue( WorkTests* )
+{
+    using medialibrary::utils::catalogue::Number;
+    using medialibrary::utils::catalogue::parse;
+    Number n;
+    auto check = [&]( const char* title, const char* prefix, uint32_t major, uint32_t minor ) {
+        n = Number{};
+        ASSERT_TRUE( parse( title, n ) );
+        ASSERT_EQ( std::string( prefix ), n.prefix );
+        ASSERT_EQ( major, n.major );
+        ASSERT_EQ( minor, n.minor );
+    };
+    check( "Partita no. 4 in D major, BWV 828", "BWV", 828u, 0u );
+    check( "Sonate für Klavier Nr. 34 D-dur, Hob. XVI:33", "Hob", 16u, 33u );
+    check( "Piano Trio in G, Hob. XV no. 41", "Hob", 15u, 41u );
+    check( "Symphony no. 98 in B-flat major, Hob. I:98", "Hob", 1u, 98u );
+    check( "Concerto, Hob. XVIII", "Hob", 18u, 0u );
+    check( "Symphony no. 36 in C major, K. 425 \"Linz\"", "K", 425u, 0u );
+    check( "Symphony no. 11 in D major, K. 73q/84", "K", 73u, 0u );
+    check( "Sonata in A major, K 83, L S31", "K", 83u, 0u );
+    check( "Étude in E-flat minor, op. 10 no. 6", "Op", 10u, 6u );
+    check( "Sonata for Piano no. 32 in C minor, op. 111", "Op", 111u, 0u );
+    check( "Variations, WoO 80", "WoO", 80u, 0u );
+    check( "Symphony in D, D. 944", "D", 944u, 0u );
+    check( "Sonata in B, B. 4", "B", 4u, 0u );
+    check( "String Quartet in F major, Hess 34", "Hess", 34u, 0u );
+    /* Key letters and movement numbers are not catalogue numbers */
+    ASSERT_FALSE( parse( "Sonata in D major", n ) );
+    ASSERT_FALSE( parse( "Piano Sonata in B flat, 3 pieces", n ) );
+    ASSERT_FALSE( parse( "Symphony no. 9", n ) );
+    ASSERT_FALSE( parse( "", n ) );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( WorkTests )
@@ -205,6 +239,7 @@ int main( int ac, char** av )
     ADD_TEST( Relink );
     ADD_TEST( ListForComposer );
     ADD_TEST( Tracks );
+    ADD_TEST( Catalogue );
 
     END_TESTS
 }

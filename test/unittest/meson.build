@@ -593,6 +593,7 @@ work_tests = [
   'Relink',
   'ListForComposer',
   'Tracks',
+  'Catalogue',
 ]
 
 foreach t : work_tests
