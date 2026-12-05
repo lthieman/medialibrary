@@ -7,6 +7,8 @@ medialib_headers = [
         'IFile.h',
         'IGenre.h',
         'IComposer.h',
+        'IConductor.h',
+        'IEnsemble.h',
         'IWork.h',
         'ILabel.h',
         'ILogger.h',
