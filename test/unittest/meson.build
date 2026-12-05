@@ -522,6 +522,7 @@ composer_tests = [
   'FoldName',
   'Accents',
   'ListAll',
+  'Search',
   'TracksWithoutWork',
   'Tracks',
 ]

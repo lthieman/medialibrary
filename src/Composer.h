@@ -47,7 +47,8 @@ public:
     const std::string& mbid() const;
     bool setMbid( const std::string& mbid );
     static std::shared_ptr<Composer> fromName( MediaLibraryPtr ml, const std::string& name );
-    static Query<IComposer> listAll( MediaLibraryPtr ml, const QueryParameters* params );
+    static Query<IComposer> listAll( MediaLibraryPtr ml, const QueryParameters* params,
+                                      const std::string& pattern = std::string{} );
 
 private:
     MediaLibraryPtr m_ml;

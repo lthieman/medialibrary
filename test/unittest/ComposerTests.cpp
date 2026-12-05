@@ -173,6 +173,32 @@ static void ListAll( ComposerTests* T )
     ASSERT_EQ( "Bach", c->name() );
 }
 
+static void Search( ComposerTests* T )
+{
+    auto bach = T->ml->createComposer( "Johann Sebastian Bach" );
+    auto dvorak = T->ml->createComposer( "Antonín Dvořák" );
+    auto m = std::static_pointer_cast<Media>(
+                T->ml->addMedia( "track.mp3", IMedia::Type::Audio ) );
+    auto m2 = std::static_pointer_cast<Media>(
+                T->ml->addMedia( "track2.mp3", IMedia::Type::Audio ) );
+    ASSERT_TRUE( m->setComposer( dvorak->id() ) );
+    ASSERT_TRUE( m2->setComposer( bach->id() ) );
+
+    /* Substring, case- and accent-insensitive */
+    auto composers = T->ml->searchComposers( "DVORAK", nullptr )->all();
+    ASSERT_EQ( 1u, composers.size() );
+    ASSERT_EQ( "Antonín Dvořák", composers[0]->name() );
+    ASSERT_EQ( 1u, T->ml->searchComposers( "bast", nullptr )->count() );
+    ASSERT_EQ( 0u, T->ml->searchComposers( "mozart", nullptr )->count() );
+    /* LIKE wildcards are literal */
+    ASSERT_EQ( 0u, T->ml->searchComposers( "%", nullptr )->count() );
+    ASSERT_EQ( 0u, T->ml->searchComposers( "_", nullptr )->count() );
+    /* Missing composers only with includeMissing */
+    QueryParameters params{};
+    params.includeMissing = true;
+    ASSERT_EQ( 1u, T->ml->searchComposers( "bach", &params )->count() );
+}
+
 static void TracksWithoutWork( ComposerTests* T )
 {
     auto addTrack = [T]( const std::string& mrl, int64_t composerId ) {
@@ -259,6 +285,7 @@ int main( int ac, char** av )
     ADD_TEST( FoldName );
     ADD_TEST( Accents );
     ADD_TEST( ListAll );
+    ADD_TEST( Search );
     ADD_TEST( TracksWithoutWork );
     ADD_TEST( Tracks );
 

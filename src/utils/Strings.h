@@ -50,6 +50,11 @@ std::string normalizeName( std::string value );
  * case-folded, with combining marks (accents) removed.
  */
 std::string foldName( const std::string& value );
+/**
+ * @brief likePattern Builds a LIKE pattern (to use with ESCAPE '\\') matching
+ *        names that contain \a value, compared through foldName().
+ */
+std::string likePattern( const std::string& value );
 
 namespace utf8
 {

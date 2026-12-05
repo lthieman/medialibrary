@@ -42,7 +42,8 @@ public:
     static bool checkDbModel( MediaLibraryPtr ml );
     static std::shared_ptr<Conductor> create( MediaLibraryPtr ml, std::string name );
     static std::shared_ptr<Conductor> fromName( MediaLibraryPtr ml, const std::string& name );
-    static Query<IConductor> listAll( MediaLibraryPtr ml, const QueryParameters* params );
+    static Query<IConductor> listAll( MediaLibraryPtr ml, const QueryParameters* params,
+                                      const std::string& pattern = std::string{} );
 
 private:
     MediaLibraryPtr m_ml;

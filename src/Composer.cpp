@@ -224,11 +224,18 @@ std::shared_ptr<Composer> Composer::fromName( MediaLibraryPtr ml, const std::str
     return fetch( ml, req, utils::str::foldName( name ) );
 }
 
-Query<IComposer> Composer::listAll( MediaLibraryPtr ml, const QueryParameters* params )
+Query<IComposer> Composer::listAll( MediaLibraryPtr ml, const QueryParameters* params,
+                                 const std::string& pattern )
 {
     std::string req = "FROM " + Table::Name;
     if ( params == nullptr || params->includeMissing == false )
         req += " WHERE is_present > 0";
+    if ( pattern.empty() == false )
+    {
+        // Accent- and case-insensitive substring match on the folded name
+        req += req.find( " WHERE " ) == std::string::npos ? " WHERE" : " AND";
+        req += " name_folded LIKE ? ESCAPE '\\'";
+    }
 
     std::string orderBy = " ORDER BY name COLLATE UTF8_NATURAL";
     if ( params != nullptr )
@@ -238,8 +245,11 @@ Query<IComposer> Composer::listAll( MediaLibraryPtr ml, const QueryParameters* p
         if ( params->desc == true )
             orderBy += " DESC";
     }
-    return make_query<Composer, IComposer>( ml, "*", std::move( req ),
-                                            std::move( orderBy ) ).build();
+    if ( pattern.empty() == true )
+        return make_query<Composer, IComposer>( ml, "*", std::move( req ),
+                                    std::move( orderBy ) ).build();
+    return make_query<Composer, IComposer>( ml, "*", std::move( req ), std::move( orderBy ),
+                                utils::str::likePattern( pattern ) ).build();
 }
 
 }

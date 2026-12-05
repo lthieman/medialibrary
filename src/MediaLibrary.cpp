@@ -1134,6 +1134,12 @@ Query<IComposer> MediaLibrary::composers( const QueryParameters* params ) const
     return Composer::listAll( this, params );
 }
 
+Query<IComposer> MediaLibrary::searchComposers( const std::string& pattern,
+                                      const QueryParameters* params ) const
+{
+    return Composer::listAll( this, params, pattern );
+}
+
 ComposerPtr MediaLibrary::composer( int64_t id ) const
 {
     return Composer::fetch( this, id );
@@ -1144,6 +1150,12 @@ Query<IConductor> MediaLibrary::conductors( const QueryParameters* params ) cons
     return Conductor::listAll( this, params );
 }
 
+Query<IConductor> MediaLibrary::searchConductors( const std::string& pattern,
+                                      const QueryParameters* params ) const
+{
+    return Conductor::listAll( this, params, pattern );
+}
+
 ConductorPtr MediaLibrary::conductor( int64_t id ) const
 {
     return Conductor::fetch( this, id );
@@ -1152,6 +1164,12 @@ ConductorPtr MediaLibrary::conductor( int64_t id ) const
 Query<IEnsemble> MediaLibrary::ensembles( const QueryParameters* params ) const
 {
     return Ensemble::listAll( this, params );
+}
+
+Query<IEnsemble> MediaLibrary::searchEnsembles( const std::string& pattern,
+                                      const QueryParameters* params ) const
+{
+    return Ensemble::listAll( this, params, pattern );
 }
 
 EnsemblePtr MediaLibrary::ensemble( int64_t id ) const

@@ -137,6 +137,19 @@ std::string foldName( const std::string& value )
     return res;
 }
 
+std::string likePattern( const std::string& value )
+{
+    std::string res{ "%" };
+    for ( auto c : foldName( value ) )
+    {
+        if ( c == '%' || c == '_' || c == '\\' )
+            res += '\\';
+        res += c;
+    }
+    res += '%';
+    return res;
+}
+
 namespace utf8
 {
 

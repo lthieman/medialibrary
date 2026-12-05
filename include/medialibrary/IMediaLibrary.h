@@ -800,6 +800,12 @@ public:
      * QueryParameters::desc are supported.
      */
     virtual Query<IComposer> composers( const QueryParameters* params = nullptr ) const = 0;
+    /**
+     * @brief searchComposers Same as composers(), restricted to the names containing
+     *        \a pattern (accent- and case-insensitive).
+     */
+    virtual Query<IComposer> searchComposers( const std::string& pattern,
+                                    const QueryParameters* params = nullptr ) const = 0;
     virtual ComposerPtr composer( int64_t id ) const = 0;
     virtual WorkPtr work( int64_t id ) const = 0;
     /**
@@ -810,6 +816,12 @@ public:
      * are supported.
      */
     virtual Query<IConductor> conductors( const QueryParameters* params = nullptr ) const = 0;
+    /**
+     * @brief searchConductors Same as conductors(), restricted to the names containing
+     *        \a pattern (accent- and case-insensitive).
+     */
+    virtual Query<IConductor> searchConductors( const std::string& pattern,
+                                    const QueryParameters* params = nullptr ) const = 0;
     virtual ConductorPtr conductor( int64_t id ) const = 0;
     /**
      * @brief ensembles Return the ensembles (orchestras, choirs, ...) with at
@@ -820,6 +832,12 @@ public:
      * are supported.
      */
     virtual Query<IEnsemble> ensembles( const QueryParameters* params = nullptr ) const = 0;
+    /**
+     * @brief searchEnsembles Same as ensembles(), restricted to the names containing
+     *        \a pattern (accent- and case-insensitive).
+     */
+    virtual Query<IEnsemble> searchEnsembles( const std::string& pattern,
+                                    const QueryParameters* params = nullptr ) const = 0;
     virtual EnsemblePtr ensemble( int64_t id ) const = 0;
     /***
      *  Playlists
