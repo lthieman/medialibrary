@@ -696,6 +696,7 @@ media_tests = [
   'AddStream',
   'DuplicatedExternalMrl',
   'SetTitle',
+  'SetMovement',
   'Pagination',
   'SortFilename',
   'CreateStream',

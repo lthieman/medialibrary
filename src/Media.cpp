@@ -105,6 +105,8 @@ Media::Media( MediaLibraryPtr ml, sqlite::Row& row )
     , m_description( row.extract<decltype(m_description)>() )
     , m_composerId( row.extract<decltype(m_composerId)>() )
     , m_workId( row.extract<decltype(m_workId)>() )
+    , m_movementNumber( row.extract<decltype(m_movementNumber)>() )
+    , m_movementName( row.extract<decltype(m_movementName)>() )
 
     // End of DB fields extraction
     , m_metadata( m_ml, IMetadata::EntityType::Media )
@@ -1421,6 +1423,20 @@ bool Media::setWork( int64_t workId )
     return true;
 }
 
+bool Media::setMovement( uint32_t number, std::string name )
+{
+    if ( m_movementNumber == number && m_movementName == name )
+        return true;
+    const std::string req = "UPDATE " + Table::Name +
+            " SET movement_number = ?, movement_name = ? WHERE id_media = ?";
+    if ( sqlite::Tools::executeUpdate( m_ml->getConn(), req, number,
+                                       name, m_id ) == false )
+        return false;
+    m_movementNumber = number;
+    m_movementName = std::move( name );
+    return true;
+}
+
 bool Media::setDescription(std::string desc)
 {
     if ( m_description == desc )
@@ -2229,6 +2245,8 @@ std::string Media::schema( const std::string& tableName, uint32_t dbModel )
         "description TEXT," +
         std::string( dbModel >= 41 ? " composer_id UNSIGNED INTEGER," : "" ) +
         std::string( dbModel >= 42 ? " work_id UNSIGNED INTEGER," : "" ) +
+        std::string( dbModel >= 43 ? " movement_number UNSIGNED INTEGER,"
+                                     " movement_name TEXT," : "" ) +
         "FOREIGN KEY(group_id) REFERENCES " + MediaGroup::Table::Name +
             "(id_group) ON DELETE RESTRICT,"
         "FOREIGN KEY(folder_id) REFERENCES " + Folder::Table::Name

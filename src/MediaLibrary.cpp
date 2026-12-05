@@ -1588,6 +1588,12 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
                 migrateModel41to42();
                 previousVersion = 42;
             }
+
+            if ( previousVersion == 42 )
+            {
+                migrateModel42to43();
+                previousVersion = 43;
+            }
             // To be continued in the future!
 
             migrationEpilogue( originalPreviousVersion );
@@ -2328,6 +2334,23 @@ void MediaLibrary::migrateModel41to42()
         sqlite::Tools::executeRequest( dbConn, req );
 
     m_settings.setDbModelVersion( 42 );
+    t->commit();
+}
+
+void MediaLibrary::migrateModel42to43()
+{
+    auto dbConn = getConn();
+    sqlite::Connection::WeakDbContext weakConnCtx{ dbConn };
+    auto t = dbConn->newTransaction();
+
+    std::string reqs[] = {
+        #       include "database/migrations/migration42-43.sql"
+    };
+
+    for ( const auto& req : reqs )
+        sqlite::Tools::executeRequest( dbConn, req );
+
+    m_settings.setDbModelVersion( 43 );
     t->commit();
 }
 

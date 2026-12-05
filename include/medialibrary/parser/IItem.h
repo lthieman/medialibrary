@@ -85,6 +85,8 @@ public:
         ShowNotes,
         Composer,
         Work,
+        MovementName,
+        MovementNumber,
 
         /* for convenience, please keep this last */
         NbValues,

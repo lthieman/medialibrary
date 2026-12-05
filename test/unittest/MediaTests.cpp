@@ -1208,6 +1208,23 @@ static void SetTitle( Tests* T )
     ASSERT_EQ( "sea otters", m->title() );
 }
 
+static void SetMovement( Tests* T )
+{
+    auto m = std::static_pointer_cast<Media>(
+                T->ml->addMedia( "track.mp3", IMedia::Type::Audio ) );
+    ASSERT_EQ( 0u, m->movementNumber() );
+    ASSERT_EQ( "", m->movementName() );
+
+    ASSERT_TRUE( m->setMovement( 2, "Largo" ) );
+    ASSERT_EQ( 2u, m->movementNumber() );
+    ASSERT_EQ( "Largo", m->movementName() );
+
+    /* The values survive a reload from the database */
+    m = std::static_pointer_cast<Media>( T->ml->media( m->id() ) );
+    ASSERT_EQ( 2u, m->movementNumber() );
+    ASSERT_EQ( "Largo", m->movementName() );
+}
+
 static void Pagination( Tests* T )
 {
     for ( auto i = 1u; i <= 9u; ++i )
@@ -2143,6 +2160,7 @@ int main( int ac, char** av )
     ADD_TEST( AddStream );
     ADD_TEST( DuplicatedExternalMrl );
     ADD_TEST( SetTitle );
+    ADD_TEST( SetMovement );
     ADD_TEST( Pagination );
     ADD_TEST( SortFilename );
     ADD_TEST( CreateStream );

@@ -192,6 +192,9 @@ class Media : public IMedia,
         int64_t composerId() const { return m_composerId; }
         bool setWork( int64_t workId );
         int64_t workId() const { return m_workId; }
+        bool setMovement( uint32_t number, std::string name );
+        uint32_t movementNumber() const { return m_movementNumber; }
+        const std::string& movementName() const { return m_movementName; }
         virtual ShowEpisodePtr showEpisode() const override;
         bool setShowEpisode( ShowEpisodePtr episode );
         virtual bool addLabel( LabelPtr label ) override;
@@ -492,6 +495,8 @@ private:
         std::string m_description;
         int64_t m_composerId = 0;
         int64_t m_workId = 0;
+        uint32_t m_movementNumber = 0;
+        std::string m_movementName;
 
         bool m_publicOnlyListing;
 
