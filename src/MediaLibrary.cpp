@@ -44,6 +44,7 @@
 #include "Composer.h"
 #include "Work.h"
 #include "Conductor.h"
+#include "Ensemble.h"
 #include "LockFile.h"
 #include "Media.h"
 #include "MediaLibrary.h"
@@ -412,6 +413,7 @@ bool MediaLibrary::createAllTables()
     Composer::createTable( dbConn );
     Work::createTable( dbConn );
     Conductor::createTable( dbConn );
+    Ensemble::createTable( dbConn );
     Album::createTable( dbConn );
     Show::createTable( dbConn );
     if ( Show::createUnknownShow( dbConn ) == false )
@@ -463,6 +465,7 @@ void MediaLibrary::deleteAllTables( sqlite::Connection* dbConn )
         Composer::Table::Name,
         Work::Table::Name,
         Conductor::Table::Name,
+        Ensemble::Table::Name,
         Album::Table::Name,
         Album::FtsTable::Name,
         Show::Table::Name,
@@ -525,6 +528,7 @@ void MediaLibrary::createAllTriggers()
     Composer::createTriggers( dbConn );
     Work::createTriggers( dbConn );
     Conductor::createTriggers( dbConn );
+    Ensemble::createTriggers( dbConn );
     Playlist::createTriggers( dbConn );
     Playlist::createIndexes( dbConn );
     Label::createTriggers( dbConn );
@@ -563,6 +567,7 @@ InitializeResult MediaLibrary::checkDatabaseIntegrity()
             Composer::checkDbModel( this ) &&
             Work::checkDbModel( this ) &&
             Conductor::checkDbModel( this ) &&
+            Ensemble::checkDbModel( this ) &&
             Album::checkDbModel( this ) &&
             Show::checkDbModel( this ) &&
             ShowEpisode::checkDbModel( this ) &&
@@ -1605,6 +1610,12 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
                 migrateModel43to44();
                 previousVersion = 44;
             }
+
+            if ( previousVersion == 44 )
+            {
+                migrateModel44to45();
+                previousVersion = 45;
+            }
             // To be continued in the future!
 
             migrationEpilogue( originalPreviousVersion );
@@ -2379,6 +2390,23 @@ void MediaLibrary::migrateModel43to44()
         sqlite::Tools::executeRequest( dbConn, req );
 
     m_settings.setDbModelVersion( 44 );
+    t->commit();
+}
+
+void MediaLibrary::migrateModel44to45()
+{
+    auto dbConn = getConn();
+    sqlite::Connection::WeakDbContext weakConnCtx{ dbConn };
+    auto t = dbConn->newTransaction();
+
+    std::string reqs[] = {
+        #       include "database/migrations/migration44-45.sql"
+    };
+
+    for ( const auto& req : reqs )
+        sqlite::Tools::executeRequest( dbConn, req );
+
+    m_settings.setDbModelVersion( 45 );
     t->commit();
 }
 

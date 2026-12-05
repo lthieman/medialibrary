@@ -11,6 +11,7 @@ medialib_src = [
   'Composer.cpp',
   'Work.cpp',
   'Conductor.cpp',
+  'Ensemble.cpp',
   'Label.cpp',
   'LockFile.cpp',
   'Media.cpp',

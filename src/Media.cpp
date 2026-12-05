@@ -108,6 +108,7 @@ Media::Media( MediaLibraryPtr ml, sqlite::Row& row )
     , m_movementNumber( row.extract<decltype(m_movementNumber)>() )
     , m_movementName( row.extract<decltype(m_movementName)>() )
     , m_conductorId( row.extract<decltype(m_conductorId)>() )
+    , m_ensembleId( row.extract<decltype(m_ensembleId)>() )
 
     // End of DB fields extraction
     , m_metadata( m_ml, IMetadata::EntityType::Media )
@@ -1437,6 +1438,19 @@ bool Media::setConductor( int64_t conductorId )
     return true;
 }
 
+bool Media::setEnsemble( int64_t ensembleId )
+{
+    if ( m_ensembleId == ensembleId )
+        return true;
+    const std::string req = "UPDATE " + Table::Name +
+            " SET ensemble_id = ? WHERE id_media = ?";
+    if ( sqlite::Tools::executeUpdate( m_ml->getConn(), req,
+                                       sqlite::ForeignKey{ ensembleId }, m_id ) == false )
+        return false;
+    m_ensembleId = ensembleId;
+    return true;
+}
+
 bool Media::setMovement( uint32_t number, std::string name )
 {
     if ( m_movementNumber == number && m_movementName == name )
@@ -2262,6 +2276,7 @@ std::string Media::schema( const std::string& tableName, uint32_t dbModel )
         std::string( dbModel >= 43 ? " movement_number UNSIGNED INTEGER,"
                                      " movement_name TEXT," : "" ) +
         std::string( dbModel >= 44 ? " conductor_id UNSIGNED INTEGER," : "" ) +
+        std::string( dbModel >= 45 ? " ensemble_id UNSIGNED INTEGER," : "" ) +
         "FOREIGN KEY(group_id) REFERENCES " + MediaGroup::Table::Name +
             "(id_group) ON DELETE RESTRICT,"
         "FOREIGN KEY(folder_id) REFERENCES " + Folder::Table::Name
