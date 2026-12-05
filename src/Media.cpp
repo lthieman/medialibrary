@@ -49,6 +49,7 @@
 #include "parser/Task.h"
 #include "parser/Parser.h"
 #include "Genre.h"
+#include "Work.h"
 #include "Subscription.h"
 
 #include "database/SqliteTools.h"
@@ -3234,6 +3235,38 @@ bool Media::regroupAll( MediaLibraryPtr ml )
         if ( m->regroup() == false )
             return false;
     }
+}
+
+Query<IMedia> Media::tracksFromComposer( MediaLibraryPtr ml, int64_t composerId,
+                                        const QueryParameters* params )
+{
+    std::string req = "FROM " + Table::Name + " m"
+            " LEFT JOIN " + Work::Table::Name + " w ON w.id_work = m.work_id"
+            " WHERE m.composer_id = ?1 AND m.is_present = 1";
+    req += addRequestConditions( params, false );
+
+    std::string orderBy = "ORDER BY ";
+    auto sort = params != nullptr ? params->sort : SortingCriteria::Default;
+    if ( sort == SortingCriteria::Alpha )
+    {
+        orderBy += "m.title COLLATE UTF8_NATURAL";
+        if ( params->desc == true )
+            orderBy += " DESC";
+    }
+    else
+    {
+        if ( sort != SortingCriteria::Default )
+            LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Default" );
+        orderBy += "w.id_work IS NULL, w.title COLLATE UTF8_NATURAL, w.id_work,"
+                   " m.album_id, m.disc_number,"
+                   " IFNULL(m.movement_number, 0) = 0, m.movement_number,"
+                   " m.track_number, m.filename";
+    }
+
+    const bool publicOnly = params != nullptr && params->publicOnly == true;
+    return make_query<Media, IMedia>( ml, "m.*", std::move( req ),
+                                      std::move( orderBy ), composerId )
+            .markPublic( publicOnly ).build();
 }
 
 Query<IMedia> Media::tracksFromComposerWithoutWork( MediaLibraryPtr ml, int64_t composerId,

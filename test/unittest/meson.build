@@ -523,6 +523,7 @@ composer_tests = [
   'Accents',
   'ListAll',
   'TracksWithoutWork',
+  'Tracks',
 ]
 
 foreach t : composer_tests

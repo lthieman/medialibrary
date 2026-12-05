@@ -211,6 +211,40 @@ static void TracksWithoutWork( ComposerTests* T )
     ASSERT_EQ( "other.mp3", otherTracks[0]->title() );
 }
 
+static void Tracks( ComposerTests* T )
+{
+    auto addTrack = [T]( const std::string& mrl, int64_t composerId, int64_t workId,
+                         uint32_t movement ) {
+        auto m = std::static_pointer_cast<Media>(
+                    T->ml->addMedia( mrl, IMedia::Type::Audio ) );
+        ASSERT_TRUE( m->setComposer( composerId ) );
+        if ( workId != 0 )
+            ASSERT_TRUE( m->setWork( workId ) );
+        if ( movement != 0 )
+            ASSERT_TRUE( m->setMovement( movement, "" ) );
+    };
+    auto other = T->ml->createComposer( "other" );
+    auto wb = Work::create( T->ml.get(), T->c->id(), "B work" );
+    auto wa = Work::create( T->ml.get(), T->c->id(), "A work" );
+    addTrack( "b2.mp3", T->c->id(), wb->id(), 2 );
+    addTrack( "loose.mp3", T->c->id(), 0, 0 );
+    addTrack( "a1.mp3", T->c->id(), wa->id(), 1 );
+    addTrack( "b1.mp3", T->c->id(), wb->id(), 1 );
+    addTrack( "other.mp3", other->id(), 0, 0 );
+
+    auto composer = T->ml->composer( T->c->id() );
+    ASSERT_NON_NULL( composer );
+    auto query = composer->tracks( nullptr );
+    ASSERT_EQ( 4u, query->count() );
+    auto tracks = query->all();
+    ASSERT_EQ( 4u, tracks.size() );
+    /* Works by title, movements in order, tracks without a work last */
+    ASSERT_EQ( "a1.mp3", tracks[0]->title() );
+    ASSERT_EQ( "b1.mp3", tracks[1]->title() );
+    ASSERT_EQ( "b2.mp3", tracks[2]->title() );
+    ASSERT_EQ( "loose.mp3", tracks[3]->title() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( ComposerTests )
@@ -226,6 +260,7 @@ int main( int ac, char** av )
     ADD_TEST( Accents );
     ADD_TEST( ListAll );
     ADD_TEST( TracksWithoutWork );
+    ADD_TEST( Tracks );
 
     END_TESTS
 }

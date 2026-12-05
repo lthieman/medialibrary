@@ -37,6 +37,15 @@ public:
      * SortingCriteria::Alpha sorts by title instead.
      */
     virtual Query<IMedia> tracksWithoutWork( const QueryParameters* params = nullptr ) const = 0;
+    /**
+     * @brief tracks Return all of this composer's present tracks
+     * @param params Some query parameters
+     *
+     * Work by work (sorted by title, natural order), each work's recordings
+     * and movements in order; tracks that have no work come last.
+     * SortingCriteria::Alpha sorts by track title instead.
+     */
+    virtual Query<IMedia> tracks( const QueryParameters* params = nullptr ) const = 0;
 };
 
 }

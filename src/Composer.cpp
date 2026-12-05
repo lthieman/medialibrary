@@ -50,6 +50,11 @@ Query<IWork> Composer::works( const QueryParameters* params ) const
     return Work::listForComposer( m_ml, m_id, params );
 }
 
+Query<IMedia> Composer::tracks( const QueryParameters* params ) const
+{
+    return Media::tracksFromComposer( m_ml, m_id, params );
+}
+
 Query<IMedia> Composer::tracksWithoutWork( const QueryParameters* params ) const
 {
     return Media::tracksFromComposerWithoutWork( m_ml, m_id, params );
