@@ -3264,6 +3264,62 @@ Query<IMedia> Media::tracksFromComposerWithoutWork( MediaLibraryPtr ml, int64_t 
             .markPublic( publicOnly ).build();
 }
 
+Query<IMedia> Media::tracksFromConductor( MediaLibraryPtr ml, int64_t conductorId,
+                                      const QueryParameters* params )
+{
+    std::string req = "FROM " + Table::Name + " m"
+            " WHERE m.conductor_id = ?1 AND m.is_present = 1";
+    req += addRequestConditions( params, false );
+
+    std::string orderBy = "ORDER BY ";
+    auto sort = params != nullptr ? params->sort : SortingCriteria::Default;
+    if ( sort == SortingCriteria::Alpha )
+    {
+        orderBy += "m.title COLLATE UTF8_NATURAL";
+        if ( params->desc == true )
+            orderBy += " DESC";
+    }
+    else
+    {
+        if ( sort != SortingCriteria::Default )
+            LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Default" );
+        orderBy += "m.album_id, m.disc_number, m.track_number, m.filename";
+    }
+
+    const bool publicOnly = params != nullptr && params->publicOnly == true;
+    return make_query<Media, IMedia>( ml, "m.*", std::move( req ),
+                                      std::move( orderBy ), conductorId )
+            .markPublic( publicOnly ).build();
+}
+
+Query<IMedia> Media::tracksFromEnsemble( MediaLibraryPtr ml, int64_t ensembleId,
+                                      const QueryParameters* params )
+{
+    std::string req = "FROM " + Table::Name + " m"
+            " WHERE m.ensemble_id = ?1 AND m.is_present = 1";
+    req += addRequestConditions( params, false );
+
+    std::string orderBy = "ORDER BY ";
+    auto sort = params != nullptr ? params->sort : SortingCriteria::Default;
+    if ( sort == SortingCriteria::Alpha )
+    {
+        orderBy += "m.title COLLATE UTF8_NATURAL";
+        if ( params->desc == true )
+            orderBy += " DESC";
+    }
+    else
+    {
+        if ( sort != SortingCriteria::Default )
+            LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Default" );
+        orderBy += "m.album_id, m.disc_number, m.track_number, m.filename";
+    }
+
+    const bool publicOnly = params != nullptr && params->publicOnly == true;
+    return make_query<Media, IMedia>( ml, "m.*", std::move( req ),
+                                      std::move( orderBy ), ensembleId )
+            .markPublic( publicOnly ).build();
+}
+
 Query<IMedia> Media::tracksFromWork( MediaLibraryPtr ml, int64_t workId,
                                      const QueryParameters* params )
 {

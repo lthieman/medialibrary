@@ -174,6 +174,29 @@ std::shared_ptr<Conductor> Conductor::create( MediaLibraryPtr ml, std::string na
     return self;
 }
 
+Query<IMedia> Conductor::tracks( const QueryParameters* params ) const
+{
+    return Media::tracksFromConductor( m_ml, m_id, params );
+}
+
+Query<IConductor> Conductor::listAll( MediaLibraryPtr ml, const QueryParameters* params )
+{
+    std::string req = "FROM " + Table::Name;
+    if ( params == nullptr || params->includeMissing == false )
+        req += " WHERE is_present > 0";
+
+    std::string orderBy = " ORDER BY name COLLATE UTF8_NATURAL";
+    if ( params != nullptr )
+    {
+        if ( params->sort != SortingCriteria::Default && params->sort != SortingCriteria::Alpha )
+            LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Alpha" );
+        if ( params->desc == true )
+            orderBy += " DESC";
+    }
+    return make_query<Conductor, IConductor>( ml, "*", std::move( req ),
+                                            std::move( orderBy ) ).build();
+}
+
 std::shared_ptr<Conductor> Conductor::fromName( MediaLibraryPtr ml, const std::string& name )
 {
     static const std::string req = "SELECT * FROM " + Table::Name +

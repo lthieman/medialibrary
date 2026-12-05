@@ -174,6 +174,29 @@ std::shared_ptr<Ensemble> Ensemble::create( MediaLibraryPtr ml, std::string name
     return self;
 }
 
+Query<IMedia> Ensemble::tracks( const QueryParameters* params ) const
+{
+    return Media::tracksFromEnsemble( m_ml, m_id, params );
+}
+
+Query<IEnsemble> Ensemble::listAll( MediaLibraryPtr ml, const QueryParameters* params )
+{
+    std::string req = "FROM " + Table::Name;
+    if ( params == nullptr || params->includeMissing == false )
+        req += " WHERE is_present > 0";
+
+    std::string orderBy = " ORDER BY name COLLATE UTF8_NATURAL";
+    if ( params != nullptr )
+    {
+        if ( params->sort != SortingCriteria::Default && params->sort != SortingCriteria::Alpha )
+            LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Alpha" );
+        if ( params->desc == true )
+            orderBy += " DESC";
+    }
+    return make_query<Ensemble, IEnsemble>( ml, "*", std::move( req ),
+                                            std::move( orderBy ) ).build();
+}
+
 std::shared_ptr<Ensemble> Ensemble::fromName( MediaLibraryPtr ml, const std::string& name )
 {
     static const std::string req = "SELECT * FROM " + Table::Name +

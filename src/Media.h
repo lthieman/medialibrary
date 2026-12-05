@@ -416,6 +416,10 @@ class Media : public IMedia,
         static Query<IMedia> tracksFromComposerWithoutWork( MediaLibraryPtr ml,
                                                             int64_t composerId,
                                                             const QueryParameters* params );
+        static Query<IMedia> tracksFromConductor( MediaLibraryPtr ml, int64_t conductorId,
+                                             const QueryParameters* params );
+        static Query<IMedia> tracksFromEnsemble( MediaLibraryPtr ml, int64_t ensembleId,
+                                             const QueryParameters* params );
         static Query<IMedia> tracksFromWork( MediaLibraryPtr ml, int64_t workId,
                                              const QueryParameters* params );
         static Query<IMedia> tracksFromGenre( MediaLibraryPtr ml, int64_t genreId,

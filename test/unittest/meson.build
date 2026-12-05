@@ -543,6 +543,7 @@ conductor_tests = [
   'Accents',
   'NbTracks',
   'Relink',
+  'ListAndTracks',
 ]
 
 foreach t : conductor_tests
@@ -563,6 +564,7 @@ ensemble_tests = [
   'Accents',
   'NbTracks',
   'Relink',
+  'ListAndTracks',
 ]
 
 foreach t : ensemble_tests

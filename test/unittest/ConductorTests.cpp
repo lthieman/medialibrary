@@ -84,6 +84,43 @@ static void Relink( ConductorTests* T )
     ASSERT_EQ( c2->id(), reloaded->conductorId() );
 }
 
+static void ListAndTracks( ConductorTests* T )
+{
+    auto addTrack = [T]( const std::string& mrl, int64_t id ) {
+        auto m = std::static_pointer_cast<Media>(
+                    T->ml->addMedia( mrl, IMedia::Type::Audio ) );
+        ASSERT_TRUE( m->setConductor( id ) );
+    };
+    /* Without present tracks, nobody is listed */
+    ASSERT_EQ( 0u, T->ml->conductors( nullptr )->count() );
+
+    auto other = Conductor::create( T->ml.get(), "A first one" );
+    addTrack( "c.mp3", T->c->id() );
+    addTrack( "b.mp3", T->c->id() );
+    addTrack( "o.mp3", other->id() );
+
+    auto query = T->ml->conductors( nullptr );
+    ASSERT_EQ( 2u, query->count() );
+    auto all = query->all();
+    ASSERT_EQ( 2u, all.size() );
+    ASSERT_EQ( "A first one", all[0]->name() );
+    ASSERT_EQ( "conductor", all[1]->name() );
+    ASSERT_EQ( 2u, all[1]->nbPresentTracks() );
+
+    QueryParameters params{};
+    params.desc = true;
+    ASSERT_EQ( "conductor", T->ml->conductors( &params )->all()[0]->name() );
+
+    auto e = T->ml->conductor( T->c->id() );
+    ASSERT_NON_NULL( e );
+    auto tracks = e->tracks( nullptr )->all();
+    ASSERT_EQ( 2u, tracks.size() );
+    /* Same album (none): file name order */
+    ASSERT_EQ( "b.mp3", tracks[0]->title() );
+    ASSERT_EQ( "c.mp3", tracks[1]->title() );
+    ASSERT_EQ( nullptr, T->ml->conductor( 99999 ) );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( ConductorTests )
@@ -93,6 +130,7 @@ int main( int ac, char** av )
     ADD_TEST( Accents );
     ADD_TEST( NbTracks );
     ADD_TEST( Relink );
+    ADD_TEST( ListAndTracks );
 
     END_TESTS
 }

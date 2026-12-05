@@ -802,6 +802,25 @@ public:
     virtual Query<IComposer> composers( const QueryParameters* params = nullptr ) const = 0;
     virtual ComposerPtr composer( int64_t id ) const = 0;
     virtual WorkPtr work( int64_t id ) const = 0;
+    /**
+     * @brief conductors Return the conductors with at least one present track
+     * @param params Some query parameters
+     *
+     * Sorted by name. Only SortingCriteria::Alpha and QueryParameters::desc
+     * are supported.
+     */
+    virtual Query<IConductor> conductors( const QueryParameters* params = nullptr ) const = 0;
+    virtual ConductorPtr conductor( int64_t id ) const = 0;
+    /**
+     * @brief ensembles Return the ensembles (orchestras, choirs, ...) with at
+     *        least one present track
+     * @param params Some query parameters
+     *
+     * Sorted by name. Only SortingCriteria::Alpha and QueryParameters::desc
+     * are supported.
+     */
+    virtual Query<IEnsemble> ensembles( const QueryParameters* params = nullptr ) const = 0;
+    virtual EnsemblePtr ensemble( int64_t id ) const = 0;
     /***
      *  Playlists
      */

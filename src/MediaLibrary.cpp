@@ -1139,6 +1139,26 @@ ComposerPtr MediaLibrary::composer( int64_t id ) const
     return Composer::fetch( this, id );
 }
 
+Query<IConductor> MediaLibrary::conductors( const QueryParameters* params ) const
+{
+    return Conductor::listAll( this, params );
+}
+
+ConductorPtr MediaLibrary::conductor( int64_t id ) const
+{
+    return Conductor::fetch( this, id );
+}
+
+Query<IEnsemble> MediaLibrary::ensembles( const QueryParameters* params ) const
+{
+    return Ensemble::listAll( this, params );
+}
+
+EnsemblePtr MediaLibrary::ensemble( int64_t id ) const
+{
+    return Ensemble::fetch( this, id );
+}
+
 WorkPtr MediaLibrary::work( int64_t id ) const
 {
     return Work::fetch( this, id );
