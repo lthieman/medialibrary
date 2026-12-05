@@ -103,6 +103,9 @@ enum class SortingCriteria
     TrackNumberAlbumReleaseYear,
     // Sort by user rating (stored as a media metadata of type Rating)
     Rating,
+    // Only valid for works: by catalogue number (BWV, Hob., K, Op., ...),
+    // works without one last
+    CatalogueNumber,
 };
 
 

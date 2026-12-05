@@ -194,6 +194,40 @@ static void Tracks( WorkTests* T )
     ASSERT_EQ( "movement 1", m->movementName() );
 }
 
+static void SortByCatalogue( WorkTests* T )
+{
+    auto add = [T]( const std::string& title ) {
+        auto w = Work::create( T->ml.get(), T->composer->id(), title );
+        auto m = std::static_pointer_cast<Media>(
+                    T->ml->addMedia( title + ".mp3", IMedia::Type::Audio ) );
+        ASSERT_TRUE( m->setWork( w->id() ) );
+    };
+    add( "Sonata, op. 10 no. 10" );
+    add( "Rondo" );
+    add( "Sonata, op. 10 no. 2" );
+    add( "Fugue, BWV 5" );
+    add( "Sonata, op. 9" );
+    auto composer = T->ml->composer( T->composer->id() );
+    ASSERT_NON_NULL( composer );
+
+    QueryParameters params{};
+    params.sort = SortingCriteria::CatalogueNumber;
+    auto works = composer->works( &params )->all();
+    ASSERT_EQ( 5u, works.size() );
+    ASSERT_EQ( "Fugue, BWV 5", works[0]->title() );
+    ASSERT_EQ( "Sonata, op. 9", works[1]->title() );
+    ASSERT_EQ( "Sonata, op. 10 no. 2", works[2]->title() );
+    ASSERT_EQ( "Sonata, op. 10 no. 10", works[3]->title() );
+    ASSERT_EQ( "Rondo", works[4]->title() );
+
+    params.desc = true;
+    works = composer->works( &params )->all();
+    ASSERT_EQ( 5u, works.size() );
+    ASSERT_EQ( "Sonata, op. 10 no. 10", works[0]->title() );
+    ASSERT_EQ( "Fugue, BWV 5", works[3]->title() );
+    ASSERT_EQ( "Rondo", works[4]->title() );
+}
+
 static void Catalogue( WorkTests* )
 {
     using medialibrary::utils::catalogue::Number;
@@ -240,6 +274,7 @@ int main( int ac, char** av )
     ADD_TEST( ListForComposer );
     ADD_TEST( Tracks );
     ADD_TEST( Catalogue );
+    ADD_TEST( SortByCatalogue );
 
     END_TESTS
 }

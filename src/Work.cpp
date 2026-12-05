@@ -233,13 +233,25 @@ Query<IWork> Work::listForComposer( MediaLibraryPtr ml, int64_t composerId,
     if ( params == nullptr || params->includeMissing == false )
         req += " AND is_present > 0";
 
-    std::string orderBy = " ORDER BY title COLLATE UTF8_NATURAL";
-    if ( params != nullptr )
+    std::string orderBy;
+    if ( params != nullptr && params->sort == SortingCriteria::CatalogueNumber )
     {
-        if ( params->sort != SortingCriteria::Default && params->sort != SortingCriteria::Alpha )
-            LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Alpha" );
-        if ( params->desc == true )
-            orderBy += " DESC";
+        /* Works without a catalogue number go last, in either direction */
+        const char* dir = params->desc == true ? " DESC" : "";
+        orderBy = " ORDER BY catalogue_prefix IS NULL, catalogue_prefix" +
+                  std::string( dir ) + ", catalogue_major" + dir +
+                  ", catalogue_minor" + dir + ", title COLLATE UTF8_NATURAL";
+    }
+    else
+    {
+        orderBy = " ORDER BY title COLLATE UTF8_NATURAL";
+        if ( params != nullptr )
+        {
+            if ( params->sort != SortingCriteria::Default && params->sort != SortingCriteria::Alpha )
+                LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Alpha" );
+            if ( params->desc == true )
+                orderBy += " DESC";
+        }
     }
     return make_query<Work, IWork>( ml, "*", std::move( req ),
                                     std::move( orderBy ), composerId ).build();

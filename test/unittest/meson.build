@@ -594,6 +594,7 @@ work_tests = [
   'ListForComposer',
   'Tracks',
   'Catalogue',
+  'SortByCatalogue',
 ]
 
 foreach t : work_tests
