@@ -413,6 +413,8 @@ class Media : public IMedia,
 
         static bool regroupAll( MediaLibraryPtr ml );
 
+        static Query<IMedia> tracksFromWork( MediaLibraryPtr ml, int64_t workId,
+                                             const QueryParameters* params );
         static Query<IMedia> tracksFromGenre( MediaLibraryPtr ml, int64_t genreId,
                                               IGenre::TracksIncluded included,
                                               const QueryParameters* params,

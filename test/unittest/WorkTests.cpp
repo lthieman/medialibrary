@@ -7,6 +7,7 @@
 #include "Composer.h"
 #include "Work.h"
 #include "Media.h"
+#include "Album.h"
 #include "database/SqliteErrors.h"
 
 struct WorkTests : public Tests
@@ -150,6 +151,48 @@ static void ListForComposer( WorkTests* T )
     ASSERT_EQ( "Requiem", w->title() );
 }
 
+static void Tracks( WorkTests* T )
+{
+    auto addTrack = [T]( const std::string& mrl, int64_t workId,
+                         uint32_t movement, std::shared_ptr<Album> album ) {
+        auto m = std::static_pointer_cast<Media>(
+                    T->ml->addMedia( mrl, IMedia::Type::Audio ) );
+        if ( album != nullptr )
+            album->addTrack( m, movement, 0, 0, nullptr );
+        m->setWork( workId );
+        m->setMovement( movement, "movement " + std::to_string( movement ) );
+        return m;
+    };
+    auto rec1 = T->ml->createAlbum( "Recording 1" );
+    auto rec2 = T->ml->createAlbum( "Recording 2" );
+    auto other = Work::create( T->ml.get(), T->composer->id(), "Other work" );
+
+    /* Added out of order, across two recordings */
+    addTrack( "r2-m2.mp3", T->w->id(), 2, rec2 );
+    addTrack( "r1-m3.mp3", T->w->id(), 3, rec1 );
+    addTrack( "r1-m0.mp3", T->w->id(), 0, rec1 );
+    addTrack( "r1-m1.mp3", T->w->id(), 1, rec1 );
+    addTrack( "r2-m1.mp3", T->w->id(), 1, rec2 );
+    addTrack( "other.mp3", other->id(), 1, rec1 );
+
+    auto w = T->ml->work( T->w->id() );
+    ASSERT_NON_NULL( w );
+    auto query = w->tracks( nullptr );
+    ASSERT_EQ( 5u, query->count() );
+    auto tracks = query->all();
+    ASSERT_EQ( 5u, tracks.size() );
+    ASSERT_EQ( "r1-m1.mp3", tracks[0]->title() );
+    ASSERT_EQ( "r1-m3.mp3", tracks[1]->title() );
+    /* No movement number: last of its recording */
+    ASSERT_EQ( "r1-m0.mp3", tracks[2]->title() );
+    ASSERT_EQ( "r2-m1.mp3", tracks[3]->title() );
+    ASSERT_EQ( "r2-m2.mp3", tracks[4]->title() );
+
+    auto m = std::static_pointer_cast<Media>( tracks[0] );
+    ASSERT_EQ( 1u, m->movementNumber() );
+    ASSERT_EQ( "movement 1", m->movementName() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( WorkTests )
@@ -161,6 +204,7 @@ int main( int ac, char** av )
     ADD_TEST( NbTracks );
     ADD_TEST( Relink );
     ADD_TEST( ListForComposer );
+    ADD_TEST( Tracks );
 
     END_TESTS
 }

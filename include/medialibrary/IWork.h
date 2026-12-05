@@ -20,6 +20,16 @@ public:
     virtual uint32_t nbTracks() const = 0;
     /// Number of tracks of this work that are currently present
     virtual uint32_t nbPresentTracks() const = 0;
+    /**
+     * @brief tracks Return the present tracks of this work
+     * @param params Some query parameters
+     *
+     * Tracks are grouped by album (usually one recording each), then sorted
+     * by disc, movement number (tracks without one last) and track number.
+     * SortingCriteria::Alpha sorts by title instead; desc is only applied
+     * to Alpha.
+     */
+    virtual Query<IMedia> tracks( const QueryParameters* params = nullptr ) const = 0;
 };
 
 }

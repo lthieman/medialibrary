@@ -46,6 +46,11 @@ const std::string& Work::title() const { return m_title; }
 uint32_t Work::nbTracks() const { return m_nbTracks; }
 uint32_t Work::nbPresentTracks() const { return m_nbPresentTracks; }
 
+Query<IMedia> Work::tracks( const QueryParameters* params ) const
+{
+    return Media::tracksFromWork( m_ml, m_id, params );
+}
+
 void Work::createTable( sqlite::Connection* dbConn )
 {
     sqlite::Tools::executeRequest( dbConn,
