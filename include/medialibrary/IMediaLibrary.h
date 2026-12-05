@@ -789,6 +789,15 @@ public:
      */
     virtual Query<IGenre> genres( const QueryParameters* params = nullptr ) const = 0;
     virtual GenrePtr genre( int64_t id ) const = 0;
+    /**
+     * @brief composers Return the composers with at least one present track
+     * @param params Some query parameters
+     *
+     * Composers are sorted by name. Only SortingCriteria::Alpha and
+     * QueryParameters::desc are supported.
+     */
+    virtual Query<IComposer> composers( const QueryParameters* params = nullptr ) const = 0;
+    virtual ComposerPtr composer( int64_t id ) const = 0;
     /***
      *  Playlists
      */

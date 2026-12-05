@@ -520,6 +520,7 @@ composer_tests = [
   'NormalizeName',
   'FoldName',
   'Accents',
+  'ListAll',
 ]
 
 foreach t : composer_tests

@@ -1,12 +1,12 @@
 #pragma once
 
-#include "medialibrary/Types.h"
+#include "medialibrary/IComposer.h"
 #include "database/DatabaseHelpers.h"
 
 namespace medialibrary
 {
 
-class Composer : public DatabaseHelpers<Composer>
+class Composer : public IComposer, public DatabaseHelpers<Composer>
 {
 public:
     struct Table
@@ -27,10 +27,10 @@ public:
     Composer( MediaLibraryPtr ml, sqlite::Row& row );
     Composer( MediaLibraryPtr ml, std::string name );
 
-    int64_t id() const;
-    const std::string& name() const;
-    uint32_t nbTracks() const;
-    uint32_t nbPresentTracks() const;
+    virtual int64_t id() const override;
+    virtual const std::string& name() const override;
+    virtual uint32_t nbTracks() const override;
+    virtual uint32_t nbPresentTracks() const override;
 
     static void createTable( sqlite::Connection* dbConn );
     static void createTriggers( sqlite::Connection* dbConn );
@@ -40,6 +40,7 @@ public:
     static bool checkDbModel( MediaLibraryPtr ml );
     static std::shared_ptr<Composer> create( MediaLibraryPtr ml, std::string name );
     static std::shared_ptr<Composer> fromName( MediaLibraryPtr ml, const std::string& name );
+    static Query<IComposer> listAll( MediaLibraryPtr ml, const QueryParameters* params );
 
 private:
     MediaLibraryPtr m_ml;

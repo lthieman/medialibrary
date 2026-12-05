@@ -181,4 +181,22 @@ std::shared_ptr<Composer> Composer::fromName( MediaLibraryPtr ml, const std::str
     return fetch( ml, req, utils::str::foldName( name ) );
 }
 
+Query<IComposer> Composer::listAll( MediaLibraryPtr ml, const QueryParameters* params )
+{
+    std::string req = "FROM " + Table::Name;
+    if ( params == nullptr || params->includeMissing == false )
+        req += " WHERE is_present > 0";
+
+    std::string orderBy = " ORDER BY name COLLATE UTF8_NATURAL";
+    if ( params != nullptr )
+    {
+        if ( params->sort != SortingCriteria::Default && params->sort != SortingCriteria::Alpha )
+            LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Alpha" );
+        if ( params->desc == true )
+            orderBy += " DESC";
+    }
+    return make_query<Composer, IComposer>( ml, "*", std::move( req ),
+                                            std::move( orderBy ) ).build();
+}
+
 }

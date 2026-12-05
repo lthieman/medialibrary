@@ -113,6 +113,40 @@ static void Accents( ComposerTests* T )
     ASSERT_EQ( "Antonín Dvořák", c3->name() );
 }
 
+static void ListAll( ComposerTests* T )
+{
+    /* A composer without present tracks isn't listed */
+    auto composers = T->ml->composers( nullptr )->all();
+    ASSERT_EQ( 0u, composers.size() );
+
+    auto bach = T->ml->createComposer( "Bach" );
+    auto dvorak = T->ml->createComposer( "Dvořák" );
+    auto m = std::static_pointer_cast<Media>(
+                T->ml->addMedia( "track.mp3", IMedia::Type::Audio ) );
+    auto m2 = std::static_pointer_cast<Media>(
+                T->ml->addMedia( "track2.mp3", IMedia::Type::Audio ) );
+    ASSERT_TRUE( m->setComposer( dvorak->id() ) );
+    ASSERT_TRUE( m2->setComposer( bach->id() ) );
+
+    auto query = T->ml->composers( nullptr );
+    ASSERT_EQ( 2u, query->count() );
+    composers = query->all();
+    ASSERT_EQ( 2u, composers.size() );
+    ASSERT_EQ( "Bach", composers[0]->name() );
+    ASSERT_EQ( "Dvořák", composers[1]->name() );
+    ASSERT_EQ( 1u, composers[0]->nbPresentTracks() );
+
+    QueryParameters params{};
+    params.desc = true;
+    composers = T->ml->composers( &params )->all();
+    ASSERT_EQ( 2u, composers.size() );
+    ASSERT_EQ( "Dvořák", composers[0]->name() );
+
+    auto c = T->ml->composer( bach->id() );
+    ASSERT_NON_NULL( c );
+    ASSERT_EQ( "Bach", c->name() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( ComposerTests )
@@ -125,6 +159,7 @@ int main( int ac, char** av )
     ADD_TEST( NormalizeName );
     ADD_TEST( FoldName );
     ADD_TEST( Accents );
+    ADD_TEST( ListAll );
 
     END_TESTS
 }

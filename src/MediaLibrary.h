@@ -139,6 +139,8 @@ public:
 
     virtual Query<IGenre> genres( const QueryParameters* params ) const override;
     virtual GenrePtr genre( int64_t id ) const override;
+    virtual Query<IComposer> composers( const QueryParameters* params ) const override;
+    virtual ComposerPtr composer( int64_t id ) const override;
 
     virtual ShowPtr show( int64_t id ) const override;
     std::shared_ptr<Show> createShow( std::string name );

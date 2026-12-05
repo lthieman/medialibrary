@@ -1129,6 +1129,16 @@ GenrePtr MediaLibrary::genre( int64_t id ) const
     return Genre::fetch( this, id );
 }
 
+Query<IComposer> MediaLibrary::composers( const QueryParameters* params ) const
+{
+    return Composer::listAll( this, params );
+}
+
+ComposerPtr MediaLibrary::composer( int64_t id ) const
+{
+    return Composer::fetch( this, id );
+}
+
 ShowPtr MediaLibrary::show( int64_t id ) const
 {
     return Show::fetch( this, id );
