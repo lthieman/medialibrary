@@ -35,6 +35,7 @@
 #include "Folder.h"
 #include "Genre.h"
 #include "Composer.h"
+#include "Work.h"
 #include "utils/Strings.h"
 #include "Media.h"
 #include "Playlist.h"
@@ -1245,7 +1246,12 @@ Status MetadataAnalyzer::parseAudioFile( IItem& item, Cache& cache )
         if ( media == nullptr )
             return Status::Fatal;
         if ( composer != nullptr )
+        {
             media->setComposer( composer->id() );
+            auto work = handleWork( item, *composer );
+            if ( work != nullptr )
+                media->setWork( work->id() );
+        }
     }
     catch ( const sqlite::errors::ConstraintForeignKey& ex )
     {
@@ -1300,6 +1306,39 @@ std::shared_ptr<Composer> MetadataAnalyzer::handleComposer( IItem& item ) const
         /* TODO: notify composer creation once a notifier exists */
     }
     return composer;
+}
+
+std::shared_ptr<Work> MetadataAnalyzer::handleWork( IItem& item,
+                                                    const Composer& composer ) const
+{
+    auto workStr = utils::str::trim( item.meta( IItem::Metadata::Work ) );
+    if ( workStr.empty() == true )
+    {
+        /* No work tag: assume a "Work: Movement" title */
+        auto title = item.meta( IItem::Metadata::Title );
+        auto sep = title.find( ": " );
+        if ( sep == std::string::npos )
+            return nullptr;
+        workStr = utils::str::trim( title.substr( 0, sep ) );
+        if ( workStr.empty() == true ||
+             utils::str::trim( title.substr( sep + 2 ) ).empty() == true )
+            return nullptr;
+    }
+    auto work = Work::fromTitle( m_ml, composer.id(), workStr );
+    if ( work != nullptr )
+        return work;
+    try
+    {
+        work = Work::create( m_ml, composer.id(), workStr );
+    }
+    catch ( const sqlite::errors::ConstraintUnique& )
+    {
+        /* Another track of the same work was parsed concurrently */
+        work = Work::fromTitle( m_ml, composer.id(), workStr );
+    }
+    if ( work == nullptr )
+        LOG_ERROR( "Failed to get/create Work" );
+    return work;
 }
 
 std::shared_ptr<Genre> MetadataAnalyzer::handleGenre( IItem& item ) const
