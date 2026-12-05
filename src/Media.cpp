@@ -3236,6 +3236,34 @@ bool Media::regroupAll( MediaLibraryPtr ml )
     }
 }
 
+Query<IMedia> Media::tracksFromComposerWithoutWork( MediaLibraryPtr ml, int64_t composerId,
+                                                    const QueryParameters* params )
+{
+    std::string req = "FROM " + Table::Name + " m"
+            " WHERE m.composer_id = ?1 AND m.work_id IS NULL AND m.is_present = 1";
+    req += addRequestConditions( params, false );
+
+    std::string orderBy = "ORDER BY ";
+    auto sort = params != nullptr ? params->sort : SortingCriteria::Default;
+    if ( sort == SortingCriteria::Alpha )
+    {
+        orderBy += "m.title COLLATE UTF8_NATURAL";
+        if ( params->desc == true )
+            orderBy += " DESC";
+    }
+    else
+    {
+        if ( sort != SortingCriteria::Default )
+            LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Default" );
+        orderBy += "m.album_id, m.disc_number, m.track_number, m.filename";
+    }
+
+    const bool publicOnly = params != nullptr && params->publicOnly == true;
+    return make_query<Media, IMedia>( ml, "m.*", std::move( req ),
+                                      std::move( orderBy ), composerId )
+            .markPublic( publicOnly ).build();
+}
+
 Query<IMedia> Media::tracksFromWork( MediaLibraryPtr ml, int64_t workId,
                                      const QueryParameters* params )
 {

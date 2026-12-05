@@ -28,6 +28,15 @@ public:
      * are supported.
      */
     virtual Query<IWork> works( const QueryParameters* params = nullptr ) const = 0;
+    /**
+     * @brief tracksWithoutWork Return this composer's present tracks that
+     *        aren't linked to any work (no Work tag, and no "Work: Movement" title)
+     * @param params Some query parameters
+     *
+     * Tracks are grouped by album, then sorted by disc and track number.
+     * SortingCriteria::Alpha sorts by title instead.
+     */
+    virtual Query<IMedia> tracksWithoutWork( const QueryParameters* params = nullptr ) const = 0;
 };
 
 }

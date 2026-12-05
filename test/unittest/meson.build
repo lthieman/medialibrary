@@ -521,6 +521,7 @@ composer_tests = [
   'FoldName',
   'Accents',
   'ListAll',
+  'TracksWithoutWork',
 ]
 
 foreach t : composer_tests

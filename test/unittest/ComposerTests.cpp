@@ -6,6 +6,7 @@
 
 #include "Composer.h"
 #include "Media.h"
+#include "Work.h"
 #include "utils/Strings.h"
 
 struct ComposerTests : public Tests
@@ -147,6 +148,44 @@ static void ListAll( ComposerTests* T )
     ASSERT_EQ( "Bach", c->name() );
 }
 
+static void TracksWithoutWork( ComposerTests* T )
+{
+    auto addTrack = [T]( const std::string& mrl, int64_t composerId ) {
+        auto m = std::static_pointer_cast<Media>(
+                    T->ml->addMedia( mrl, IMedia::Type::Audio ) );
+        ASSERT_TRUE( m->setComposer( composerId ) );
+        return m;
+    };
+    auto other = T->ml->createComposer( "other" );
+    auto work = Work::create( T->ml.get(), T->c->id(), "Symphony No. 9" );
+
+    auto withWork = addTrack( "a.mp3", T->c->id() );
+    ASSERT_TRUE( withWork->setWork( work->id() ) );
+    addTrack( "c.mp3", T->c->id() );
+    addTrack( "b.mp3", T->c->id() );
+    addTrack( "other.mp3", other->id() );
+
+    auto composer = T->ml->composer( T->c->id() );
+    ASSERT_NON_NULL( composer );
+    auto query = composer->tracksWithoutWork( nullptr );
+    ASSERT_EQ( 2u, query->count() );
+    auto tracks = query->all();
+    ASSERT_EQ( 2u, tracks.size() );
+    /* Same album (none): file name order */
+    ASSERT_EQ( "b.mp3", tracks[0]->title() );
+    ASSERT_EQ( "c.mp3", tracks[1]->title() );
+
+    /* Once it gets a work, a track leaves the list */
+    auto m = std::static_pointer_cast<Media>( tracks[0] );
+    ASSERT_TRUE( m->setWork( work->id() ) );
+    ASSERT_EQ( 1u, composer->tracksWithoutWork( nullptr )->count() );
+
+    /* The other composer's track isn't mixed in */
+    auto otherTracks = T->ml->composer( other->id() )->tracksWithoutWork( nullptr )->all();
+    ASSERT_EQ( 1u, otherTracks.size() );
+    ASSERT_EQ( "other.mp3", otherTracks[0]->title() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( ComposerTests )
@@ -160,6 +199,7 @@ int main( int ac, char** av )
     ADD_TEST( FoldName );
     ADD_TEST( Accents );
     ADD_TEST( ListAll );
+    ADD_TEST( TracksWithoutWork );
 
     END_TESTS
 }

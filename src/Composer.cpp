@@ -49,6 +49,11 @@ Query<IWork> Composer::works( const QueryParameters* params ) const
     return Work::listForComposer( m_ml, m_id, params );
 }
 
+Query<IMedia> Composer::tracksWithoutWork( const QueryParameters* params ) const
+{
+    return Media::tracksFromComposerWithoutWork( m_ml, m_id, params );
+}
+
 void Composer::createTable( sqlite::Connection* dbConn )
 {
     sqlite::Tools::executeRequest( dbConn,

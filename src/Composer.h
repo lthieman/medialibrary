@@ -32,6 +32,7 @@ public:
     virtual uint32_t nbTracks() const override;
     virtual uint32_t nbPresentTracks() const override;
     virtual Query<IWork> works( const QueryParameters* params ) const override;
+    virtual Query<IMedia> tracksWithoutWork( const QueryParameters* params ) const override;
 
     static void createTable( sqlite::Connection* dbConn );
     static void createTriggers( sqlite::Connection* dbConn );
