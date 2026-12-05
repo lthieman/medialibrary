@@ -104,6 +104,7 @@ Media::Media( MediaLibraryPtr ml, sqlite::Row& row )
     , m_nbSubscriptions( row.extract<decltype(m_nbSubscriptions)>() )
     , m_description( row.extract<decltype(m_description)>() )
     , m_composerId( row.extract<decltype(m_composerId)>() )
+    , m_workId( row.extract<decltype(m_workId)>() )
 
     // End of DB fields extraction
     , m_metadata( m_ml, IMetadata::EntityType::Media )
@@ -1407,6 +1408,19 @@ bool Media::setComposer( int64_t composerId )
     return true;
 }
 
+bool Media::setWork( int64_t workId )
+{
+    if ( m_workId == workId )
+        return true;
+    const std::string req = "UPDATE " + Table::Name +
+            " SET work_id = ? WHERE id_media = ?";
+    if ( sqlite::Tools::executeUpdate( m_ml->getConn(), req,
+                                       sqlite::ForeignKey{ workId }, m_id ) == false )
+        return false;
+    m_workId = workId;
+    return true;
+}
+
 bool Media::setDescription(std::string desc)
 {
     if ( m_description == desc )
@@ -2214,6 +2228,7 @@ std::string Media::schema( const std::string& tableName, uint32_t dbModel )
         "nb_subscriptions UNSIGNED INTEGER NOT NULL DEFAULT 0,"
         "description TEXT," +
         std::string( dbModel >= 41 ? " composer_id UNSIGNED INTEGER," : "" ) +
+        std::string( dbModel >= 42 ? " work_id UNSIGNED INTEGER," : "" ) +
         "FOREIGN KEY(group_id) REFERENCES " + MediaGroup::Table::Name +
             "(id_group) ON DELETE RESTRICT,"
         "FOREIGN KEY(folder_id) REFERENCES " + Folder::Table::Name

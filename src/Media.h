@@ -190,6 +190,8 @@ class Media : public IMedia,
         bool setDuration( int64_t duration);
         bool setComposer( int64_t composerId );
         int64_t composerId() const { return m_composerId; }
+        bool setWork( int64_t workId );
+        int64_t workId() const { return m_workId; }
         virtual ShowEpisodePtr showEpisode() const override;
         bool setShowEpisode( ShowEpisodePtr episode );
         virtual bool addLabel( LabelPtr label ) override;
@@ -489,6 +491,7 @@ private:
         uint32_t m_nbSubscriptions;
         std::string m_description;
         int64_t m_composerId = 0;
+        int64_t m_workId = 0;
 
         bool m_publicOnlyListing;
 

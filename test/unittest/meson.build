@@ -547,6 +547,8 @@ work_tests = [
   'FromTitle',
   'CaseAndAccents',
   'PerComposer',
+  'NbTracks',
+  'Relink',
 ]
 
 foreach t : work_tests

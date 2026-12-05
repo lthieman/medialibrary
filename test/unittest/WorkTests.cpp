@@ -6,6 +6,7 @@
 
 #include "Composer.h"
 #include "Work.h"
+#include "Media.h"
 #include "database/SqliteErrors.h"
 
 struct WorkTests : public Tests
@@ -66,6 +67,45 @@ static void PerComposer( WorkTests* T )
                   sqlite::errors::ConstraintUnique );
 }
 
+static void NbTracks( WorkTests* T )
+{
+    auto m = std::static_pointer_cast<Media>(
+                T->ml->addMedia( "track.mp3", IMedia::Type::Audio ) );
+    auto m2 = std::static_pointer_cast<Media>(
+                T->ml->addMedia( "track2.mp3", IMedia::Type::Audio ) );
+    ASSERT_TRUE( m->setWork( T->w->id() ) );
+    ASSERT_TRUE( m2->setWork( T->w->id() ) );
+
+    auto w = Work::fetch( T->ml.get(), T->w->id() );
+    ASSERT_NON_NULL( w );
+    ASSERT_EQ( 2u, w->nbTracks() );
+    ASSERT_EQ( 2u, w->nbPresentTracks() );
+
+    T->ml->deleteMedia( m->id() );
+    w = Work::fetch( T->ml.get(), T->w->id() );
+    ASSERT_EQ( 1u, w->nbTracks() );
+
+    /* Deleting the last track removes the now-empty work */
+    T->ml->deleteMedia( m2->id() );
+    w = Work::fetch( T->ml.get(), T->w->id() );
+    ASSERT_EQ( nullptr, w );
+}
+
+static void Relink( WorkTests* T )
+{
+    auto w2 = Work::create( T->ml.get(), T->composer->id(), "Symphony No. 5" );
+    ASSERT_NON_NULL( w2 );
+    auto m = std::static_pointer_cast<Media>(
+                T->ml->addMedia( "track.mp3", IMedia::Type::Audio ) );
+    ASSERT_TRUE( m->setWork( T->w->id() ) );
+    ASSERT_TRUE( m->setWork( w2->id() ) );
+
+    ASSERT_EQ( nullptr, Work::fetch( T->ml.get(), T->w->id() ) );
+    auto w = Work::fetch( T->ml.get(), w2->id() );
+    ASSERT_NON_NULL( w );
+    ASSERT_EQ( 1u, w->nbTracks() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( WorkTests )
@@ -74,6 +114,8 @@ int main( int ac, char** av )
     ADD_TEST( FromTitle );
     ADD_TEST( CaseAndAccents );
     ADD_TEST( PerComposer );
+    ADD_TEST( NbTracks );
+    ADD_TEST( Relink );
 
     END_TESTS
 }

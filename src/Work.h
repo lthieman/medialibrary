@@ -16,7 +16,15 @@ namespace medialibrary
             static int64_t Work::*const PrimaryKey;
         };
 
-        Work( MediaLibraryPtr ml, sqlite::Row& row );
+        enum class Triggers : uint8_t
+    {
+        UpdateOnMediaWorkIdChange,
+        UpdateIsPresent,
+        UpdateOnTrackDelete,
+        DeleteEmpty,
+    };
+
+    Work( MediaLibraryPtr ml, sqlite::Row& row );
         Work( MediaLibraryPtr ml, int64_t composerId, std::string title );
 
         int64_t id() const;
@@ -26,7 +34,10 @@ namespace medialibrary
         uint32_t nbPresentTracks() const;
 
         static void createTable( sqlite::Connection* dbConn );
-        static std::string schema( const std::string& tableName, uint32_t dbModel );
+        static void createTriggers( sqlite::Connection* dbConn );
+    static std::string trigger( Triggers trigger, uint32_t dbModel );
+    static std::string triggerName( Triggers trigger, uint32_t dbModel );
+    static std::string schema( const std::string& tableName, uint32_t dbModel );
         static bool checkDbModel( MediaLibraryPtr ml );
         static std::shared_ptr<Work> create( MediaLibraryPtr ml, int64_t composerId,
                                              std::string title );

@@ -4,6 +4,7 @@
 
 #include "Work.h"
 #include "Settings.h"
+#include "Media.h"
 #include "database/SqliteTools.h"
 #include "database/SqliteQuery.h"
 #include "utils/Strings.h"
@@ -67,11 +68,103 @@ std::string Work::schema( const std::string& tableName, uint32_t )
     ")";
 }
 
+void Work::createTriggers( sqlite::Connection* dbConn )
+{
+    for ( auto t : { Triggers::UpdateOnMediaWorkIdChange,
+                     Triggers::UpdateIsPresent,
+                     Triggers::UpdateOnTrackDelete,
+                     Triggers::DeleteEmpty } )
+        sqlite::Tools::executeRequest( dbConn,
+                                       trigger( t, Settings::DbModelVersion ) );
+}
+
+std::string Work::trigger( Triggers trigger, uint32_t dbModel )
+{
+    switch ( trigger )
+    {
+        case Triggers::UpdateOnMediaWorkIdChange:
+            return "CREATE TRIGGER " + triggerName( trigger, dbModel ) +
+                   " AFTER UPDATE OF work_id ON " + Media::Table::Name +
+                   " WHEN IFNULL(new.work_id, 0) != IFNULL(old.work_id, 0)"
+                   " BEGIN"
+                   " UPDATE " + Table::Name +
+                       " SET is_present = is_present -"
+                            " IIF(old.is_present != 0, 1, 0),"
+                       " nb_tracks = nb_tracks - 1"
+                       " WHERE old.work_id IS NOT NULL"
+                            " AND id_work = old.work_id;"
+                   " UPDATE " + Table::Name +
+                       " SET is_present = is_present +"
+                            " IIF(new.is_present != 0, 1, 0),"
+                       " nb_tracks = nb_tracks + 1"
+                       " WHERE new.work_id IS NOT NULL"
+                            " AND id_work = new.work_id;"
+                   " END";
+        case Triggers::UpdateIsPresent:
+            return "CREATE TRIGGER " + triggerName( trigger, dbModel ) +
+                   " AFTER UPDATE OF is_present ON " + Media::Table::Name +
+                   " WHEN new.work_id IS NOT NULL"
+                   " AND old.is_present != new.is_present"
+                   " BEGIN"
+                   " UPDATE " + Table::Name + " SET is_present = is_present + "
+                       "(CASE new.is_present WHEN 0 THEN -1 ELSE 1 END) "
+                       "WHERE id_work = new.work_id;"
+                   " END";
+        case Triggers::UpdateOnTrackDelete:
+            return "CREATE TRIGGER " + triggerName( trigger, dbModel ) +
+                   " AFTER DELETE ON " + Media::Table::Name +
+                   " WHEN old.work_id IS NOT NULL"
+                   " BEGIN"
+                   " UPDATE " + Table::Name +
+                       " SET is_present = is_present -"
+                            " IIF(old.is_present != 0, 1, 0),"
+                       " nb_tracks = nb_tracks - 1"
+                       " WHERE id_work = old.work_id;"
+                   " END";
+        case Triggers::DeleteEmpty:
+            return "CREATE TRIGGER " + triggerName( trigger, dbModel ) +
+                   " AFTER UPDATE OF nb_tracks ON " + Table::Name +
+                   " WHEN new.nb_tracks = 0"
+                   " BEGIN"
+                   " DELETE FROM " + Table::Name +
+                       " WHERE id_work = old.id_work;"
+                   " END";
+    }
+    assert( !"Invalid trigger provided" );
+    return "<invalid request>";
+}
+std::string Work::triggerName( Triggers trigger, uint32_t )
+{
+    switch ( trigger )
+    {
+        case Triggers::UpdateOnMediaWorkIdChange:
+            return "work_update_on_media_work_id_change";
+        case Triggers::UpdateIsPresent:
+            return "work_update_is_present";
+        case Triggers::UpdateOnTrackDelete:
+            return "work_update_on_track_deleted";
+        case Triggers::DeleteEmpty:
+            return "work_delete_empty";
+    }
+    assert( !"Invalid trigger provided" );
+    return "<invalid request>";
+}
+
 bool Work::checkDbModel( MediaLibraryPtr ml )
 {
     OPEN_READ_CONTEXT( ctx, ml->getConn() );
-    return sqlite::Tools::checkTableSchema(
-                schema( Table::Name, Settings::DbModelVersion ), Table::Name );
+    if ( sqlite::Tools::checkTableSchema(
+                schema( Table::Name, Settings::DbModelVersion ), Table::Name ) == false )
+        return false;
+    auto check = []( Triggers t ) {
+        return sqlite::Tools::checkTriggerStatement(
+                    trigger( t, Settings::DbModelVersion ),
+                    triggerName( t, Settings::DbModelVersion ) );
+    };
+    return check( Triggers::UpdateOnMediaWorkIdChange ) &&
+           check( Triggers::UpdateIsPresent ) &&
+           check( Triggers::UpdateOnTrackDelete ) &&
+           check( Triggers::DeleteEmpty );
 }
 
 std::shared_ptr<Work> Work::create( MediaLibraryPtr ml, int64_t composerId,

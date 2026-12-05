@@ -520,6 +520,7 @@ void MediaLibrary::createAllTriggers()
     File::createIndexes( dbConn );
     Genre::createTriggers( dbConn );
     Composer::createTriggers( dbConn );
+    Work::createTriggers( dbConn );
     Playlist::createTriggers( dbConn );
     Playlist::createIndexes( dbConn );
     Label::createTriggers( dbConn );

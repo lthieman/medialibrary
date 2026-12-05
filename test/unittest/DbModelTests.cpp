@@ -123,6 +123,10 @@ namespace
         "update_media_title_fts", "update_playlist_fts",
         "update_playlist_order_on_delete", "update_playlist_order_on_insert",
         "update_thumbnail_refcount",
+        "work_delete_empty",
+        "work_update_is_present",
+        "work_update_on_media_work_id_change",
+        "work_update_on_track_deleted",
     };
 
     const std::vector<const char*> expectedIndexes{
