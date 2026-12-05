@@ -87,6 +87,7 @@ static void NormalizeName( ComposerTests* )
     ASSERT_EQ( "Bach", normalizeName( "  Bach  (c. 1685-1750) " ) );
     ASSERT_EQ( "Mahler", normalizeName( "Mahler (b. 1860)" ) );
     ASSERT_EQ( "Satie", normalizeName( "Satie (1866\xE2\x80\x93" "1925)" ) );
+    ASSERT_EQ( "Antonín Dvořák", normalizeName( "Antonín Dvořák (1841-1904). Lyrics: Vítězslav Hálek" ) );
     ASSERT_EQ( "Ravel", normalizeName( "Ravel (1875-1937) (1900)" ) );
     ASSERT_EQ( "Felix Mendelssohn", normalizeName( "Felix   Mendelssohn" ) );
     ASSERT_EQ( "Handel (arr. Smith)", normalizeName( "Handel (arr. Smith)" ) );

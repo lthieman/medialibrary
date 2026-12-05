@@ -78,6 +78,19 @@ static bool isDateGroup( std::string inner )
 std::string normalizeName( std::string value )
 {
     value = trim( std::move( value ) );
+    /* "Name (1841-1904). Lyrics: X": drop the date range and whatever follows */
+    for ( auto open = value.find( '(' ); open != std::string::npos;
+          open = value.find( '(', open + 1 ) )
+    {
+        auto close = value.find( ')', open );
+        if ( close == std::string::npos )
+            break;
+        if ( open > 0 && isDateGroup( value.substr( open + 1, close - open - 1 ) ) )
+        {
+            value = trim( value.substr( 0, open ) );
+            break;
+        }
+    }
     for ( ;; )
     {
         if ( value.empty() || value.back() != ')' )
