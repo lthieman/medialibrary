@@ -1139,6 +1139,11 @@ ComposerPtr MediaLibrary::composer( int64_t id ) const
     return Composer::fetch( this, id );
 }
 
+WorkPtr MediaLibrary::work( int64_t id ) const
+{
+    return Work::fetch( this, id );
+}
+
 ShowPtr MediaLibrary::show( int64_t id ) const
 {
     return Show::fetch( this, id );

@@ -5,6 +5,7 @@
 #include "Composer.h"
 #include "Settings.h"
 #include "Media.h"
+#include "Work.h"
 #include "database/SqliteTools.h"
 #include "database/SqliteQuery.h"
 #include "utils/Strings.h"
@@ -42,6 +43,11 @@ int64_t Composer::id() const { return m_id; }
 const std::string& Composer::name() const { return m_name; }
 uint32_t Composer::nbTracks() const { return m_nbTracks; }
 uint32_t Composer::nbPresentTracks() const { return m_nbPresentTracks; }
+
+Query<IWork> Composer::works( const QueryParameters* params ) const
+{
+    return Work::listForComposer( m_ml, m_id, params );
+}
 
 void Composer::createTable( sqlite::Connection* dbConn )
 {

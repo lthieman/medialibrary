@@ -798,6 +798,7 @@ public:
      */
     virtual Query<IComposer> composers( const QueryParameters* params = nullptr ) const = 0;
     virtual ComposerPtr composer( int64_t id ) const = 0;
+    virtual WorkPtr work( int64_t id ) const = 0;
     /***
      *  Playlists
      */

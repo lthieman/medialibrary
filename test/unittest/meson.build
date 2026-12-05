@@ -590,6 +590,7 @@ work_tests = [
   'PerComposer',
   'NbTracks',
   'Relink',
+  'ListForComposer',
 ]
 
 foreach t : work_tests

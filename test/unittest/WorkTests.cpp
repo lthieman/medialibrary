@@ -106,6 +106,50 @@ static void Relink( WorkTests* T )
     ASSERT_EQ( 1u, w->nbTracks() );
 }
 
+static void ListForComposer( WorkTests* T )
+{
+    auto addTrack = [T]( const std::string& mrl, int64_t workId ) {
+        auto m = std::static_pointer_cast<Media>(
+                    T->ml->addMedia( mrl, IMedia::Type::Audio ) );
+        ASSERT_TRUE( m->setWork( workId ) );
+    };
+    /* A work without present tracks isn't listed */
+    ASSERT_EQ( 0u, T->composer->works( nullptr )->count() );
+
+    auto w10 = Work::create( T->ml.get(), T->composer->id(), "Symphony No. 10" );
+    auto w2 = Work::create( T->ml.get(), T->composer->id(), "Symphony No. 2" );
+    auto other = T->ml->createComposer( "other" );
+    auto otherWork = Work::create( T->ml.get(), other->id(), "Requiem" );
+    addTrack( "a.mp3", T->w->id() );
+    addTrack( "b.mp3", w10->id() );
+    addTrack( "c.mp3", w2->id() );
+    addTrack( "d.mp3", otherWork->id() );
+
+    /* Fetch the composer again, through the public interface */
+    auto composer = T->ml->composer( T->composer->id() );
+    ASSERT_NON_NULL( composer );
+    auto query = composer->works( nullptr );
+    ASSERT_EQ( 3u, query->count() );
+    auto works = query->all();
+    ASSERT_EQ( 3u, works.size() );
+    /* Natural order: 2, 9, 10 */
+    ASSERT_EQ( "Symphony No. 2", works[0]->title() );
+    ASSERT_EQ( "Symphony No. 9", works[1]->title() );
+    ASSERT_EQ( "Symphony No. 10", works[2]->title() );
+    ASSERT_EQ( T->composer->id(), works[0]->composerId() );
+    ASSERT_EQ( 1u, works[0]->nbPresentTracks() );
+
+    QueryParameters params{};
+    params.desc = true;
+    works = composer->works( &params )->all();
+    ASSERT_EQ( 3u, works.size() );
+    ASSERT_EQ( "Symphony No. 10", works[0]->title() );
+
+    auto w = T->ml->work( otherWork->id() );
+    ASSERT_NON_NULL( w );
+    ASSERT_EQ( "Requiem", w->title() );
+}
+
 int main( int ac, char** av )
 {
     INIT_TESTS_C( WorkTests )
@@ -116,6 +160,7 @@ int main( int ac, char** av )
     ADD_TEST( PerComposer );
     ADD_TEST( NbTracks );
     ADD_TEST( Relink );
+    ADD_TEST( ListForComposer );
 
     END_TESTS
 }

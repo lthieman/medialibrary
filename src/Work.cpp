@@ -187,4 +187,23 @@ std::shared_ptr<Work> Work::fromTitle( MediaLibraryPtr ml, int64_t composerId,
     return fetch( ml, req, composerId, utils::str::foldName( title ) );
 }
 
+Query<IWork> Work::listForComposer( MediaLibraryPtr ml, int64_t composerId,
+                                   const QueryParameters* params )
+{
+    std::string req = "FROM " + Table::Name + " WHERE composer_id = ?";
+    if ( params == nullptr || params->includeMissing == false )
+        req += " AND is_present > 0";
+
+    std::string orderBy = " ORDER BY title COLLATE UTF8_NATURAL";
+    if ( params != nullptr )
+    {
+        if ( params->sort != SortingCriteria::Default && params->sort != SortingCriteria::Alpha )
+            LOG_WARN( "Unsupported sorting criteria, falling back to SortingCriteria::Alpha" );
+        if ( params->desc == true )
+            orderBy += " DESC";
+    }
+    return make_query<Work, IWork>( ml, "*", std::move( req ),
+                                    std::move( orderBy ), composerId ).build();
+}
+
 }
