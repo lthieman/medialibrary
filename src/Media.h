@@ -193,8 +193,8 @@ class Media : public IMedia,
         bool setWork( int64_t workId );
         int64_t workId() const { return m_workId; }
         bool setMovement( uint32_t number, std::string name );
-        uint32_t movementNumber() const { return m_movementNumber; }
-        const std::string& movementName() const { return m_movementName; }
+        virtual uint32_t movementNumber() const override { return m_movementNumber; }
+        virtual const std::string& movementName() const override { return m_movementName; }
         bool setConductor( int64_t conductorId );
         int64_t conductorId() const { return m_conductorId; }
         bool setEnsemble( int64_t ensembleId );

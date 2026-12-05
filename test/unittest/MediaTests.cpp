@@ -1219,10 +1219,10 @@ static void SetMovement( Tests* T )
     ASSERT_EQ( 2u, m->movementNumber() );
     ASSERT_EQ( "Largo", m->movementName() );
 
-    /* The values survive a reload from the database */
-    m = std::static_pointer_cast<Media>( T->ml->media( m->id() ) );
-    ASSERT_EQ( 2u, m->movementNumber() );
-    ASSERT_EQ( "Largo", m->movementName() );
+    /* The values survive a reload from the database, and are public */
+    MediaPtr pub = T->ml->media( m->id() );
+    ASSERT_EQ( 2u, pub->movementNumber() );
+    ASSERT_EQ( "Largo", pub->movementName() );
 }
 
 static void Pagination( Tests* T )

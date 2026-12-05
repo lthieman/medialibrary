@@ -500,6 +500,14 @@ public:
      * @brief lyrics returns the lyrics associated with this media, if any
      */
     virtual const std::string& lyrics() const = 0;
+    /**
+     * @return The movement number of this track within its work, or 0 if unknown
+     */
+    virtual uint32_t movementNumber() const = 0;
+    /**
+     * @return The movement name of this track (e.g. "Largo"), or an empty string
+     */
+    virtual const std::string& movementName() const = 0;
 
     virtual bool isPublic() const = 0;
     virtual uint32_t nbSubscriptions() const = 0;
