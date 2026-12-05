@@ -80,6 +80,30 @@ static void Relink( ComposerTests* T )
     ASSERT_EQ( 1u, c->nbTracks() );
 }
 
+static void Mbid( ComposerTests* T )
+{
+    const std::string id = "1f9df192-a621-4f54-8850-2c5373b7eac9";
+    auto c = Composer::create( T->ml.get(), "Ludwig van Beethoven", id );
+    ASSERT_NON_NULL( c );
+    ASSERT_EQ( id, c->mbid() );
+    auto found = Composer::fromMbid( T->ml.get(), id );
+    ASSERT_NON_NULL( found );
+    ASSERT_EQ( c->id(), found->id() );
+    ASSERT_EQ( nullptr, Composer::fromMbid( T->ml.get(), "unknown" ) );
+    ASSERT_EQ( nullptr, Composer::fromMbid( T->ml.get(), "" ) );
+
+    /* A composer without an id gets one later */
+    auto d = Composer::create( T->ml.get(), "Johann Sebastian Bach" );
+    ASSERT_NON_NULL( d );
+    ASSERT_EQ( std::string(), d->mbid() );
+    ASSERT_EQ( nullptr, Composer::fromMbid( T->ml.get(), "24f1766e-9635-4d58-a4d4-9413f9f98a4c" ) );
+    ASSERT_TRUE( d->setMbid( "24f1766e-9635-4d58-a4d4-9413f9f98a4c" ) );
+    auto again = Composer::fromMbid( T->ml.get(), "24f1766e-9635-4d58-a4d4-9413f9f98a4c" );
+    ASSERT_NON_NULL( again );
+    ASSERT_EQ( d->id(), again->id() );
+    ASSERT_EQ( "Johann Sebastian Bach", again->name() );
+}
+
 static void NormalizeName( ComposerTests* )
 {
     using medialibrary::utils::str::normalizeName;
@@ -196,6 +220,7 @@ int main( int ac, char** av )
     ADD_TEST( CaseInsensitive );
     ADD_TEST( NbTracks );
     ADD_TEST( Relink );
+    ADD_TEST( Mbid );
     ADD_TEST( NormalizeName );
     ADD_TEST( FoldName );
     ADD_TEST( Accents );

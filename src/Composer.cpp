@@ -26,6 +26,7 @@ Composer::Composer( MediaLibraryPtr ml, sqlite::Row& row )
 {
     /* name_folded is only a lookup key, it isn't kept in memory */
     row.extract<std::string>();
+    m_mbid = row.extract<std::string>();
 
     assert( row.hasRemainingColumns() == false );
 }
@@ -60,7 +61,7 @@ void Composer::createTable( sqlite::Connection* dbConn )
                                    schema( Table::Name, Settings::DbModelVersion ) );
 }
 
-std::string Composer::schema( const std::string& tableName, uint32_t )
+std::string Composer::schema( const std::string& tableName, uint32_t dbModel )
 {
     assert( tableName == Table::Name );
         return "CREATE TABLE " + Table::Name +
@@ -70,7 +71,8 @@ std::string Composer::schema( const std::string& tableName, uint32_t )
         "nb_tracks INTEGER NOT NULL DEFAULT 0,"
         "is_present INTEGER NOT NULL DEFAULT 0 "
             "CHECK(is_present <= nb_tracks),"
-        "name_folded TEXT UNIQUE ON CONFLICT FAIL"
+        "name_folded TEXT UNIQUE ON CONFLICT FAIL" +
+        std::string( dbModel >= 47 ? ", mbid TEXT" : "" ) +
     ")";
 }
 
@@ -174,15 +176,40 @@ bool Composer::checkDbModel( MediaLibraryPtr ml )
            check( Triggers::DeleteEmpty );
 }
 
-std::shared_ptr<Composer> Composer::create( MediaLibraryPtr ml, std::string name )
+std::shared_ptr<Composer> Composer::create( MediaLibraryPtr ml, std::string name,
+                                            const std::string& mbid )
 {
     static const std::string req = "INSERT INTO " + Table::Name +
-            "(name, name_folded) VALUES(?, ?)";
+            "(name, name_folded, mbid) VALUES(?, ?, NULLIF(?, ''))";
     auto folded = utils::str::foldName( name );
     auto self = std::make_shared<Composer>( ml, std::move( name ) );
-    if ( insert( ml, self, req, self->m_name, folded ) == false )
+    self->m_mbid = mbid;
+    if ( insert( ml, self, req, self->m_name, folded, mbid ) == false )
         return nullptr;
     return self;
+}
+
+std::shared_ptr<Composer> Composer::fromMbid( MediaLibraryPtr ml, const std::string& mbid )
+{
+    if ( mbid.empty() == true )
+        return nullptr;
+    static const std::string req = "SELECT * FROM " + Table::Name +
+            " WHERE mbid = ?";
+    return fetch( ml, req, mbid );
+}
+
+const std::string& Composer::mbid() const { return m_mbid; }
+
+bool Composer::setMbid( const std::string& mbid )
+{
+    static const std::string req = "UPDATE " + Table::Name +
+            " SET mbid = NULLIF(?, '') WHERE id_composer = ?";
+    if ( m_mbid == mbid )
+        return true;
+    if ( sqlite::Tools::executeUpdate( m_ml->getConn(), req, mbid, m_id ) == false )
+        return false;
+    m_mbid = mbid;
+    return true;
 }
 
 std::shared_ptr<Composer> Composer::fromName( MediaLibraryPtr ml, const std::string& name )

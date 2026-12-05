@@ -40,7 +40,11 @@ public:
     static std::string triggerName( Triggers trigger, uint32_t dbModel );
     static std::string schema( const std::string& tableName, uint32_t dbModel );
     static bool checkDbModel( MediaLibraryPtr ml );
-    static std::shared_ptr<Composer> create( MediaLibraryPtr ml, std::string name );
+    static std::shared_ptr<Composer> create( MediaLibraryPtr ml, std::string name,
+                                             const std::string& mbid = {} );
+    static std::shared_ptr<Composer> fromMbid( MediaLibraryPtr ml, const std::string& mbid );
+    const std::string& mbid() const;
+    bool setMbid( const std::string& mbid );
     static std::shared_ptr<Composer> fromName( MediaLibraryPtr ml, const std::string& name );
     static Query<IComposer> listAll( MediaLibraryPtr ml, const QueryParameters* params );
 
@@ -50,6 +54,7 @@ private:
     const std::string m_name;
     uint32_t m_nbTracks;
     uint32_t m_nbPresentTracks;
+    std::string m_mbid;
 
     friend Composer::Table;
 };

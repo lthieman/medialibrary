@@ -518,6 +518,7 @@ composer_tests = [
   'NbTracks',
   'Relink',
   'NormalizeName',
+  'Mbid',
   'FoldName',
   'Accents',
   'ListAll',

@@ -89,6 +89,8 @@ public:
         MovementNumber,
         Conductor,
         Ensemble,
+        /* MusicBrainz id of the (first) composer */
+        ComposerMbid,
 
         /* for convenience, please keep this last */
         NbValues,

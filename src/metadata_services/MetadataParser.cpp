@@ -66,6 +66,7 @@
 
 #include <cstdlib>
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <stack>
 #include <unordered_set>
@@ -1305,10 +1306,26 @@ std::shared_ptr<Composer> MetadataAnalyzer::handleComposer( IItem& item ) const
     auto composerStr = utils::str::normalizeName( item.meta( IItem::Metadata::Composer ) );
     if ( composerStr.empty() == true )
         return nullptr;
-    auto composer = Composer::fromName( m_ml, composerStr );
-    if ( composer == nullptr )
+    /* A MusicBrainz id identifies the composer whatever the spelling of the name */
+    auto mbid = utils::str::trim( item.meta( IItem::Metadata::ComposerMbid ) );
+    if ( mbid.size() != 36 )
+        mbid.clear();
+    else
+        std::transform( mbid.begin(), mbid.end(), mbid.begin(),
+                        []( char c ) { return static_cast<char>( std::tolower( static_cast<unsigned char>( c ) ) ); } );
+    auto composer = Composer::fromMbid( m_ml, mbid );
+    if ( composer != nullptr )
+        return composer;
+    composer = Composer::fromName( m_ml, composerStr );
+    if ( composer != nullptr )
     {
-        composer = Composer::create( m_ml, std::move( composerStr ) );
+        /* Remember the id so that other spellings of this composer join it */
+        if ( mbid.empty() == false && composer->mbid().empty() == true )
+            composer->setMbid( mbid );
+    }
+    else
+    {
+        composer = Composer::create( m_ml, std::move( composerStr ), mbid );
         if ( composer == nullptr )
         {
             LOG_ERROR( "Failed to get/create Composer" );
