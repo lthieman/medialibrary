@@ -1,3 +1,30 @@
+# medialibrary (LJT-Classical fork)
+
+This is the media library used by **[LJT-Classical](https://github.com/lthieman/ljt-classical)**,
+a classical-music player forked from VLC. It is a fork of VideoLAN's
+[medialibrary](https://code.videolan.org/videolan/medialibrary) (SQLite-based, 0.15.x) and is an
+unofficial fork, **not affiliated with or endorsed by VideoLAN**. Development happens on the
+`classical/main` branch.
+
+## What this fork adds
+
+- **Composers and works** as database entities, linked to tracks (`Media.composer_id`,
+  `Media.work_id`), with composers merged across spellings and accents.
+- **Movements:** movement name and number per track, taken from tags or from "Work: Movement"
+  titles; Roman numerals are understood.
+- **Catalogue numbers** (Op., BWV, K., D., Hob., ...) parsed from work titles and sortable.
+- **Work categories** (Symphonies, Concertos, Chamber music, Sonatas, ...), derived from the
+  title and sortable.
+- **Conductors and ensembles** as first-class entities with their own public API
+  (`IConductor`, `IEnsemble`, `IWork`, `IComposer`) and `IMedia::workId()`.
+- Database migrations up to model 49. **Caution:** a database created by a newer model than the
+  running code is recreated, so do not point an older build at a library made by a newer one.
+
+The VLC-side code that reads the tags and shows all this is in LJT-Classical.
+Licensing is unchanged from upstream (see [COPYING](COPYING)).
+
+# Upstream documentation
+
 ## Dependencies
 
 There are 2 modes for building the medialibrary. With libvlc dependency, and without.
