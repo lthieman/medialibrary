@@ -501,6 +501,10 @@ public:
      */
     virtual const std::string& lyrics() const = 0;
     /**
+     * @return The id of the classical work this track belongs to, or 0 if none
+     */
+    virtual int64_t workId() const = 0;
+    /**
      * @return The movement number of this track within its work, or 0 if unknown
      */
     virtual uint32_t movementNumber() const = 0;

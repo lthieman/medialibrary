@@ -191,7 +191,7 @@ class Media : public IMedia,
         bool setComposer( int64_t composerId );
         int64_t composerId() const { return m_composerId; }
         bool setWork( int64_t workId );
-        int64_t workId() const { return m_workId; }
+        virtual int64_t workId() const override { return m_workId; }
         bool setMovement( uint32_t number, std::string name );
         virtual uint32_t movementNumber() const override { return m_movementNumber; }
         virtual const std::string& movementName() const override { return m_movementName; }
