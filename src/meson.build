@@ -134,6 +134,10 @@ else
   mpr_dep = []
 endif
 
+# Let the library find its sibling dependencies (e.g. a bundled libutf8proc)
+# when the whole tree is installed in a private, possibly relocated, prefix.
+medialib_rpath = host_machine.system() == 'linux' ? '$ORIGIN' : ''
+
 medialib = library('medialibrary', medialib_src,
     dependencies: [
         sqlite3_dep,
@@ -145,6 +149,7 @@ medialib = library('medialibrary', medialib_src,
         mpr_dep,
     ],
     install: true,
+    install_rpath: medialib_rpath,
     soversion: medialib_soversion,
     version: meson.project_version(),
     include_directories: includes
