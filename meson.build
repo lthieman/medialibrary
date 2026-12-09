@@ -141,6 +141,11 @@ endif
 libxxhash_dep = dependency('libxxhash', required: false)
 libutf8proc_dep = dependency('libutf8proc', version: '>= 2.3.0',
                              fallback: ['utf8proc', 'utf8proc_dep'])
+if host_machine.system() == 'windows'
+  # utf8proc is linked statically there; without this its header declares the
+  # functions dllimport and the link fails with undefined __imp_utf8proc_*
+  add_project_arguments('-DUTF8PROC_STATIC', language: ['c', 'cpp'])
+endif
 
 if get_option('fuzz')
   if not cxx.has_argument('-fsanitize=fuzzer-no-link')
