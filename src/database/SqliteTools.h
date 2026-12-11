@@ -363,6 +363,15 @@ class Tools
         static std::vector<std::string> listTables( sqlite::Connection* dbConn );
 
         /**
+         * @brief placeholders Builds a comma-separated list of anonymous SQL parameters
+         * @return "?, ?, ...", or an empty string when count is zero
+         *
+         * For scalar vectors, count is the vector size. For flattened tuples or
+         * nested vectors, count must include all scalar elements.
+         */
+        static std::string placeholders( size_t count );
+
+        /**
          * @brief sanitizePattern Ensures the pattern is valid, and append a wildcard char
          * @return Essentially returns pattern with «'» and «"» encoded for
          *         sqlite, and a '*' appended

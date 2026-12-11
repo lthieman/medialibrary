@@ -156,7 +156,6 @@ misc_tests = [
   'PlaylistExtensions',
   'SubtitleExtensions',
   'TrimString',
-  'SanitizePattern',
   'Utf8NbChars',
   'Utf8NbBytes',
   'XmlEncode',
@@ -1170,4 +1169,33 @@ artwork_fetcher_tests = [
 
 foreach t : artwork_fetcher_tests
   test('ArtworkFetcher.' + t, artwork_fetcher_test_exe, args: t, suite: ['unittest', 'ArtworkFetcher'])
+endforeach
+
+sqlite_test_exe = executable('sqlite_tests', 'SqliteTests.cpp',
+  objects: common_test_objs,
+  link_with: [medialib],
+  include_directories: [includes, test_include_dir],
+  dependencies: [sqlite3_dep],
+  build_by_default: false,
+)
+
+sqlite_tests = [
+  'SanitizePattern',
+  'RowAccess',
+  'EmptyRow',
+  'CachedStatementBindings',
+  'InsertConstraints',
+  'UpdateConstraints',
+  'DeleteConstraints',
+  'TemporaryStrings',
+  'ScalarAndLists',
+  'EmptyLists',
+  'NestedLists',
+  'NestedTemporaryStrings',
+  'BindingErrors',
+  'ParameterLimit',
+]
+
+foreach t : sqlite_tests
+  test('Sqlite.' + t, sqlite_test_exe, args: t, suite: ['unittest', 'Sqlite'])
 endforeach

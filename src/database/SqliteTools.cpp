@@ -36,6 +36,18 @@ std::unordered_map<Connection::Handle,
 
 compat::Mutex Statement::StatementsCacheLock;
 
+std::string Tools::placeholders( size_t count )
+{
+    std::string res;
+    for ( size_t i = 0; i < count; ++i )
+    {
+        if ( i != 0 )
+            res += ", ";
+        res += "?";
+    }
+    return res;
+}
+
 bool Tools::checkTriggerStatement(const std::string& expectedStatement, const std::string& triggerName)
 {
     auto actualStatement = fetchTriggerStatement( triggerName );
