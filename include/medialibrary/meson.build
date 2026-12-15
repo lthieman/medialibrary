@@ -3,6 +3,7 @@ medialib_headers = [
         'IArtist.h',
         'IAudioTrack.h',
         'IBookmark.h',
+        'IRadio.h',
         'IChapter.h',
         'IFile.h',
         'IGenre.h',

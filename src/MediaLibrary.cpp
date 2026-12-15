@@ -72,6 +72,8 @@
 #include "utils/Charsets.h"
 #include "utils/TitleAnalyzer.h"
 #include "Bookmark.h"
+#include "Radio.h"
+#include <fstream>
 #include "MediaGroup.h"
 #include "utils/Enums.h"
 #include "Deprecated.h"
@@ -430,6 +432,10 @@ bool MediaLibrary::createAllTables()
     SubtitleTrack::createTable( dbConn );
     Chapter::createTable( dbConn );
     Bookmark::createTable( dbConn );
+    Station::createTable( dbConn );
+    PlayEvent::createTable( dbConn );
+    if ( Station::createBuiltin( dbConn ) == false )
+        return false;
     MediaGroup::createTable( dbConn );
     Subscription::createTable( dbConn );
     SubscriptionEpisode::createTable( dbConn );
@@ -481,6 +487,8 @@ void MediaLibrary::deleteAllTables( sqlite::Connection* dbConn )
         Metadata::Table::Name,
         SubtitleTrack::Table::Name,
         Chapter::Table::Name,
+        PlayEvent::Table::Name,
+        Station::Table::Name,
         Bookmark::Table::Name,
         MediaGroup::Table::Name,
         MediaGroup::FtsTable::Name,
@@ -545,6 +553,7 @@ void MediaLibrary::createAllTriggers()
     Movie::createIndexes( dbConn );
     parser::Task::createIndex( dbConn );
     Bookmark::createIndexes( dbConn );
+    PlayEvent::createIndexes( dbConn );
     Chapter::createIndexes( dbConn );
     Subscription::createTriggers( dbConn );
     Subscription::createIndexes( dbConn );
@@ -580,6 +589,8 @@ InitializeResult MediaLibrary::checkDatabaseIntegrity()
             SubtitleTrack::checkDbModel( this ) &&
             Chapter::checkDbModel( this ) &&
             Bookmark::checkDbModel( this ) &&
+            Station::checkDbModel( this ) &&
+            PlayEvent::checkDbModel( this ) &&
             MediaGroup::checkDbModel( this ) &&
             Subscription::checkDbModel( this ) &&
             SubscriptionEpisode::checkDbModel( this );
@@ -1459,6 +1470,7 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
     auto originalPreviousVersion = previousVersion;
 
     Playlist::backupPlaylists( this, previousVersion );
+    backupDatabase( previousVersion );
 
     // Up until model 3, it's safer (and potentially more efficient with index changes) to drop the DB
     // It's also way simpler to implement
@@ -1692,6 +1704,11 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
             {
                 migrateModel48to49();
                 previousVersion = 49;
+            }
+            if ( previousVersion == 49 )
+            {
+                migrateModel49to50();
+                previousVersion = 50;
             }
             // To be continued in the future!
 
@@ -2568,6 +2585,49 @@ void MediaLibrary::migrateModel48to49()
 
     m_settings.setDbModelVersion( 49 );
     t->commit();
+}
+
+void MediaLibrary::migrateModel49to50()
+{
+    auto dbConn = getConn();
+    sqlite::Connection::WeakDbContext weakConnCtx{ dbConn };
+    auto t = dbConn->newTransaction();
+
+    std::string reqs[] = {
+        #       include "database/migrations/migration49-50.sql"
+    };
+
+    for ( const auto& req : reqs )
+        sqlite::Tools::executeRequest( dbConn, req );
+
+    if ( Station::createBuiltin( dbConn ) == false )
+        throw std::runtime_error( "Failed to create the built-in station" );
+
+    m_settings.setDbModelVersion( 50 );
+    t->commit();
+}
+
+/*
+ * Keeps a copy of the database as it was before a model upgrade, one per
+ * source model, so a failed or regretted upgrade doesn't lose the user's
+ * ratings and history. A failure to back up only logs a warning.
+ */
+void MediaLibrary::backupDatabase( unsigned int previousVersion )
+{
+    if ( previousVersion < 15 || previousVersion >= Settings::DbModelVersion )
+        return;
+    const auto backupPath = m_dbPath + ".bak-v" + std::to_string( previousVersion );
+    try
+    {
+        if ( std::ifstream{ backupPath }.good() )
+            return;
+        sqlite::Tools::executeRequest( getConn(), "VACUUM INTO ?", backupPath );
+        LOG_INFO( "Saved a copy of the database to ", backupPath );
+    }
+    catch ( const std::exception& ex )
+    {
+        LOG_WARN( "Failed to back up the database to ", backupPath, ": ", ex.what() );
+    }
 }
 
 void MediaLibrary::migrationEpilogue( uint32_t )

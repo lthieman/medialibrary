@@ -313,6 +313,33 @@ foreach t : bookmark_tests
   test('Bookmark.' + t, bookmark_test_exe, args: t, suite: ['unittest', 'Bookmark'])
 endforeach
 
+radio_test_exe = executable('radio_tests', 'RadioTests.cpp',
+  objects: common_test_objs,
+  link_with: [medialib],
+  include_directories: [includes, test_include_dir],
+  dependencies: [sqlite3_dep],
+  build_by_default: false,
+)
+
+radio_tests = [
+  'CheckDbModel',
+  'RecordAndList',
+  'FractionIsClamped',
+  'UnknownMediaIsRejected',
+  'HistorySurvivesMediaRemoval',
+  'HistorySurvivesWorkRemoval',
+  'Rating',
+  'RatingIsValidated',
+  'BuiltinStation',
+  'StationCrud',
+  'StationNamesAreUnique',
+  'HistorySurvivesStationRemoval',
+]
+
+foreach t : radio_tests
+  test('Radio.' + t, radio_test_exe, args: t, suite: ['unittest', 'Radio'])
+endforeach
+
 chapter_test_exe = executable('chapter_tests', 'ChapterTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],

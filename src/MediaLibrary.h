@@ -280,6 +280,22 @@ public:
 
     virtual BookmarkPtr bookmark( int64_t bookmarkId ) const override;
 
+    virtual bool recordPlayEvent( int64_t mediaId, int64_t workId,
+                                  int64_t stationId, PlayEventAction action,
+                                  float fraction ) override;
+    virtual std::vector<PlayEventInfo> playEventsForWork( int64_t workId,
+                                                          uint32_t limit ) const override;
+    virtual std::vector<PlayEventInfo> playEventsForMedia( int64_t mediaId,
+                                                           uint32_t limit ) const override;
+    virtual bool setRating( int64_t mediaId, uint8_t stars ) override;
+    virtual uint8_t rating( int64_t mediaId ) const override;
+    virtual int64_t createStation( const std::string& name,
+                                   const std::string& filter ) override;
+    virtual bool updateStation( int64_t stationId, const std::string& name,
+                                const std::string& filter ) override;
+    virtual bool deleteStation( int64_t stationId ) override;
+    virtual std::vector<StationInfo> stations() const override;
+
     virtual bool setExternalLibvlcInstance( libvlc_instance_t* inst ) override;
 
     virtual PriorityAccess acquirePriorityAccess() override;
@@ -366,6 +382,8 @@ private:
     void migrateModel46to47();
     void migrateModel47to48();
     void migrateModel48to49();
+    void migrateModel49to50();
+    void backupDatabase( unsigned int previousVersion );
     /**
      * Runs some migration steps that depend on the actual C++ code, and that
      * therefore require the migration to have already completed

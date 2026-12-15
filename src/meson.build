@@ -60,6 +60,7 @@ medialib_src = [
   'utils/SWMRLock.cpp',
   'utils/Date.cpp',
   'Bookmark.cpp',
+  'Radio.cpp',
   'MediaGroup.cpp',
   'utils/XxHasher.cpp',
   'utils/StringKey.cpp',

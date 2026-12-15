@@ -33,6 +33,7 @@
 #include "Types.h"
 #include "IQuery.h"
 #include "IMedia.h"
+#include "IRadio.h"
 #include "IService.h"
 
 struct libvlc_instance_t;
@@ -1265,6 +1266,40 @@ public:
      * @return A bookmark instance, or nullptr if no bookmark has this ID
      */
     virtual BookmarkPtr bookmark( int64_t bookmarkId ) const = 0;
+
+    /**
+     * @name Radio mode: play events, ratings and stations
+     */
+    /**
+     * @brief recordPlayEvent Appends an event to the history
+     * @param mediaId The recording, or 0
+     * @param workId The work, or 0
+     * @param stationId The station that chose the piece, or 0
+     * @param fraction Share of the piece that was heard (0 to 1)
+     */
+    virtual bool recordPlayEvent( int64_t mediaId, int64_t workId,
+                                  int64_t stationId, PlayEventAction action,
+                                  float fraction ) = 0;
+    /// Most recent events first
+    virtual std::vector<PlayEventInfo> playEventsForWork( int64_t workId,
+                                                          uint32_t limit ) const = 0;
+    virtual std::vector<PlayEventInfo> playEventsForMedia( int64_t mediaId,
+                                                           uint32_t limit ) const = 0;
+    /**
+     * @brief setRating Sets the star rating (1 to 5) of a recording, 0 clears
+     * it. Also appends a Rated event.
+     */
+    virtual bool setRating( int64_t mediaId, uint8_t stars ) = 0;
+    /// 0 when the recording isn't rated
+    virtual uint8_t rating( int64_t mediaId ) const = 0;
+    /// @return The new station's id, or 0 (empty or duplicate name)
+    virtual int64_t createStation( const std::string& name,
+                                   const std::string& filter ) = 0;
+    virtual bool updateStation( int64_t stationId, const std::string& name,
+                                const std::string& filter ) = 0;
+    /// Fails for the built-in station
+    virtual bool deleteStation( int64_t stationId ) = 0;
+    virtual std::vector<StationInfo> stations() const = 0;
 
     /**
      * @brief setExternalLibvlcInstance Provides an existing libvlc instance
