@@ -309,8 +309,10 @@ static std::vector<Candidate> loadCandidates( MediaLibraryPtr ml, const Filter& 
         "SELECT m.work_id, w.composer_id, w.title, COALESCE(m.album_id, 0),"
         " COALESCE(m.album_id, 0), m.id_media FROM " + Media::Table::Name +
         " m JOIN " + Work::Table::Name + " w ON w.id_work = m.work_id" + where +
-        " ORDER BY m.work_id, COALESCE(m.album_id, 0),"
-        " m.disc_number, m.track_number, m.id_media" };
+        " ORDER BY m.work_id, COALESCE(m.album_id, 0), m.disc_number,"
+        /* Same order as IWork::tracks: numbered movements first, in order */
+        " IFNULL(m.movement_number, 0) = 0, m.movement_number,"
+        " m.track_number, m.filename, m.id_media" };
     stmt.execute();
     sqlite::Row row;
     while ( ( row = stmt.row() ) != nullptr )

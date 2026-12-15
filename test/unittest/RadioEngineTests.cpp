@@ -191,6 +191,15 @@ static void MovementsAreInOrder( RadioEngineTests* T )
             "UPDATE Media SET track_number = ? WHERE id_media = ?", 1, ids[2] );
     auto pick = T->ml->radioNext( 0, 0 );
     ASSERT_TRUE( ( std::vector<int64_t>{ ids[2], ids[1], ids[0] } ) == pick.mediaIds );
+
+    /* A movement number wins over the track number */
+    sqlite::Tools::executeUpdate( T->ml->getConn(),
+            "UPDATE Media SET movement_number = ? WHERE id_media = ?", 1, ids[0] );
+    sqlite::Tools::executeUpdate( T->ml->getConn(),
+            "UPDATE Media SET movement_number = ? WHERE id_media = ?", 2, ids[1] );
+    pick = T->ml->radioNext( 0, 0 );
+    /* ids[2] has no movement number, so it goes last */
+    ASSERT_TRUE( ( std::vector<int64_t>{ ids[0], ids[1], ids[2] } ) == pick.mediaIds );
 }
 
 static void CategoryStation( RadioEngineTests* T )
