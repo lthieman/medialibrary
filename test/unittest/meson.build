@@ -361,6 +361,7 @@ radio_engine_tests = [
   'CategoryStation',
   'ComposerStation',
   'GenreStation',
+  'GenreStationKeepsWholeWorks',
   'BadStations',
   'RepeatGuard',
   'RepeatGuardSkipsCount',

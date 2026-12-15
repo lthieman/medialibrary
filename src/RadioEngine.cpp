@@ -292,8 +292,12 @@ static std::vector<Candidate> loadCandidates( MediaLibraryPtr ml, const Filter& 
     std::string where = " WHERE m.is_present = 1 AND m.type = " +
             std::to_string( static_cast<int>( IMedia::Type::Audio ) );
     if ( f.genre.empty() == false )
-        where += " AND m.genre_id IN (SELECT id_genre FROM Genre WHERE name = " +
-                 quoted( f.genre ) + " COLLATE NOCASE)";
+        /* Match the work, not the track: a work keeps all its movements even
+         * if only some of them carry the genre tag */
+        where += " AND m.work_id IN (SELECT work_id FROM " + Media::Table::Name +
+                 " WHERE work_id IS NOT NULL AND genre_id IN (SELECT id_genre"
+                 " FROM Genre WHERE name = " + quoted( f.genre ) +
+                 " COLLATE NOCASE))";
     if ( f.composerId != 0 )
         where += " AND w.composer_id = " + std::to_string( f.composerId );
     if ( f.composer.empty() == false )

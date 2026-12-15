@@ -246,6 +246,20 @@ static void GenreStation( RadioEngineTests* T )
     ASSERT_EQ( 20, counts[tango] );
 }
 
+static void GenreStationKeepsWholeWorks( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Piazzolla" );
+    auto g = T->ml->createGenre( "Tango" );
+    std::vector<int64_t> ids;
+    T->addWork( c->id(), "Suite", 3, 0, -1, &ids );
+    /* Only one movement carries the genre */
+    sqlite::Tools::executeUpdate( T->ml->getConn(),
+            "UPDATE Media SET genre_id = ? WHERE id_media = ?",
+            sqlite::ForeignKey{ g->id() }, ids[1] );
+    auto id = T->ml->createStation( "Tango", "{\"genre\":\"Tango\"}" );
+    ASSERT_TRUE( ids == T->ml->radioNext( id, 0 ).mediaIds );
+}
+
 static void BadStations( RadioEngineTests* T )
 {
     auto c = T->ml->createComposer( "Mozart" );
@@ -400,6 +414,7 @@ int main( int ac, char** av )
     ADD_TEST( CategoryStation );
     ADD_TEST( ComposerStation );
     ADD_TEST( GenreStation );
+    ADD_TEST( GenreStationKeepsWholeWorks );
     ADD_TEST( BadStations );
     ADD_TEST( RepeatGuard );
     ADD_TEST( RepeatGuardSkipsCount );
