@@ -277,8 +277,11 @@ struct Recording
     bool neverPlayed;
 };
 
+/* A piece is a work, or a single track that belongs to no work (pieceId is
+ * then the negated media id, workId 0) */
 struct Candidate
 {
+    int64_t pieceId;
     int64_t workId;
     int64_t composerId;
     std::string title;
@@ -294,10 +297,12 @@ static std::vector<Candidate> loadCandidates( MediaLibraryPtr ml, const Filter& 
     if ( f.genre.empty() == false )
         /* Match the work, not the track: a work keeps all its movements even
          * if only some of them carry the genre tag */
-        where += " AND m.work_id IN (SELECT work_id FROM " + Media::Table::Name +
+        where += " AND (m.work_id IN (SELECT work_id FROM " + Media::Table::Name +
                  " WHERE work_id IS NOT NULL AND genre_id IN (SELECT id_genre"
                  " FROM Genre WHERE name = " + quoted( f.genre ) +
-                 " COLLATE NOCASE))";
+                 " COLLATE NOCASE)) OR (m.work_id IS NULL AND m.genre_id IN"
+                 " (SELECT id_genre FROM Genre WHERE name = " + quoted( f.genre ) +
+                 " COLLATE NOCASE)))";
     if ( f.composerId != 0 )
         where += " AND w.composer_id = " + std::to_string( f.composerId );
     if ( f.composer.empty() == false )
@@ -310,10 +315,14 @@ static std::vector<Candidate> loadCandidates( MediaLibraryPtr ml, const Filter& 
     std::vector<Candidate> res;
     OPEN_READ_CONTEXT( ctx, ml->getConn() );
     sqlite::Statement stmt{ ctx.handle(),
-        "SELECT m.work_id, w.composer_id, w.title, COALESCE(m.album_id, 0),"
-        " COALESCE(m.album_id, 0), m.id_media FROM " + Media::Table::Name +
-        " m JOIN " + Work::Table::Name + " w ON w.id_work = m.work_id" + where +
-        " ORDER BY m.work_id, COALESCE(m.album_id, 0), m.disc_number,"
+        "SELECT COALESCE(m.work_id, -m.id_media), COALESCE(m.work_id, 0),"
+        " COALESCE(w.composer_id, 0), COALESCE(w.title, m.title),"
+        " COALESCE(m.album_id, 0),"
+        /* a work's recordings are told apart by album, a lone track is its own */
+        " CASE WHEN m.work_id IS NULL THEN m.id_media ELSE COALESCE(m.album_id, 0) END,"
+        " m.id_media FROM " + Media::Table::Name +
+        " m LEFT JOIN " + Work::Table::Name + " w ON w.id_work = m.work_id" + where +
+        " ORDER BY COALESCE(m.work_id, -m.id_media), 6, m.disc_number,"
         /* Same order as IWork::tracks: numbered movements first, in order */
         " IFNULL(m.movement_number, 0) = 0, m.movement_number,"
         " m.track_number, m.filename, m.id_media" };
@@ -321,20 +330,21 @@ static std::vector<Candidate> loadCandidates( MediaLibraryPtr ml, const Filter& 
     sqlite::Row row;
     while ( ( row = stmt.row() ) != nullptr )
     {
-        auto workId = row.load<int64_t>( 0 );
-        if ( res.empty() || res.back().workId != workId )
+        auto pieceId = row.load<int64_t>( 0 );
+        if ( res.empty() || res.back().pieceId != pieceId )
         {
             Candidate c;
-            c.workId = workId;
-            c.composerId = row.load<int64_t>( 1 );
-            c.title = row.load<std::string>( 2 );
+            c.pieceId = pieceId;
+            c.workId = row.load<int64_t>( 1 );
+            c.composerId = row.load<int64_t>( 2 );
+            c.title = row.load<std::string>( 3 );
             res.push_back( std::move( c ) );
         }
-        auto key = row.load<int64_t>( 4 );
+        auto key = row.load<int64_t>( 5 );
         auto& recs = res.back().recordings;
         if ( recs.empty() || recs.back().key != key )
-            recs.push_back( Recording{ key, row.load<int64_t>( 3 ), {}, 0.f, true } );
-        recs.back().mediaIds.push_back( row.load<int64_t>( 5 ) );
+            recs.push_back( Recording{ key, row.load<int64_t>( 4 ), {}, 0.f, true } );
+        recs.back().mediaIds.push_back( row.load<int64_t>( 6 ) );
     }
     return res;
 }
@@ -347,10 +357,12 @@ static void scoreRecordings( MediaLibraryPtr ml, const Tuning& t,
     {
         OPEN_READ_CONTEXT( ctx, ml->getConn() );
         sqlite::Statement stmt{ ctx.handle(),
-            "SELECT m.work_id, COALESCE(m.album_id, 0), e.action,"
+            "SELECT COALESCE(m.work_id, -m.id_media),"
+            " CASE WHEN m.work_id IS NULL THEN m.id_media"
+            " ELSE COALESCE(m.album_id, 0) END, e.action,"
             " e.fraction FROM " + PlayEvent::Table::Name + " e JOIN " +
             Media::Table::Name + " m ON m.id_media = e.media_id"
-            " WHERE m.work_id IS NOT NULL ORDER BY e.ts, e.id_event" };
+            " ORDER BY e.ts, e.id_event" };
         stmt.execute();
         sqlite::Row row;
         while ( ( row = stmt.row() ) != nullptr )
@@ -369,7 +381,7 @@ static void scoreRecordings( MediaLibraryPtr ml, const Tuning& t,
     {
         for ( auto& r : c.recordings )
         {
-            auto it = scores.find( { c.workId, r.key } );
+            auto it = scores.find( { c.pieceId, r.key } );
             if ( it == scores.end() )
             {
                 r.score = t.defaultScore;
@@ -389,12 +401,13 @@ static std::set<int64_t> recentWorks( MediaLibraryPtr ml, const Tuning& t )
 {
     std::set<int64_t> res;
     OPEN_READ_CONTEXT( ctx, ml->getConn() );
-    const std::string played = " WHERE work_id IS NOT NULL AND action IN (" +
+    const std::string played = " WHERE (work_id IS NOT NULL OR media_id IS NOT NULL)"
+            " AND action IN (" +
             std::to_string( static_cast<int>( PlayEventAction::Finished ) ) + "," +
             std::to_string( static_cast<int>( PlayEventAction::Skipped ) ) + ")";
     {
         sqlite::Statement stmt{ ctx.handle(),
-            "SELECT work_id FROM " + PlayEvent::Table::Name + played +
+            "SELECT COALESCE(work_id, -media_id) FROM " + PlayEvent::Table::Name + played +
             " ORDER BY ts DESC, id_event DESC LIMIT ?" };
         stmt.execute( t.repeatWorks );
         sqlite::Row row;
@@ -403,7 +416,7 @@ static std::set<int64_t> recentWorks( MediaLibraryPtr ml, const Tuning& t )
     }
     {
         sqlite::Statement stmt{ ctx.handle(),
-            "SELECT DISTINCT work_id FROM " + PlayEvent::Table::Name + played +
+            "SELECT DISTINCT COALESCE(work_id, -media_id) FROM " + PlayEvent::Table::Name + played +
             " AND ts >= ?" };
         stmt.execute( static_cast<int64_t>( ::time( nullptr ) ) -
                       static_cast<int64_t>( t.repeatHours ) * 3600 );
@@ -440,8 +453,11 @@ static const Recording& drawRecording( const Candidate& c, const Tuning& t,
     return *pool[chooseIndex( w, random01() )];
 }
 
-RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId )
+RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId,
+                                   int64_t previousMediaId )
 {
+    /* A piece without a work is known by its single track */
+    const auto previousPiece = previousWorkId != 0 ? previousWorkId : -previousMediaId;
     const Tuning t;
     Filter filter;
     if ( stationId != 0 )
@@ -474,14 +490,14 @@ RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId )
     std::vector<const Candidate*> pool;
     for ( const auto& c : candidates )
     {
-        if ( recent.count( c.workId ) == 0 )
+        if ( recent.count( c.pieceId ) == 0 )
             pool.push_back( &c );
     }
     if ( pool.empty() )
     {
         for ( const auto& c : candidates )
         {
-            if ( c.workId != previousWorkId )
+            if ( c.pieceId != previousPiece )
                 pool.push_back( &c );
         }
     }
@@ -493,8 +509,8 @@ RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId )
     if ( pool.size() > 1 )
     {
         pool.erase( std::remove_if( pool.begin(), pool.end(),
-                    [previousWorkId]( const Candidate* c ) {
-                        return c->workId == previousWorkId; } ), pool.end() );
+                    [previousPiece]( const Candidate* c ) {
+                        return c->pieceId == previousPiece; } ), pool.end() );
     }
 
     int64_t previousComposer = 0;
@@ -522,6 +538,9 @@ RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId )
 
 RadioPick MediaLibrary::radioAnotherVersion( int64_t workId, int64_t currentMediaId )
 {
+    /* Only a work has several recordings */
+    if ( workId == 0 )
+        return {};
     const Tuning t;
     auto candidates = loadCandidates( this, Filter{} );
     for ( auto& c : candidates )

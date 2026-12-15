@@ -1307,10 +1307,14 @@ public:
      * events (thumbs, skips, finished, star ratings), without repeating
      * recent works. See RadioTuning for the rules.
      * @param stationId The station, or 0 for the whole library
+     * Tracks that belong to no work count as one-track pieces.
      * @param previousWorkId The work that just played (0 if none), to avoid
      *                       following it with the same composer
+     * @param previousMediaId The track that just played, used when it had no
+     *                        work (previousWorkId is 0)
      */
-    virtual RadioPick radioNext( int64_t stationId, int64_t previousWorkId ) = 0;
+    virtual RadioPick radioNext( int64_t stationId, int64_t previousWorkId,
+                                 int64_t previousMediaId = 0 ) = 0;
     /**
      * @brief radioAnotherVersion Chooses a different recording of a work
      * @param currentMediaId Any movement of the recording to move away from

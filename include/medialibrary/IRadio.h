@@ -74,17 +74,21 @@ struct StationInfo
 
 /**
  * What the radio picked: one recording of one work, to be played from its
- * first movement to its last. An empty pick (workId == 0) means nothing
- * matched the station.
+ * first movement to its last. A track that belongs to no work is a piece of
+ * its own: workId is then 0 and mediaIds holds that single track. An empty
+ * pick (no mediaIds) means nothing matched the station.
  */
 struct RadioPick
 {
+    bool empty() const { return mediaIds.empty(); }
+    /// 0 for a lone track that belongs to no work
     int64_t workId = 0;
     /// The album holding this recording, 0 when it has none
     int64_t albumId = 0;
     int64_t stationId = 0;
     /// The movements, in playing order. Use mediaIds[0] when recording events
     std::vector<int64_t> mediaIds;
+    /// The work's title, or the track's title when it has no work
     std::string workTitle;
 };
 

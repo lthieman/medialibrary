@@ -165,7 +165,7 @@ static void ParseFilter( RadioEngineTests* )
 
 static void EmptyLibrary( RadioEngineTests* T )
 {
-    ASSERT_EQ( 0, T->ml->radioNext( 0, 0 ).workId );
+    ASSERT_TRUE( T->ml->radioNext( 0, 0 ).empty() );
 }
 
 static void PicksAWholeWork( RadioEngineTests* T )
@@ -260,18 +260,115 @@ static void GenreStationKeepsWholeWorks( RadioEngineTests* T )
     ASSERT_TRUE( ids == T->ml->radioNext( id, 0 ).mediaIds );
 }
 
+/* A track that belongs to no work is a one-track piece */
+static int64_t addLoose( RadioEngineTests* T, const std::string& title,
+                         int64_t genreId = 0 )
+{
+    auto m = std::static_pointer_cast<Media>( T->ml->addMedia(
+            "loose" + std::to_string( ++T->nbFiles ) + ".flac", IMedia::Type::Audio ) );
+    m->setTitle( title, false );
+    if ( genreId != 0 )
+        sqlite::Tools::executeUpdate( T->ml->getConn(),
+                "UPDATE Media SET genre_id = ? WHERE id_media = ?",
+                sqlite::ForeignKey{ genreId }, m->id() );
+    return m->id();
+}
+
+static void LooseTrackIsAPiece( RadioEngineTests* T )
+{
+    auto m = addLoose( T, "Libertango" );
+    auto pick = T->ml->radioNext( 0, 0 );
+    ASSERT_FALSE( pick.empty() );
+    ASSERT_EQ( 0, pick.workId );
+    ASSERT_EQ( "Libertango", pick.workTitle );
+    ASSERT_TRUE( ( std::vector<int64_t>{ m } ) == pick.mediaIds );
+    /* There is no other version of a piece that isn't a work */
+    ASSERT_TRUE( T->ml->radioAnotherVersion( 0, m ).empty() );
+}
+
+static void LooseTracksAreMixedWithWorks( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Mozart" );
+    auto w = T->addWork( c->id(), "Sonata", 2 );
+    auto m = addLoose( T, "Song" );
+    int works = 0, loose = 0;
+    for ( auto i = 0; i < 100; ++i )
+    {
+        auto pick = T->ml->radioNext( 0, 0 );
+        if ( pick.workId == w )
+        {
+            ASSERT_EQ( 2u, pick.mediaIds.size() );
+            ++works;
+        }
+        else
+        {
+            ASSERT_TRUE( ( std::vector<int64_t>{ m } ) == pick.mediaIds );
+            ++loose;
+        }
+    }
+    ASSERT_TRUE( works > 25 && loose > 25 );
+}
+
+static void LooseTrackGenreStation( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Bach" );
+    auto g = T->ml->createGenre( "Tango" );
+    T->addWork( c->id(), "Suite" );
+    auto m = addLoose( T, "Libertango", g->id() );
+    addLoose( T, "Other" );
+    auto id = T->ml->createStation( "Tango", "{\"genre\":\"Tango\"}" );
+    for ( auto i = 0; i < 10; ++i )
+        ASSERT_TRUE( ( std::vector<int64_t>{ m } ) == T->ml->radioNext( id, 0 ).mediaIds );
+    /* Composer and category are properties of works */
+    auto cat = T->ml->createStation( "Symphonies", "{\"category\":0}" );
+    ASSERT_TRUE( T->ml->radioNext( cat, 0 ).empty() );
+}
+
+static void LooseTrackFeedback( RadioEngineTests* T )
+{
+    auto a = addLoose( T, "A" );
+    auto b = addLoose( T, "B" );
+    ASSERT_TRUE( T->ml->setRating( a, 5 ) );
+    ASSERT_TRUE( T->ml->setRating( b, 1 ) );
+    int nbA = 0;
+    for ( auto i = 0; i < 300; ++i )
+        nbA += T->ml->radioNext( 0, 0 ).mediaIds[0] == a;
+    ASSERT_TRUE( nbA > 240 );
+    /* Thumbs on a track without a work count as well */
+    ASSERT_TRUE( T->ml->recordPlayEvent( a, 0, 0, PlayEventAction::ThumbDown, 0.5f ) );
+    ASSERT_TRUE( T->ml->recordPlayEvent( a, 0, 0, PlayEventAction::ThumbDown, 0.5f ) );
+    ASSERT_TRUE( T->ml->recordPlayEvent( a, 0, 0, PlayEventAction::ThumbDown, 0.5f ) );
+    int nbA2 = 0;
+    for ( auto i = 0; i < 300; ++i )
+        nbA2 += T->ml->radioNext( 0, 0 ).mediaIds[0] == a;
+    ASSERT_TRUE( nbA2 < nbA - 50 );
+}
+
+static void LooseTrackRepeatGuard( RadioEngineTests* T )
+{
+    auto a = addLoose( T, "A" );
+    auto b = addLoose( T, "B" );
+    /* Finished and skipped tracks stay out of the way */
+    ASSERT_TRUE( T->ml->recordPlayEvent( a, 0, 0, PlayEventAction::Finished, 1.f ) );
+    for ( auto i = 0; i < 30; ++i )
+        ASSERT_TRUE( ( std::vector<int64_t>{ b } ) == T->ml->radioNext( 0, 0 ).mediaIds );
+    /* The track that just played isn't followed by itself */
+    for ( auto i = 0; i < 30; ++i )
+        ASSERT_TRUE( ( std::vector<int64_t>{ a } ) == T->ml->radioNext( 0, 0, b ).mediaIds );
+}
+
 static void BadStations( RadioEngineTests* T )
 {
     auto c = T->ml->createComposer( "Mozart" );
     T->addWork( c->id(), "Requiem" );
-    ASSERT_EQ( 0, T->ml->radioNext( 9999, 0 ).workId );
+    ASSERT_TRUE( T->ml->radioNext( 9999, 0 ).empty() );
     auto bad = T->ml->createStation( "Broken", "{\"mood\":\"sad\"}" );
-    ASSERT_EQ( 0, T->ml->radioNext( bad, 0 ).workId );
+    ASSERT_TRUE( T->ml->radioNext( bad, 0 ).empty() );
     auto none = T->ml->createStation( "Nothing", "{\"category\":9}" );
-    ASSERT_EQ( 0, T->ml->radioNext( none, 0 ).workId );
+    ASSERT_TRUE( T->ml->radioNext( none, 0 ).empty() );
     /* The built-in station plays everything */
     auto builtin = T->ml->stations()[0];
-    ASSERT_NE( 0, T->ml->radioNext( builtin.id, 0 ).workId );
+    ASSERT_FALSE( T->ml->radioNext( builtin.id, 0 ).empty() );
 }
 
 static void RepeatGuard( RadioEngineTests* T )
@@ -394,8 +491,8 @@ static void AnotherVersion( RadioEngineTests* T )
     }
     /* One recording only: nothing else to offer */
     auto lone = T->addWork( c->id(), "Lone", 2, a1->id() );
-    ASSERT_EQ( 0, T->ml->radioAnotherVersion( lone, 0 ).workId );
-    ASSERT_EQ( 0, T->ml->radioAnotherVersion( 9999, 1 ).workId );
+    ASSERT_TRUE( T->ml->radioAnotherVersion( lone, 0 ).empty() );
+    ASSERT_TRUE( T->ml->radioAnotherVersion( 9999, 1 ).empty() );
 }
 
 int main( int ac, char** av )
@@ -415,6 +512,11 @@ int main( int ac, char** av )
     ADD_TEST( ComposerStation );
     ADD_TEST( GenreStation );
     ADD_TEST( GenreStationKeepsWholeWorks );
+    ADD_TEST( LooseTrackIsAPiece );
+    ADD_TEST( LooseTracksAreMixedWithWorks );
+    ADD_TEST( LooseTrackGenreStation );
+    ADD_TEST( LooseTrackFeedback );
+    ADD_TEST( LooseTrackRepeatGuard );
     ADD_TEST( BadStations );
     ADD_TEST( RepeatGuard );
     ADD_TEST( RepeatGuardSkipsCount );
