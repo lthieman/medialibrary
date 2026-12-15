@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace medialibrary
 {
@@ -68,6 +69,23 @@ struct StationInfo
     /// The built-in "Surprise me" station can't be edited or removed
     bool builtin;
     int64_t creationDate;
+};
+
+
+/**
+ * What the radio picked: one recording of one work, to be played from its
+ * first movement to its last. An empty pick (workId == 0) means nothing
+ * matched the station.
+ */
+struct RadioPick
+{
+    int64_t workId = 0;
+    /// The album holding this recording, 0 when it has none
+    int64_t albumId = 0;
+    int64_t stationId = 0;
+    /// The movements, in playing order. Use mediaIds[0] when recording events
+    std::vector<int64_t> mediaIds;
+    std::string workTitle;
 };
 
 }

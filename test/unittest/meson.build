@@ -340,6 +340,42 @@ foreach t : radio_tests
   test('Radio.' + t, radio_test_exe, args: t, suite: ['unittest', 'Radio'])
 endforeach
 
+radio_engine_test_exe = executable('radio_engine_tests', 'RadioEngineTests.cpp',
+  objects: common_test_objs,
+  link_with: [medialib],
+  include_directories: [includes, test_include_dir],
+  dependencies: [sqlite3_dep],
+  build_by_default: false,
+)
+
+radio_engine_tests = [
+  'SkipRules',
+  'ThumbsAndRatings',
+  'ScoreStaysInRange',
+  'WeightDoublesPerStar',
+  'ChooseIndex',
+  'ParseFilter',
+  'EmptyLibrary',
+  'PicksAWholeWork',
+  'MovementsAreInOrder',
+  'CategoryStation',
+  'ComposerStation',
+  'GenreStation',
+  'BadStations',
+  'RepeatGuard',
+  'RepeatGuardSkipsCount',
+  'SmallStationStillPlays',
+  'RatingsBiasTheDraw',
+  'ThumbsMoveTheOdds',
+  'RatingOverridesThumbs',
+  'SameComposerIsLessLikely',
+  'AnotherVersion',
+]
+
+foreach t : radio_engine_tests
+  test('RadioEngine.' + t, radio_engine_test_exe, args: t, suite: ['unittest', 'RadioEngine'])
+endforeach
+
 chapter_test_exe = executable('chapter_tests', 'ChapterTests.cpp',
   objects: common_test_objs,
   link_with: [medialib],

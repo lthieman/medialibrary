@@ -1300,6 +1300,23 @@ public:
     /// Fails for the built-in station
     virtual bool deleteStation( int64_t stationId ) = 0;
     virtual std::vector<StationInfo> stations() const = 0;
+    /**
+     * @brief radioNext Chooses the next work to play for a station
+     *
+     * Works are drawn at random, weighted by a score computed from the play
+     * events (thumbs, skips, finished, star ratings), without repeating
+     * recent works. See RadioTuning for the rules.
+     * @param stationId The station, or 0 for the whole library
+     * @param previousWorkId The work that just played (0 if none), to avoid
+     *                       following it with the same composer
+     */
+    virtual RadioPick radioNext( int64_t stationId, int64_t previousWorkId ) = 0;
+    /**
+     * @brief radioAnotherVersion Chooses a different recording of a work
+     * @param currentMediaId Any movement of the recording to move away from
+     * @return An empty pick if the work has no other recording
+     */
+    virtual RadioPick radioAnotherVersion( int64_t workId, int64_t currentMediaId ) = 0;
 
     /**
      * @brief setExternalLibvlcInstance Provides an existing libvlc instance

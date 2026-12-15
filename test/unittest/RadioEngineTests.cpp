@@ -1,0 +1,405 @@
+/*****************************************************************************
+ * Media Library - LJT-Classical radio engine tests
+ *****************************************************************************
+ * This program is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation; either version 2.1 of the License, or
+ * (at your option) any later version.
+ *****************************************************************************/
+
+#if HAVE_CONFIG_H
+# include "config.h"
+#endif
+
+#include "UnitTests.h"
+
+#include <map>
+
+#include "Album.h"
+#include "Composer.h"
+#include "Genre.h"
+#include "Media.h"
+#include "Radio.h"
+#include "RadioEngine.h"
+#include "Work.h"
+#include "MediaLibraryTester.h"
+#include "database/SqliteTools.h"
+
+using namespace medialibrary::radio;
+
+struct RadioEngineTests : public Tests
+{
+    int nbFiles = 0;
+
+    virtual void TestSpecificSetup() override
+    {
+        seed( 42 );
+    }
+
+    /* A work with nbTracks movements; returns the work id. */
+    int64_t addWork( int64_t composerId, const std::string& title,
+                     unsigned nbTracks = 1, int64_t albumId = 0,
+                     int64_t category = -1, std::vector<int64_t>* mediaIds = nullptr )
+    {
+        auto w = Work::create( ml.get(), composerId, title );
+        for ( auto i = 0u; i < nbTracks; ++i )
+        {
+            auto m = std::static_pointer_cast<Media>( ml->addMedia(
+                    "t" + std::to_string( ++nbFiles ) + ".flac", IMedia::Type::Audio ) );
+            m->setWork( w->id() );
+            sqlite::Tools::executeUpdate( ml->getConn(),
+                    "UPDATE Media SET track_number = ? WHERE id_media = ?",
+                    i + 1, m->id() );
+            if ( albumId != 0 )
+                sqlite::Tools::executeUpdate( ml->getConn(),
+                    "UPDATE Media SET album_id = ? WHERE id_media = ?",
+                    sqlite::ForeignKey{ albumId }, m->id() );
+            if ( mediaIds != nullptr )
+                mediaIds->push_back( m->id() );
+        }
+        if ( category >= 0 )
+            sqlite::Tools::executeUpdate( ml->getConn(),
+                    "UPDATE Work SET category = ? WHERE id_work = ?", category, w->id() );
+        return w->id();
+    }
+
+    int64_t firstMedia( int64_t workId )
+    {
+        return ml->radioNext( 0, 0 ).mediaIds.empty() ? 0 :
+                    Work::fetch( ml.get(), workId )->tracks( nullptr )->all()[0]->id();
+    }
+
+    /* How many times each work comes up over n draws (no events recorded) */
+    std::map<int64_t, int> draw( int64_t station, int n, int64_t previous = 0 )
+    {
+        std::map<int64_t, int> counts;
+        for ( auto i = 0; i < n; ++i )
+            counts[ml->radioNext( station, previous ).workId]++;
+        return counts;
+    }
+};
+
+/* -------------------------------------------------------- scoring (no db) */
+
+static void SkipRules( RadioEngineTests* )
+{
+    Tuning t;
+    ASSERT_EQ( 2.75f, applyEvent( 3.f, PlayEventAction::Skipped, 0.05f, t ) );
+    ASSERT_EQ( 2.f, applyEvent( 3.f, PlayEventAction::Skipped, 0.5f, t ) );
+    ASSERT_EQ( 2.f, applyEvent( 3.f, PlayEventAction::Skipped, 0.1f, t ) );
+    ASSERT_EQ( 3.25f, applyEvent( 3.f, PlayEventAction::Skipped, 0.8f, t ) );
+    ASSERT_EQ( 3.25f, applyEvent( 3.f, PlayEventAction::Skipped, 0.95f, t ) );
+    ASSERT_EQ( 3.25f, applyEvent( 3.f, PlayEventAction::Finished, 1.f, t ) );
+}
+
+static void ThumbsAndRatings( RadioEngineTests* )
+{
+    Tuning t;
+    ASSERT_EQ( 4.f, applyEvent( 3.f, PlayEventAction::ThumbUp, 0.5f, t ) );
+    ASSERT_EQ( 2.f, applyEvent( 3.f, PlayEventAction::ThumbDown, 0.5f, t ) );
+    ASSERT_EQ( 2.5f, applyEvent( 3.f, PlayEventAction::AnotherVersion, 0.5f, t ) );
+    /* A manual rating overrides what came before */
+    ASSERT_EQ( 5.f, applyEvent( 1.5f, PlayEventAction::Rated, 1.f, t ) );
+    ASSERT_EQ( 2.f, applyEvent( 4.f, PlayEventAction::Rated, 0.4f, t ) );
+    /* Clearing it goes back to the default */
+    ASSERT_EQ( 3.f, applyEvent( 5.f, PlayEventAction::Rated, 0.f, t ) );
+}
+
+static void ScoreStaysInRange( RadioEngineTests* )
+{
+    Tuning t;
+    auto s = 3.f;
+    for ( auto i = 0; i < 20; ++i )
+        s = applyEvent( s, PlayEventAction::ThumbUp, 0.5f, t );
+    ASSERT_EQ( 5.f, s );
+    for ( auto i = 0; i < 20; ++i )
+        s = applyEvent( s, PlayEventAction::ThumbDown, 0.5f, t );
+    ASSERT_EQ( 1.f, s );
+}
+
+static void WeightDoublesPerStar( RadioEngineTests* )
+{
+    Tuning t;
+    ASSERT_EQ( 1.f, weight( 1.f, false, t ) );
+    ASSERT_EQ( 2.f, weight( 2.f, false, t ) );
+    ASSERT_EQ( 4.f, weight( 3.f, false, t ) );
+    ASSERT_EQ( 16.f, weight( 5.f, false, t ) );
+    /* Never-played music gets a boost; a one-star piece is never weightless */
+    ASSERT_EQ( 6.f, weight( 3.f, true, t ) );
+    ASSERT_TRUE( weight( 0.f, false, t ) >= 1.f );
+}
+
+static void ChooseIndex( RadioEngineTests* )
+{
+    std::vector<double> w{ 1, 3 };
+    ASSERT_EQ( 0u, chooseIndex( w, 0.0 ) );
+    ASSERT_EQ( 0u, chooseIndex( w, 0.24 ) );
+    ASSERT_EQ( 1u, chooseIndex( w, 0.25 ) );
+    ASSERT_EQ( 1u, chooseIndex( w, 0.999 ) );
+    ASSERT_EQ( 0u, chooseIndex( {}, 0.5 ) );
+}
+
+static void ParseFilter( RadioEngineTests* )
+{
+    Filter f;
+    ASSERT_TRUE( parseFilter( "", f ) );
+    ASSERT_TRUE( parseFilter( "  {}  ", f ) );
+    ASSERT_TRUE( parseFilter( "{\"genre\":\"Classical\", \"category\": 3}", f ) );
+    ASSERT_EQ( "Classical", f.genre );
+    ASSERT_EQ( 3, f.category );
+    ASSERT_TRUE( parseFilter( "{\"composer\":\"J. S. Bach\",\"composerId\":7}", f ) );
+    ASSERT_EQ( "J. S. Bach", f.composer );
+    ASSERT_EQ( 7, f.composerId );
+    ASSERT_TRUE( parseFilter( "{\"genre\":\"it\\\"s\"}", f ) );
+    ASSERT_EQ( "it\"s", f.genre );
+
+    ASSERT_FALSE( parseFilter( "{\"genre\":", f ) );
+    ASSERT_FALSE( parseFilter( "{\"genre\":\"x\"} junk", f ) );
+    ASSERT_FALSE( parseFilter( "genre", f ) );
+    ASSERT_FALSE( parseFilter( "{\"mood\":\"sad\"}", f ) );
+    ASSERT_FALSE( parseFilter( "{\"category\":\"abc\"}", f ) );
+    ASSERT_FALSE( parseFilter( "{\"category\":-2}", f ) );
+}
+
+/* ------------------------------------------------------------ with the db */
+
+static void EmptyLibrary( RadioEngineTests* T )
+{
+    ASSERT_EQ( 0, T->ml->radioNext( 0, 0 ).workId );
+}
+
+static void PicksAWholeWork( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Beethoven" );
+    std::vector<int64_t> ids;
+    auto w = T->addWork( c->id(), "Symphony No. 5", 4, 0, -1, &ids );
+    auto pick = T->ml->radioNext( 0, 0 );
+    ASSERT_EQ( w, pick.workId );
+    ASSERT_EQ( "Symphony No. 5", pick.workTitle );
+    ASSERT_TRUE( ids == pick.mediaIds );
+}
+
+static void MovementsAreInOrder( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Beethoven" );
+    std::vector<int64_t> ids;
+    T->addWork( c->id(), "Sonata", 3, 0, -1, &ids );
+    /* Make the movements come out of order in the table */
+    sqlite::Tools::executeUpdate( T->ml->getConn(),
+            "UPDATE Media SET track_number = ? WHERE id_media = ?", 3, ids[0] );
+    sqlite::Tools::executeUpdate( T->ml->getConn(),
+            "UPDATE Media SET track_number = ? WHERE id_media = ?", 1, ids[2] );
+    auto pick = T->ml->radioNext( 0, 0 );
+    ASSERT_TRUE( ( std::vector<int64_t>{ ids[2], ids[1], ids[0] } ) == pick.mediaIds );
+}
+
+static void CategoryStation( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Mozart" );
+    auto sym = T->addWork( c->id(), "Symphony A", 1, 0, 1 );
+    T->addWork( c->id(), "Symphony B", 1, 0, 1 );
+    T->addWork( c->id(), "Concerto", 1, 0, 2 );
+    auto id = T->ml->createStation( "Symphonies", "{\"category\":1}" );
+    auto counts = T->draw( id, 60 );
+    ASSERT_EQ( 2u, counts.size() );
+    ASSERT_TRUE( counts.count( sym ) == 1 );
+}
+
+static void ComposerStation( RadioEngineTests* T )
+{
+    auto bach = T->ml->createComposer( "J. S. Bach" );
+    auto mozart = T->ml->createComposer( "Mozart" );
+    auto w = T->addWork( bach->id(), "Cantata" );
+    T->addWork( mozart->id(), "Requiem" );
+    auto byName = T->ml->createStation( "Bach", "{\"composer\":\"j. s. bach\"}" );
+    auto byId = T->ml->createStation( "Bach too",
+            "{\"composerId\":" + std::to_string( bach->id() ) + "}" );
+    for ( auto id : { byName, byId } )
+    {
+        auto counts = T->draw( id, 20 );
+        ASSERT_EQ( 1u, counts.size() );
+        ASSERT_EQ( 20, counts[w] );
+    }
+}
+
+static void GenreStation( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Piazzolla" );
+    auto g = T->ml->createGenre( "Tango" );
+    auto tango = T->addWork( c->id(), "Libertango" );
+    T->addWork( c->id(), "Oblivion" );
+    sqlite::Tools::executeUpdate( T->ml->getConn(),
+            "UPDATE Media SET genre_id = ? WHERE work_id = ?",
+            sqlite::ForeignKey{ g->id() }, tango );
+    auto id = T->ml->createStation( "Tango", "{\"genre\":\"TANGO\"}" );
+    auto counts = T->draw( id, 20 );
+    ASSERT_EQ( 1u, counts.size() );
+    ASSERT_EQ( 20, counts[tango] );
+}
+
+static void BadStations( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Mozart" );
+    T->addWork( c->id(), "Requiem" );
+    ASSERT_EQ( 0, T->ml->radioNext( 9999, 0 ).workId );
+    auto bad = T->ml->createStation( "Broken", "{\"mood\":\"sad\"}" );
+    ASSERT_EQ( 0, T->ml->radioNext( bad, 0 ).workId );
+    auto none = T->ml->createStation( "Nothing", "{\"category\":9}" );
+    ASSERT_EQ( 0, T->ml->radioNext( none, 0 ).workId );
+    /* The built-in station plays everything */
+    auto builtin = T->ml->stations()[0];
+    ASSERT_NE( 0, T->ml->radioNext( builtin.id, 0 ).workId );
+}
+
+static void RepeatGuard( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Mozart" );
+    auto a = T->addWork( c->id(), "A" );
+    auto b = T->addWork( c->id(), "B" );
+    auto d = T->addWork( c->id(), "D" );
+    for ( auto w : { a, b } )
+        ASSERT_TRUE( T->ml->recordPlayEvent( T->firstMedia( w ), w, 0,
+                                             PlayEventAction::Finished, 1.f ) );
+    auto counts = T->draw( 0, 40 );
+    ASSERT_EQ( 1u, counts.size() );
+    ASSERT_EQ( 40, counts[d] );
+}
+
+static void RepeatGuardSkipsCount( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Mozart" );
+    auto a = T->addWork( c->id(), "A" );
+    auto b = T->addWork( c->id(), "B" );
+    ASSERT_TRUE( T->ml->recordPlayEvent( T->firstMedia( a ), a, 0,
+                                         PlayEventAction::Skipped, 0.5f ) );
+    ASSERT_EQ( 30, T->draw( 0, 30 )[b] );
+}
+
+static void SmallStationStillPlays( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Mozart" );
+    auto a = T->addWork( c->id(), "A" );
+    ASSERT_TRUE( T->ml->recordPlayEvent( T->firstMedia( a ), a, 0,
+                                         PlayEventAction::Finished, 1.f ) );
+    /* Everything was played lately: the radio doesn't fall silent */
+    ASSERT_EQ( a, T->ml->radioNext( 0, a ).workId );
+}
+
+static void RatingsBiasTheDraw( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Mozart" );
+    auto loved = T->addWork( c->id(), "Loved" );
+    auto meh = T->addWork( c->id(), "Meh" );
+    ASSERT_TRUE( T->ml->setRating( T->firstMedia( loved ), 5 ) );
+    ASSERT_TRUE( T->ml->setRating( T->firstMedia( meh ), 1 ) );
+    auto counts = T->draw( 0, 600 );
+    /* 16 : 1, so about 94% */
+    ASSERT_TRUE( counts[loved] > 520 );
+    /* ... but a one-star piece still comes up now and then */
+    ASSERT_TRUE( counts[meh] > 0 );
+}
+
+static void ThumbsMoveTheOdds( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Mozart" );
+    auto a = T->addWork( c->id(), "A" );
+    auto b = T->addWork( c->id(), "B" );
+    auto before = T->draw( 0, 600 );
+    ASSERT_TRUE( before[a] > 220 && before[a] < 380 );
+    for ( auto i = 0; i < 2; ++i )
+        ASSERT_TRUE( T->ml->recordPlayEvent( T->firstMedia( a ), a, 0,
+                                             PlayEventAction::ThumbDown, 0.5f ) );
+    auto after = T->draw( 0, 600 );
+    ASSERT_TRUE( after[a] < before[a] - 100 );
+    ASSERT_TRUE( after[b] > after[a] );
+}
+
+static void RatingOverridesThumbs( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Mozart" );
+    auto a = T->addWork( c->id(), "A" );
+    T->addWork( c->id(), "B" );
+    auto m = T->firstMedia( a );
+    for ( auto i = 0; i < 3; ++i )
+        ASSERT_TRUE( T->ml->recordPlayEvent( m, a, 0, PlayEventAction::ThumbDown, 0.5f ) );
+    /* The user sets five stars by hand: that wins over the earlier thumbs */
+    ASSERT_TRUE( T->ml->setRating( m, 5 ) );
+    /* 16 : 6, as B has never been played and gets the novelty boost */
+    ASSERT_TRUE( T->draw( 0, 400 )[a] > 250 );
+}
+
+static void SameComposerIsLessLikely( RadioEngineTests* T )
+{
+    auto bach = T->ml->createComposer( "Bach" );
+    auto mozart = T->ml->createComposer( "Mozart" );
+    auto prev = T->addWork( bach->id(), "Bach 1" );
+    auto sameComposer = T->addWork( bach->id(), "Bach 2" );
+    auto other = T->addWork( mozart->id(), "Mozart 1" );
+    auto counts = T->draw( 0, 600, prev );
+    /* the previous work is left out, then 0.3 : 1 between the other two */
+    ASSERT_EQ( 0, counts[prev] );
+    ASSERT_TRUE( counts[other] > 400 );
+    ASSERT_TRUE( counts[sameComposer] > 40 );
+}
+
+static void AnotherVersion( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Beethoven" );
+    auto a1 = T->ml->createAlbum( "Karajan" );
+    auto a2 = T->ml->createAlbum( "Kleiber" );
+    std::vector<int64_t> first, second;
+    auto w = T->addWork( c->id(), "Symphony No. 5", 3, a1->id(), -1, &first );
+    /* The same work again, as another album */
+    for ( auto i = 0u; i < 3; ++i )
+    {
+        auto m = std::static_pointer_cast<Media>( T->ml->addMedia(
+                "k" + std::to_string( i ) + ".flac", IMedia::Type::Audio ) );
+        m->setWork( w );
+        sqlite::Tools::executeUpdate( T->ml->getConn(),
+                "UPDATE Media SET track_number = ?, album_id = ? WHERE id_media = ?",
+                i + 1, sqlite::ForeignKey{ a2->id() }, m->id() );
+        second.push_back( m->id() );
+    }
+    for ( auto i = 0; i < 20; ++i )
+    {
+        auto pick = T->ml->radioAnotherVersion( w, first[1] );
+        ASSERT_EQ( w, pick.workId );
+        ASSERT_EQ( a2->id(), pick.albumId );
+        ASSERT_TRUE( second == pick.mediaIds );
+        pick = T->ml->radioAnotherVersion( w, second[0] );
+        ASSERT_EQ( a1->id(), pick.albumId );
+    }
+    /* One recording only: nothing else to offer */
+    auto lone = T->addWork( c->id(), "Lone", 2, a1->id() );
+    ASSERT_EQ( 0, T->ml->radioAnotherVersion( lone, 0 ).workId );
+    ASSERT_EQ( 0, T->ml->radioAnotherVersion( 9999, 1 ).workId );
+}
+
+int main( int ac, char** av )
+{
+    INIT_TESTS_C( RadioEngineTests );
+
+    ADD_TEST( SkipRules );
+    ADD_TEST( ThumbsAndRatings );
+    ADD_TEST( ScoreStaysInRange );
+    ADD_TEST( WeightDoublesPerStar );
+    ADD_TEST( ChooseIndex );
+    ADD_TEST( ParseFilter );
+    ADD_TEST( EmptyLibrary );
+    ADD_TEST( PicksAWholeWork );
+    ADD_TEST( MovementsAreInOrder );
+    ADD_TEST( CategoryStation );
+    ADD_TEST( ComposerStation );
+    ADD_TEST( GenreStation );
+    ADD_TEST( BadStations );
+    ADD_TEST( RepeatGuard );
+    ADD_TEST( RepeatGuardSkipsCount );
+    ADD_TEST( SmallStationStillPlays );
+    ADD_TEST( RatingsBiasTheDraw );
+    ADD_TEST( ThumbsMoveTheOdds );
+    ADD_TEST( RatingOverridesThumbs );
+    ADD_TEST( SameComposerIsLessLikely );
+    ADD_TEST( AnotherVersion );
+
+    END_TESTS
+}
