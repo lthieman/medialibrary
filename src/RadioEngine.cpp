@@ -453,6 +453,29 @@ static const Recording& drawRecording( const Candidate& c, const Tuning& t,
     return *pool[chooseIndex( w, random01() )];
 }
 
+std::vector<StationInfo> MediaLibrary::stations() const
+{
+    auto res = Station::list( this );
+    for ( auto& s : res )
+    {
+        Filter filter;
+        if ( s.filter.empty() == false && parseFilter( s.filter, filter ) == false )
+            continue;
+        s.nbPieces = static_cast<int64_t>( loadCandidates( this, filter ).size() );
+        const std::string req = "SELECT COUNT(*) FROM " + PlayEvent::Table::Name +
+                " WHERE station_id = ? AND action IN (" +
+                std::to_string( static_cast<int>( PlayEventAction::Finished ) ) + ", " +
+                std::to_string( static_cast<int>( PlayEventAction::Skipped ) ) + ")";
+        OPEN_READ_CONTEXT( ctx, getConn() );
+        sqlite::Statement stmt{ ctx.handle(), req };
+        stmt.execute( s.id );
+        auto row = stmt.row();
+        if ( row != nullptr )
+            s.nbPlayed = row.load<int64_t>( 0 );
+    }
+    return res;
+}
+
 RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId,
                                    int64_t previousMediaId )
 {

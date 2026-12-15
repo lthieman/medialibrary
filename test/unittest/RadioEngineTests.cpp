@@ -357,6 +357,32 @@ static void LooseTrackRepeatGuard( RadioEngineTests* T )
         ASSERT_TRUE( ( std::vector<int64_t>{ a } ) == T->ml->radioNext( 0, 0, b ).mediaIds );
 }
 
+static void StationStats( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Mozart" );
+    auto sym = T->addWork( c->id(), "Symphony A", 1, 0, 1 );
+    T->addWork( c->id(), "Symphony B", 1, 0, 1 );
+    T->addWork( c->id(), "Concerto", 1, 0, 2 );
+    auto id = T->ml->createStation( "Symphonies", "{\"category\":1}" );
+    ASSERT_TRUE( T->ml->recordPlayEvent( T->firstMedia( sym ), sym, id, PlayEventAction::Finished, 1.f ) );
+    ASSERT_TRUE( T->ml->recordPlayEvent( T->firstMedia( sym ), sym, id, PlayEventAction::Skipped, 0.5f ) );
+    ASSERT_TRUE( T->ml->recordPlayEvent( T->firstMedia( sym ), sym, id, PlayEventAction::ThumbUp, 0.5f ) );
+    ASSERT_TRUE( T->ml->recordPlayEvent( T->firstMedia( sym ), sym, 0, PlayEventAction::Finished, 1.f ) );
+    for ( const auto& s : T->ml->stations() )
+    {
+        if ( s.builtin )
+        {
+            ASSERT_EQ( 3, s.nbPieces );
+            ASSERT_EQ( 0, s.nbPlayed );
+        }
+        else
+        {
+            ASSERT_EQ( 2, s.nbPieces );
+            ASSERT_EQ( 2, s.nbPlayed );
+        }
+    }
+}
+
 static void BadStations( RadioEngineTests* T )
 {
     auto c = T->ml->createComposer( "Mozart" );
@@ -518,6 +544,7 @@ int main( int ac, char** av )
     ADD_TEST( LooseTrackFeedback );
     ADD_TEST( LooseTrackRepeatGuard );
     ADD_TEST( BadStations );
+    ADD_TEST( StationStats );
     ADD_TEST( RepeatGuard );
     ADD_TEST( RepeatGuardSkipsCount );
     ADD_TEST( SmallStationStillPlays );

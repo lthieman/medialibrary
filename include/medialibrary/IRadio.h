@@ -69,6 +69,10 @@ struct StationInfo
     /// The built-in "Surprise me" station can't be edited or removed
     bool builtin;
     int64_t creationDate;
+    /// How many pieces the station can play right now
+    int64_t nbPieces = 0;
+    /// How many pieces it has played (finished or skipped)
+    int64_t nbPlayed = 0;
 };
 
 

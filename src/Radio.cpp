@@ -389,9 +389,4 @@ bool MediaLibrary::deleteStation( int64_t stationId )
     return Station::remove( this, stationId );
 }
 
-std::vector<StationInfo> MediaLibrary::stations() const
-{
-    return Station::list( this );
-}
-
 }
