@@ -27,33 +27,7 @@ namespace radio
  * The score is recomputed from the event log, so changing these values
  * re-reads the whole history.
  */
-struct Tuning
-{
-    /// A skip before this share of the work was heard says "not now", not
-    /// "not this piece"
-    float earlySkipFraction = 0.10f;
-    /// Past this share, a skip counts as having listened to it
-    float finishedFraction = 0.80f;
-
-    float thumbUp = 1.f;
-    float thumbDown = -1.f;
-    float earlySkip = -0.25f;
-    float midSkip = -1.f;
-    float finished = 0.25f;
-    /// "Play another recording": a mild mark against that recording
-    float anotherVersion = -0.5f;
-
-    float defaultScore = 3.f;
-    /// Weight multiplier for recordings never played, so new music surfaces
-    float noveltyBoost = 1.5f;
-    /// Weight multiplier for a work by the same composer as the previous one
-    float sameComposerFactor = 0.3f;
-
-    /// A work played in the last repeatHours, or among the last repeatWorks
-    /// works played, isn't picked again
-    uint32_t repeatHours = 12;
-    uint32_t repeatWorks = 20;
-};
+using Tuning = ::medialibrary::RadioTuning;
 
 /// The score of a recording after one more event
 float applyEvent( float score, PlayEventAction action, float fraction,

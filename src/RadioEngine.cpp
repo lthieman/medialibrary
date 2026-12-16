@@ -453,6 +453,33 @@ static const Recording& drawRecording( const Candidate& c, const Tuning& t,
     return *pool[chooseIndex( w, random01() )];
 }
 
+void MediaLibrary::setRadioTuning( const RadioTuning& tuning )
+{
+    auto t = tuning;
+    auto clamp = []( float& v, float lo, float hi ) { v = std::min( std::max( v, lo ), hi ); };
+    clamp( t.earlySkipFraction, 0.f, 1.f );
+    clamp( t.finishedFraction, 0.f, 1.f );
+    /* An early skip can't be later than the point where a skip counts as listening */
+    if ( t.earlySkipFraction > t.finishedFraction )
+        t.earlySkipFraction = t.finishedFraction;
+    for ( auto* v : { &t.thumbUp, &t.thumbDown, &t.earlySkip, &t.midSkip,
+                      &t.finished, &t.anotherVersion } )
+        clamp( *v, -4.f, 4.f );
+    clamp( t.defaultScore, 1.f, 5.f );
+    clamp( t.noveltyBoost, 0.1f, 10.f );
+    clamp( t.sameComposerFactor, 0.f, 1.f );
+    t.repeatHours = std::min<uint32_t>( t.repeatHours, 24 * 365 );
+    t.repeatWorks = std::min<uint32_t>( t.repeatWorks, 100000 );
+    std::lock_guard<compat::Mutex> lock( m_radioTuningMutex );
+    m_radioTuning = t;
+}
+
+RadioTuning MediaLibrary::radioTuning() const
+{
+    std::lock_guard<compat::Mutex> lock( m_radioTuningMutex );
+    return m_radioTuning;
+}
+
 std::vector<StationInfo> MediaLibrary::stations() const
 {
     auto res = Station::list( this );
@@ -481,7 +508,7 @@ RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId,
 {
     /* A piece without a work is known by its single track */
     const auto previousPiece = previousWorkId != 0 ? previousWorkId : -previousMediaId;
-    const Tuning t;
+    const Tuning t = radioTuning();
     Filter filter;
     if ( stationId != 0 )
     {
@@ -564,7 +591,7 @@ RadioPick MediaLibrary::radioAnotherVersion( int64_t workId, int64_t currentMedi
     /* Only a work has several recordings */
     if ( workId == 0 )
         return {};
-    const Tuning t;
+    const Tuning t = radioTuning();
     auto candidates = loadCandidates( this, Filter{} );
     for ( auto& c : candidates )
     {

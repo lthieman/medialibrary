@@ -298,6 +298,8 @@ public:
     virtual RadioPick radioNext( int64_t stationId, int64_t previousWorkId,
                                  int64_t previousMediaId = 0 ) override;
     virtual RadioPick radioAnotherVersion( int64_t workId, int64_t currentMediaId ) override;
+    virtual void setRadioTuning( const RadioTuning& tuning ) override;
+    virtual RadioTuning radioTuning() const override;
 
     virtual bool setExternalLibvlcInstance( libvlc_instance_t* inst ) override;
 
@@ -409,6 +411,8 @@ protected:
     std::shared_ptr<sqlite::Connection> m_dbConnection;
 
     Settings m_settings;
+    mutable compat::Mutex m_radioTuningMutex;
+    RadioTuning m_radioTuning;
     bool m_initialized;
     bool m_discovererIdle;
     bool m_parserIdle;

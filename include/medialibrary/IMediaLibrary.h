@@ -1321,6 +1321,16 @@ public:
      * @return An empty pick if the work has no other recording
      */
     virtual RadioPick radioAnotherVersion( int64_t workId, int64_t currentMediaId ) = 0;
+    /**
+     * @brief setRadioTuning Replaces the numbers the radio works with
+     *
+     * Values that make no sense are brought back into range. Scores are
+     * recomputed from the event history at every pick, so the new values
+     * apply to everything played so far. Not saved: the application sets it
+     * at every start.
+     */
+    virtual void setRadioTuning( const RadioTuning& tuning ) = 0;
+    virtual RadioTuning radioTuning() const = 0;
 
     /**
      * @brief setExternalLibvlcInstance Provides an existing libvlc instance

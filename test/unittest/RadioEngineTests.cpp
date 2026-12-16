@@ -460,6 +460,46 @@ static void ThumbsMoveTheOdds( RadioEngineTests* T )
     ASSERT_TRUE( after[b] > after[a] );
 }
 
+static void TuningChangesTheOdds( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Mozart" );
+    auto a = T->addWork( c->id(), "A" );
+    T->addWork( c->id(), "B" );
+    for ( auto i = 0; i < 2; ++i )
+        ASSERT_TRUE( T->ml->recordPlayEvent( T->firstMedia( a ), a, 0,
+                                             PlayEventAction::ThumbDown, 0.5f ) );
+    auto penalised = T->draw( 0, 600 );
+    ASSERT_TRUE( penalised[a] < 200 );
+    /* Thumbs that count for nothing: the history no longer matters */
+    auto t = T->ml->radioTuning();
+    t.thumbDown = 0.f;
+    T->ml->setRadioTuning( t );
+    auto flat = T->draw( 0, 600 );
+    ASSERT_TRUE( flat[a] > 220 && flat[a] < 380 );
+    /* A stronger thumb: a single one is as bad as two were */
+    t.thumbDown = -2.f;
+    T->ml->setRadioTuning( t );
+    auto harsh = T->draw( 0, 600 );
+    ASSERT_TRUE( harsh[a] < 100 );
+}
+
+static void TuningIsKeptInRange( RadioEngineTests* T )
+{
+    RadioTuning t;
+    ASSERT_EQ( 0.10f, T->ml->radioTuning().earlySkipFraction );
+    t.earlySkipFraction = 0.9f;
+    t.finishedFraction = 0.5f;
+    t.sameComposerFactor = 7.f;
+    t.thumbUp = 100.f;
+    t.repeatWorks = 0;
+    T->ml->setRadioTuning( t );
+    auto got = T->ml->radioTuning();
+    ASSERT_TRUE( got.earlySkipFraction <= got.finishedFraction );
+    ASSERT_EQ( 1.f, got.sameComposerFactor );
+    ASSERT_EQ( 4.f, got.thumbUp );
+    ASSERT_EQ( 0u, got.repeatWorks );
+}
+
 static void RatingOverridesThumbs( RadioEngineTests* T )
 {
     auto c = T->ml->createComposer( "Mozart" );
@@ -550,6 +590,8 @@ int main( int ac, char** av )
     ADD_TEST( SmallStationStillPlays );
     ADD_TEST( RatingsBiasTheDraw );
     ADD_TEST( ThumbsMoveTheOdds );
+    ADD_TEST( TuningChangesTheOdds );
+    ADD_TEST( TuningIsKeptInRange );
     ADD_TEST( RatingOverridesThumbs );
     ADD_TEST( SameComposerIsLessLikely );
     ADD_TEST( AnotherVersion );
