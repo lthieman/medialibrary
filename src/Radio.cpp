@@ -11,6 +11,7 @@
 # include "config.h"
 #endif
 
+#include <limits>
 #include "Radio.h"
 
 #include <ctime>
@@ -315,8 +316,13 @@ std::vector<PlayEventInfo> PlayEvent::list( MediaLibraryPtr ml, const char* colu
         "SELECT id_event, media_id, work_id, station_id, ts, local_hour,"
         " weekday, month, action, fraction, media_title, work_title, weather,"
         " warmth, device FROM " + Table::Name +
-        " WHERE " + column + " = ? ORDER BY ts DESC, id_event DESC LIMIT ?" };
-    stmt.execute( id, limit );
+        ( column != nullptr ? std::string{ " WHERE " } + column + " = ?" : std::string{} ) +
+        ( column != nullptr ? " ORDER BY ts DESC, id_event DESC LIMIT ?"
+                            : " ORDER BY ts ASC, id_event ASC LIMIT ?" ) };
+    if ( column != nullptr )
+        stmt.execute( id, limit );
+    else
+        stmt.execute( limit );
     sqlite::Row row;
     while ( ( row = stmt.row() ) != nullptr )
     {
@@ -361,6 +367,11 @@ std::vector<PlayEventInfo> MediaLibrary::playEventsForMedia( int64_t mediaId,
                                                              uint32_t limit ) const
 {
     return PlayEvent::list( this, "media_id", mediaId, limit );
+}
+
+std::vector<PlayEventInfo> MediaLibrary::allPlayEvents() const
+{
+    return PlayEvent::list( this, nullptr, 0, std::numeric_limits<int32_t>::max() );
 }
 
 bool MediaLibrary::setRating( int64_t mediaId, uint8_t stars )

@@ -286,6 +286,7 @@ public:
                                   const RadioContext& context = RadioContext{} ) override;
     virtual std::vector<PlayEventInfo> playEventsForWork( int64_t workId,
                                                           uint32_t limit ) const override;
+    virtual std::vector<PlayEventInfo> allPlayEvents() const override;
     virtual std::vector<PlayEventInfo> playEventsForMedia( int64_t mediaId,
                                                            uint32_t limit ) const override;
     virtual bool setRating( int64_t mediaId, uint8_t stars ) override;

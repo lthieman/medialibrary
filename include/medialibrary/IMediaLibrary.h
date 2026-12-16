@@ -1288,6 +1288,8 @@ public:
                                                           uint32_t limit ) const = 0;
     virtual std::vector<PlayEventInfo> playEventsForMedia( int64_t mediaId,
                                                            uint32_t limit ) const = 0;
+    /// The whole history, oldest first (for exporting)
+    virtual std::vector<PlayEventInfo> allPlayEvents() const = 0;
     /**
      * @brief setRating Sets the star rating (1 to 5) of a recording, 0 clears
      * it. Also appends a Rated event.

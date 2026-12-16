@@ -67,6 +67,20 @@ static void RecordAndList( RadioTests* T )
     ASSERT_EQ( 0u, T->ml->playEventsForWork( 9999, 10 ).size() );
 }
 
+static void AllEventsOldestFirst( RadioTests* T )
+{
+    ASSERT_EQ( 0u, T->ml->allPlayEvents().size() );
+    ASSERT_TRUE( T->ml->recordPlayEvent( T->m->id(), T->w->id(), 0,
+                                         PlayEventAction::Skipped, 0.05f ) );
+    ASSERT_TRUE( T->ml->recordPlayEvent( T->m->id(), 0, 0,
+                                         PlayEventAction::Finished, 1.f ) );
+    auto all = T->ml->allPlayEvents();
+    ASSERT_EQ( 2u, all.size() );
+    ASSERT_EQ( PlayEventAction::Skipped, all[0].action );
+    ASSERT_EQ( PlayEventAction::Finished, all[1].action );
+    ASSERT_TRUE( all[0].id < all[1].id );
+}
+
 static void FractionIsClamped( RadioTests* T )
 {
     ASSERT_TRUE( T->ml->recordPlayEvent( T->m->id(), 0, 0,
@@ -214,6 +228,7 @@ int main( int ac, char** av )
 
     ADD_TEST( CheckDbModel );
     ADD_TEST( RecordAndList );
+    ADD_TEST( AllEventsOldestFirst );
     ADD_TEST( FractionIsClamped );
     ADD_TEST( UnknownMediaIsRejected );
     ADD_TEST( HistorySurvivesMediaRemoval );
