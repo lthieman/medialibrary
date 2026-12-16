@@ -18,6 +18,7 @@
 
 #include "Media.h"
 #include "Work.h"
+#include "Composer.h"
 #include "Settings.h"
 #include "MediaLibrary.h"
 #include "database/SqliteQuery.h"
@@ -315,7 +316,10 @@ std::vector<PlayEventInfo> PlayEvent::list( MediaLibraryPtr ml, const char* colu
     sqlite::Statement stmt{ ctx.handle(),
         "SELECT id_event, media_id, work_id, station_id, ts, local_hour,"
         " weekday, month, action, fraction, media_title, work_title, weather,"
-        " warmth, device FROM " + Table::Name +
+        " warmth, device,"
+        " (SELECT c.name FROM " + Work::Table::Name + " w JOIN " + Composer::Table::Name +
+        " c ON c.id_composer = w.composer_id WHERE w.id_work = " + Table::Name +
+        ".work_id) FROM " + Table::Name +
         ( column != nullptr ? std::string{ " WHERE " } + column + " = ?" : std::string{} ) +
         ( column != nullptr ? " ORDER BY ts DESC, id_event DESC LIMIT ?"
                             : " ORDER BY ts ASC, id_event ASC LIMIT ?" ) };
@@ -342,6 +346,7 @@ std::vector<PlayEventInfo> PlayEvent::list( MediaLibraryPtr ml, const char* colu
         e.weather = static_cast<uint8_t>( row.load<uint32_t>( 12 ) );
         e.warmth = static_cast<uint8_t>( row.load<uint32_t>( 13 ) );
         e.device = static_cast<uint8_t>( row.load<uint32_t>( 14 ) );
+        e.composer = row.load<std::string>( 15 );
         res.push_back( e );
     }
     return res;
@@ -372,6 +377,111 @@ std::vector<PlayEventInfo> MediaLibrary::playEventsForMedia( int64_t mediaId,
 std::vector<PlayEventInfo> MediaLibrary::allPlayEvents() const
 {
     return PlayEvent::list( this, nullptr, 0, std::numeric_limits<int32_t>::max() );
+}
+
+namespace
+{
+/* Ids of the rows a query finds; the parameters are bound, never pasted */
+template <typename... Args>
+std::vector<int64_t> findIds( MediaLibraryPtr ml, const std::string& sql, Args&&... args )
+{
+    std::vector<int64_t> ids;
+    OPEN_READ_CONTEXT( ctx, ml->getConn() );
+    sqlite::Statement stmt{ ctx.handle(), sql };
+    stmt.execute( std::forward<Args>( args )... );
+    sqlite::Row row;
+    while ( ( row = stmt.row() ) != nullptr )
+        ids.push_back( row.load<int64_t>( 0 ) );
+    return ids;
+}
+}
+
+PlayEventImportResult MediaLibrary::importPlayEvents( const std::vector<PlayEventImport>& events )
+{
+    PlayEventImportResult res;
+    const std::string eventTable = PlayEvent::Table::Name;
+    auto t = getConn()->newTransaction();
+    for ( const auto& in : events )
+    {
+        const auto& e = in.event;
+        if ( e.timestamp <= 0 || e.localHour > 23 || e.weekday > 6 ||
+             e.month < 1 || e.month > 12 || e.weather > 6 || e.warmth > 5 ||
+             e.device > 2 || static_cast<int>( e.action ) < 1 ||
+             static_cast<int>( e.action ) > 6 || !( e.fraction >= 0.f ) )
+        {
+            ++res.rejected;
+            continue;
+        }
+        const float fraction = e.fraction > 1.f ? 1.f : e.fraction;
+        auto same = findIds( this, "SELECT id_event FROM " + eventTable +
+                " WHERE ts = ? AND action = ? AND COALESCE(work_title, '') = ?"
+                " AND COALESCE(media_title, '') = ?",
+                e.timestamp, static_cast<uint32_t>( e.action ), e.workTitle, e.mediaTitle );
+        if ( same.empty() == false )
+        {
+            ++res.duplicates;
+            continue;
+        }
+
+        int64_t workId = 0, mediaId = 0, stationId = 0;
+        if ( e.workTitle.empty() == false )
+        {
+            std::vector<int64_t> found;
+            if ( e.composer.empty() == false )
+                found = findIds( this, "SELECT w.id_work FROM " + Work::Table::Name +
+                        " w JOIN " + Composer::Table::Name + " c ON c.id_composer = w.composer_id"
+                        " WHERE w.title = ? AND c.name = ?", e.workTitle, e.composer );
+            if ( found.empty() )
+                found = findIds( this, "SELECT id_work FROM " + Work::Table::Name +
+                        " WHERE title = ?", e.workTitle );
+            if ( found.size() == 1 )
+                workId = found[0];
+        }
+        if ( e.mediaTitle.empty() == false )
+        {
+            std::vector<int64_t> found;
+            if ( workId != 0 )
+                found = findIds( this, "SELECT id_media FROM " + Media::Table::Name +
+                        " WHERE title = ? AND work_id = ?", e.mediaTitle, workId );
+            else
+                found = findIds( this, "SELECT id_media FROM " + Media::Table::Name +
+                        " WHERE title = ?", e.mediaTitle );
+            if ( found.size() == 1 )
+                mediaId = found[0];
+        }
+        if ( in.station.empty() == false )
+        {
+            auto found = findIds( this, "SELECT id_station FROM " + Station::Table::Name +
+                    " WHERE name = ?", in.station );
+            if ( found.size() == 1 )
+                stationId = found[0];
+        }
+
+        const std::string req = "INSERT INTO " + eventTable +
+                "(media_id, work_id, station_id, ts, local_hour, weekday, month,"
+                " action, fraction, media_title, work_title, weather, warmth, device)"
+                " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        try
+        {
+            sqlite::Tools::executeInsert( getConn(), req,
+                    nullable( mediaId ), nullable( workId ), nullable( stationId ),
+                    e.timestamp, static_cast<uint32_t>( e.localHour ),
+                    static_cast<uint32_t>( e.weekday ), static_cast<uint32_t>( e.month ),
+                    static_cast<uint32_t>( e.action ), static_cast<double>( fraction ),
+                    e.mediaTitle, e.workTitle, static_cast<uint32_t>( e.weather ),
+                    static_cast<uint32_t>( e.warmth ), static_cast<uint32_t>( e.device ) );
+        }
+        catch ( const sqlite::errors::ConstraintForeignKey& )
+        {
+            ++res.rejected;
+            continue;
+        }
+        ++res.added;
+        if ( workId != 0 || mediaId != 0 )
+            ++res.linked;
+    }
+    t->commit();
+    return res;
 }
 
 bool MediaLibrary::setRating( int64_t mediaId, uint8_t stars )

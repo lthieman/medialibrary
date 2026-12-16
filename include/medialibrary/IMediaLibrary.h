@@ -1291,6 +1291,17 @@ public:
     /// The whole history, oldest first (for exporting)
     virtual std::vector<PlayEventInfo> allPlayEvents() const = 0;
     /**
+     * @brief importPlayEvents Adds events read from an exported file.
+     *
+     * An event already in the history (same time, action and titles) is
+     * skipped, so importing the same file twice changes nothing. The
+     * recording, work and station are found again by their names, and only
+     * when there is exactly one match; otherwise the event is kept with its
+     * titles but without the link.
+     */
+    virtual PlayEventImportResult importPlayEvents(
+                const std::vector<PlayEventImport>& events ) = 0;
+    /**
      * @brief setRating Sets the star rating (1 to 5) of a recording, 0 clears
      * it. Also appends a Rated event.
      */

@@ -81,6 +81,53 @@ static void AllEventsOldestFirst( RadioTests* T )
     ASSERT_TRUE( all[0].id < all[1].id );
 }
 
+static PlayEventImport importRow( int64_t ts, PlayEventAction a, std::string work,
+                                  std::string media )
+{
+    PlayEventImport r;
+    r.event.timestamp = ts;
+    r.event.localHour = 20;
+    r.event.weekday = 6;
+    r.event.month = 12;
+    r.event.action = a;
+    r.event.fraction = 0.5f;
+    r.event.workTitle = std::move( work );
+    r.event.mediaTitle = std::move( media );
+    return r;
+}
+
+static void ImportEvents( RadioTests* T )
+{
+    std::vector<PlayEventImport> rows;
+    rows.push_back( importRow( 1000, PlayEventAction::Finished, T->w->title(), T->m->title() ) );
+    rows.push_back( importRow( 2000, PlayEventAction::Skipped, "Nowhere sonata", "Nowhere" ) );
+    auto bad = importRow( 3000, PlayEventAction::Skipped, "", "" );
+    bad.event.localHour = 99;
+    rows.push_back( bad );
+
+    auto res = T->ml->importPlayEvents( rows );
+    ASSERT_EQ( 2u, res.added );
+    ASSERT_EQ( 1u, res.linked );
+    ASSERT_EQ( 1u, res.rejected );
+    ASSERT_EQ( 0u, res.duplicates );
+
+    auto all = T->ml->allPlayEvents();
+    ASSERT_EQ( 2u, all.size() );
+    ASSERT_EQ( T->w->id(), all[0].workId );
+    ASSERT_EQ( T->m->id(), all[0].mediaId );
+    ASSERT_EQ( 1000, all[0].timestamp );
+    ASSERT_EQ( 20u, all[0].localHour );
+    /* a piece that is not in this library keeps its titles, without a link */
+    ASSERT_EQ( 0, all[1].workId );
+    ASSERT_EQ( "Nowhere sonata", all[1].workTitle );
+
+    /* importing the same file again changes nothing */
+    res = T->ml->importPlayEvents( rows );
+    ASSERT_EQ( 0u, res.added );
+    ASSERT_EQ( 2u, res.duplicates );
+    ASSERT_EQ( 2u, T->ml->allPlayEvents().size() );
+}
+
 static void FractionIsClamped( RadioTests* T )
 {
     ASSERT_TRUE( T->ml->recordPlayEvent( T->m->id(), 0, 0,
@@ -229,6 +276,7 @@ int main( int ac, char** av )
     ADD_TEST( CheckDbModel );
     ADD_TEST( RecordAndList );
     ADD_TEST( AllEventsOldestFirst );
+    ADD_TEST( ImportEvents );
     ADD_TEST( FractionIsClamped );
     ADD_TEST( UnknownMediaIsRejected );
     ADD_TEST( HistorySurvivesMediaRemoval );

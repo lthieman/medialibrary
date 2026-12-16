@@ -63,6 +63,30 @@ struct PlayEventInfo
     /// be linked back to it if it is added again.
     std::string mediaTitle;
     std::string workTitle;
+    /// The composer of the work as it is now; empty when the work is gone.
+    /// Filled when listing, and used to find the work again on import.
+    std::string composer;
+};
+
+/// One event read from an exported file
+struct PlayEventImport
+{
+    /// id, mediaId, workId and stationId are ignored: they are looked up again
+    PlayEventInfo event;
+    /// Empty for a manual play, or when the station is unknown here
+    std::string station;
+};
+
+struct PlayEventImportResult
+{
+    /// Events that were new and have been added
+    uint32_t added = 0;
+    /// Events that were already in the history (same time, action and titles)
+    uint32_t duplicates = 0;
+    /// Events with impossible values (not added)
+    uint32_t rejected = 0;
+    /// Of the added events, how many were linked to a piece of this library
+    uint32_t linked = 0;
 };
 
 /**
