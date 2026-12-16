@@ -97,6 +97,109 @@ size_t chooseIndex( const std::vector<double>& weights, double r )
     return weights.size() - 1;
 }
 
+/* ---------------------------------------------------------------- context */
+
+Features contextFeatures( int hour, int weekday, int month, uint8_t weather,
+                          uint8_t warmth, uint8_t device, const Tuning& t )
+{
+    Features f{};
+    if ( t.contextTimeOfDay )
+    {
+        if ( hour >= 5 && hour < 12 )
+            f[KindTime] = 2;
+        else if ( hour >= 12 && hour < 18 )
+            f[KindTime] = 3;
+        else if ( hour >= 18 && hour < 22 )
+            f[KindTime] = 4;
+        else
+            f[KindTime] = 1;
+    }
+    if ( t.contextWeekend )
+        f[KindWeekend] = ( weekday == 0 || weekday == 6 ) ? 2 : 1;
+    if ( t.contextSeason && month >= 1 && month <= 12 )
+    {
+        /* December to February is winter, and so on */
+        auto season = ( month % 12 ) / 3;
+        if ( t.southernHemisphere )
+            season = ( season + 2 ) % 4;
+        f[KindSeason] = static_cast<uint8_t>( season + 1 );
+    }
+    if ( t.contextWeather )
+    {
+        f[KindWeather] = weather <= RadioContext::Storm ? weather : 0;
+        f[KindWarmth] = warmth <= RadioContext::Hot ? warmth : 0;
+    }
+    if ( t.contextDevice )
+        f[KindDevice] = device <= RadioContext::WebApp ? device : 0;
+    return f;
+}
+
+void ContextModel::add( const Features& f, int64_t composerId, int64_t genreId,
+                        bool enjoyed )
+{
+    auto count = [enjoyed]( Counts& c ) {
+        ++c.n;
+        if ( enjoyed )
+            ++c.enjoyed;
+    };
+    count( m_all );
+    const Attribute attributes[] = { { 0, composerId }, { 1, genreId } };
+    for ( const auto& a : attributes )
+    {
+        if ( a.second == 0 )
+            continue;
+        count( m_total[a] );
+        for ( size_t k = 0; k < NbFeatureKinds; ++k )
+        {
+            if ( f[k] != 0 )
+                count( m_by[std::make_tuple( a.first, a.second, k, f[k] )] );
+        }
+    }
+}
+
+double ContextModel::factor( const Features& now, int64_t composerId,
+                             int64_t genreId, const Tuning& t ) const
+{
+    if ( t.contextStrength <= 0.f || m_all.n == 0 )
+        return 1.0;
+    /* How much a sample is worth next to what we already know: with this many
+     * observations the circumstance counts as much as the rest */
+    constexpr double k = 8.0;
+    const double overall = std::min( 0.95, std::max( 0.05,
+                static_cast<double>( m_all.enjoyed ) / m_all.n ) );
+    /* Each circumstance that makes the piece more or less welcome counts,
+     * those that make no difference add nothing. A composer and a genre are
+     * two opinions on the same piece, so they are averaged. */
+    double logSum = 0;
+    int nbAttributes = 0;
+    const Attribute attributes[] = { { 0, composerId }, { 1, genreId } };
+    for ( const auto& a : attributes )
+    {
+        if ( a.second == 0 )
+            continue;
+        auto it = m_total.find( a );
+        if ( it == m_total.end() )
+            continue;
+        const double base = ( it->second.enjoyed + k * overall ) / ( it->second.n + k );
+        for ( size_t kind = 0; kind < NbFeatureKinds; ++kind )
+        {
+            if ( now[kind] == 0 )
+                continue;
+            Counts c;
+            auto by = m_by.find( std::make_tuple( a.first, a.second, kind, now[kind] ) );
+            if ( by != m_by.end() )
+                c = by->second;
+            const double here = ( c.enjoyed + k * base ) / ( c.n + k );
+            logSum += std::log( here / base );
+        }
+        ++nbAttributes;
+    }
+    if ( nbAttributes == 0 )
+        return 1.0;
+    const double f = std::exp( 2.0 * t.contextStrength * logSum / nbAttributes );
+    return std::min( 2.0, std::max( 0.5, f ) );
+}
+
 /* ----------------------------------------------------------------- filter */
 
 namespace
@@ -284,6 +387,8 @@ struct Candidate
     int64_t pieceId;
     int64_t workId;
     int64_t composerId;
+    /// Genre of the first track, 0 when it has none
+    int64_t genreId;
     std::string title;
     std::vector<Recording> recordings;
 };
@@ -320,7 +425,7 @@ static std::vector<Candidate> loadCandidates( MediaLibraryPtr ml, const Filter& 
         " COALESCE(m.album_id, 0),"
         /* a work's recordings are told apart by album, a lone track is its own */
         " CASE WHEN m.work_id IS NULL THEN m.id_media ELSE COALESCE(m.album_id, 0) END,"
-        " m.id_media FROM " + Media::Table::Name +
+        " m.id_media, COALESCE(m.genre_id, 0) FROM " + Media::Table::Name +
         " m LEFT JOIN " + Work::Table::Name + " w ON w.id_work = m.work_id" + where +
         " ORDER BY COALESCE(m.work_id, -m.id_media), 6, m.disc_number,"
         /* Same order as IWork::tracks: numbered movements first, in order */
@@ -337,6 +442,7 @@ static std::vector<Candidate> loadCandidates( MediaLibraryPtr ml, const Filter& 
             c.pieceId = pieceId;
             c.workId = row.load<int64_t>( 1 );
             c.composerId = row.load<int64_t>( 2 );
+            c.genreId = row.load<int64_t>( 7 );
             c.title = row.load<std::string>( 3 );
             res.push_back( std::move( c ) );
         }
@@ -427,6 +533,59 @@ static std::set<int64_t> recentWorks( MediaLibraryPtr ml, const Tuning& t )
     return res;
 }
 
+/* What the history says about the circumstances (see ContextModel) */
+static ContextModel loadContextModel( MediaLibraryPtr ml, const Tuning& t )
+{
+    ContextModel model;
+    OPEN_READ_CONTEXT( ctx, ml->getConn() );
+    sqlite::Statement stmt{ ctx.handle(),
+        "SELECT COALESCE(w.composer_id, 0), COALESCE(m.genre_id, 0),"
+        " e.local_hour, e.weekday, e.month, e.weather, e.warmth, e.device,"
+        " e.action, e.fraction FROM " + PlayEvent::Table::Name + " e JOIN " +
+        Media::Table::Name + " m ON m.id_media = e.media_id LEFT JOIN " +
+        Work::Table::Name + " w ON w.id_work = m.work_id"
+        " WHERE e.action IN (" +
+        std::to_string( static_cast<int>( PlayEventAction::Finished ) ) + "," +
+        std::to_string( static_cast<int>( PlayEventAction::Skipped ) ) + "," +
+        std::to_string( static_cast<int>( PlayEventAction::ThumbUp ) ) + "," +
+        std::to_string( static_cast<int>( PlayEventAction::ThumbDown ) ) + ")" };
+    stmt.execute();
+    sqlite::Row row;
+    while ( ( row = stmt.row() ) != nullptr )
+    {
+        const auto action = static_cast<PlayEventAction>( row.load<uint32_t>( 8 ) );
+        const auto fraction = static_cast<float>( row.load<double>( 9 ) );
+        /* A skip says "not now" or "not this" depending on how early it came,
+         * either way the piece wasn't wanted in these circumstances */
+        const bool enjoyed = action == PlayEventAction::Finished ||
+                action == PlayEventAction::ThumbUp ||
+                ( action == PlayEventAction::Skipped && fraction >= t.finishedFraction );
+        model.add( contextFeatures( static_cast<int>( row.load<uint32_t>( 2 ) ),
+                                    static_cast<int>( row.load<uint32_t>( 3 ) ),
+                                    static_cast<int>( row.load<uint32_t>( 4 ) ),
+                                    static_cast<uint8_t>( row.load<uint32_t>( 5 ) ),
+                                    static_cast<uint8_t>( row.load<uint32_t>( 6 ) ),
+                                    static_cast<uint8_t>( row.load<uint32_t>( 7 ) ), t ),
+                   row.load<int64_t>( 0 ), row.load<int64_t>( 1 ), enjoyed );
+    }
+    return model;
+}
+
+static Features currentFeatures( const RadioContext& c, const Tuning& t )
+{
+    time_t now = ::time( nullptr );
+    struct tm local;
+#ifdef _WIN32
+    localtime_s( &local, &now );
+#else
+    localtime_r( &now, &local );
+#endif
+    return contextFeatures( c.hour >= 0 ? c.hour : local.tm_hour,
+                            c.weekday >= 0 ? c.weekday : local.tm_wday,
+                            c.month >= 0 ? c.month : local.tm_mon + 1,
+                            c.weather, c.warmth, c.device, t );
+}
+
 static RadioPick toPick( const Candidate& c, const Recording& r, int64_t stationId )
 {
     RadioPick p;
@@ -504,7 +663,8 @@ std::vector<StationInfo> MediaLibrary::stations() const
 }
 
 RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId,
-                                   int64_t previousMediaId )
+                                   int64_t previousMediaId,
+                                   const RadioContext& context )
 {
     /* A piece without a work is known by its single track */
     const auto previousPiece = previousWorkId != 0 ? previousWorkId : -previousMediaId;
@@ -555,8 +715,18 @@ RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId,
         for ( const auto& c : candidates )
             pool.push_back( &c );
     /* The caller may not have recorded what just played yet: never follow a
-     * work with itself while there is anything else to play */
-    if ( pool.size() > 1 )
+     * work with itself while there is anything else to play, even if the rest
+     * was played recently */
+    if ( pool.size() == 1 && pool[0]->pieceId == previousPiece && candidates.size() > 1 )
+    {
+        pool.clear();
+        for ( const auto& c : candidates )
+        {
+            if ( c.pieceId != previousPiece )
+                pool.push_back( &c );
+        }
+    }
+    else if ( pool.size() > 1 )
     {
         pool.erase( std::remove_if( pool.begin(), pool.end(),
                     [previousPiece]( const Candidate* c ) {
@@ -571,6 +741,15 @@ RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId,
             previousComposer = w->composerId();
     }
 
+    const bool useContext = t.contextStrength > 0.f;
+    ContextModel model;
+    Features now{};
+    if ( useContext )
+    {
+        model = loadContextModel( this, t );
+        now = currentFeatures( context, t );
+    }
+
     std::vector<double> weights;
     for ( auto c : pool )
     {
@@ -580,6 +759,8 @@ RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId,
         auto w = sum / c->recordings.size();
         if ( previousComposer != 0 && c->composerId == previousComposer )
             w *= t.sameComposerFactor;
+        if ( useContext )
+            w *= model.factor( now, c->composerId, c->genreId, t );
         weights.push_back( w );
     }
     const auto& chosen = *pool[chooseIndex( weights, random01() )];

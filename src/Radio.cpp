@@ -167,7 +167,14 @@ std::string PlayEvent::schema( const std::string& tableName, uint32_t dbModel )
         "action UNSIGNED INTEGER NOT NULL,"
         "fraction REAL NOT NULL,"
         "media_title TEXT,"
-        "work_title TEXT,"
+        "work_title TEXT" +
+        /* Model 51: what the weather and the listening device were. The
+         * spaces are how SQLite writes down a column added by ALTER TABLE,
+         * which the schema check compares to. */
+        std::string( dbModel >= 51 ?
+            ", weather UNSIGNED INTEGER NOT NULL DEFAULT 0"
+            ", warmth UNSIGNED INTEGER NOT NULL DEFAULT 0"
+            ", device UNSIGNED INTEGER NOT NULL DEFAULT 0" : "" ) + ","
         "FOREIGN KEY(media_id) REFERENCES " + Media::Table::Name +
             "(id_media) ON DELETE SET NULL,"
         "FOREIGN KEY(work_id) REFERENCES " + Work::Table::Name +
@@ -244,7 +251,8 @@ static sqlite::ForeignKey nullable( int64_t id )
 }
 
 bool PlayEvent::record( MediaLibraryPtr ml, int64_t mediaId, int64_t workId,
-                        int64_t stationId, PlayEventAction action, float fraction )
+                        int64_t stationId, PlayEventAction action, float fraction,
+                        const RadioContext& context )
 {
     if ( fraction < 0.f )
         fraction = 0.f;
@@ -260,8 +268,8 @@ bool PlayEvent::record( MediaLibraryPtr ml, int64_t mediaId, int64_t workId,
 #endif
     const std::string req = "INSERT INTO " + Table::Name +
             "(media_id, work_id, station_id, ts, local_hour, weekday, month,"
-            " action, fraction, media_title, work_title)"
-            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            " action, fraction, media_title, work_title, weather, warmth, device)"
+            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     /* Snapshot the titles, the media and work can disappear later */
     std::string mediaTitle, workTitle;
     if ( mediaId != 0 )
@@ -280,10 +288,16 @@ bool PlayEvent::record( MediaLibraryPtr ml, int64_t mediaId, int64_t workId,
     {
         return sqlite::Tools::executeInsert( ml->getConn(), req,
                     nullable( mediaId ), nullable( workId ), nullable( stationId ),
-                    now, local.tm_hour, local.tm_wday, local.tm_mon + 1,
+                    now,
+                    context.hour >= 0 ? context.hour : local.tm_hour,
+                    context.weekday >= 0 ? context.weekday : local.tm_wday,
+                    context.month >= 0 ? context.month : local.tm_mon + 1,
                     static_cast<uint32_t>( action ),
                     static_cast<double>( fraction ),
-                    mediaTitle, workTitle ) != 0;
+                    mediaTitle, workTitle,
+                    static_cast<uint32_t>( context.weather ),
+                    static_cast<uint32_t>( context.warmth ),
+                    static_cast<uint32_t>( context.device ) ) != 0;
     }
     catch ( const sqlite::errors::ConstraintForeignKey& )
     {
@@ -299,7 +313,8 @@ std::vector<PlayEventInfo> PlayEvent::list( MediaLibraryPtr ml, const char* colu
     /* column is one of our own literals, never user input */
     sqlite::Statement stmt{ ctx.handle(),
         "SELECT id_event, media_id, work_id, station_id, ts, local_hour,"
-        " weekday, month, action, fraction, media_title, work_title FROM " + Table::Name +
+        " weekday, month, action, fraction, media_title, work_title, weather,"
+        " warmth, device FROM " + Table::Name +
         " WHERE " + column + " = ? ORDER BY ts DESC, id_event DESC LIMIT ?" };
     stmt.execute( id, limit );
     sqlite::Row row;
@@ -318,6 +333,9 @@ std::vector<PlayEventInfo> PlayEvent::list( MediaLibraryPtr ml, const char* colu
         e.fraction = static_cast<float>( row.load<double>( 9 ) );
         e.mediaTitle = row.load<std::string>( 10 );
         e.workTitle = row.load<std::string>( 11 );
+        e.weather = static_cast<uint8_t>( row.load<uint32_t>( 12 ) );
+        e.warmth = static_cast<uint8_t>( row.load<uint32_t>( 13 ) );
+        e.device = static_cast<uint8_t>( row.load<uint32_t>( 14 ) );
         res.push_back( e );
     }
     return res;
@@ -327,9 +345,10 @@ std::vector<PlayEventInfo> PlayEvent::list( MediaLibraryPtr ml, const char* colu
 
 bool MediaLibrary::recordPlayEvent( int64_t mediaId, int64_t workId,
                                     int64_t stationId, PlayEventAction action,
-                                    float fraction )
+                                    float fraction, const RadioContext& context )
 {
-    return PlayEvent::record( this, mediaId, workId, stationId, action, fraction );
+    return PlayEvent::record( this, mediaId, workId, stationId, action, fraction,
+                              context );
 }
 
 std::vector<PlayEventInfo> MediaLibrary::playEventsForWork( int64_t workId,

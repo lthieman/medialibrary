@@ -12,6 +12,10 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <array>
+#include <cstdint>
+#include <map>
+#include <tuple>
 #include <vector>
 
 #include "medialibrary/IRadio.h"
@@ -38,6 +42,53 @@ float weight( float score, bool neverPlayed, const Tuning& t );
 /// Picks an index with probability proportional to the weights. r is a
 /// uniform random number in [0, 1).
 size_t chooseIndex( const std::vector<double>& weights, double r );
+
+/**
+ * The circumstances of a moment, boiled down to one value per kind (the
+ * kinds the user switched off, and the ones the application didn't know, are
+ * 0). Values start at 1.
+ */
+enum FeatureKind : size_t
+{
+    KindTime,  ///< 1 night, 2 morning, 3 afternoon, 4 evening
+    KindWeekend,///< 1 weekday, 2 Saturday or Sunday
+    KindSeason, ///< 1 winter, 2 spring, 3 summer, 4 autumn
+    KindWeather,///< RadioContext::Weather
+    KindWarmth, ///< RadioContext::Warmth
+    KindDevice, ///< RadioContext::Device
+    NbFeatureKinds
+};
+using Features = std::array<uint8_t, NbFeatureKinds>;
+
+/// @param hour 0-23, weekday 0-6 (Sunday is 0), month 1-12
+Features contextFeatures( int hour, int weekday, int month, uint8_t weather,
+                          uint8_t warmth, uint8_t device, const Tuning& t );
+
+/**
+ * What the history says about the circumstances. For a composer or a genre,
+ * it compares how often its pieces were enjoyed (finished or thumbed up,
+ * rather than skipped or thumbed down) in a given circumstance, with how
+ * often they were at all. Small samples are pulled towards "no difference".
+ */
+class ContextModel
+{
+public:
+    void add( const Features& f, int64_t composerId, int64_t genreId, bool enjoyed );
+    /**
+     * @return A multiplier for the odds of a piece by that composer and in
+     *         that genre (0 for none), between 0.5 and 2; 1 when the history
+     *         has nothing to say
+     */
+    double factor( const Features& now, int64_t composerId, int64_t genreId,
+                   const Tuning& t ) const;
+
+private:
+    struct Counts { uint32_t n = 0; uint32_t enjoyed = 0; };
+    using Attribute = std::pair<int, int64_t>;
+    std::map<Attribute, Counts> m_total;
+    std::map<std::tuple<int, int64_t, size_t, uint8_t>, Counts> m_by;
+    Counts m_all;
+};
 
 /// What a station selects. Empty fields select everything.
 struct Filter

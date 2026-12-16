@@ -1276,10 +1276,13 @@ public:
      * @param workId The work, or 0
      * @param stationId The station that chose the piece, or 0
      * @param fraction Share of the piece that was heard (0 to 1)
+     * @param context The circumstances to remember with the event. The time
+     *                is read from the clock.
      */
     virtual bool recordPlayEvent( int64_t mediaId, int64_t workId,
                                   int64_t stationId, PlayEventAction action,
-                                  float fraction ) = 0;
+                                  float fraction,
+                                  const RadioContext& context = RadioContext{} ) = 0;
     /// Most recent events first
     virtual std::vector<PlayEventInfo> playEventsForWork( int64_t workId,
                                                           uint32_t limit ) const = 0;
@@ -1312,9 +1315,12 @@ public:
      *                       following it with the same composer
      * @param previousMediaId The track that just played, used when it had no
      *                        work (previousWorkId is 0)
+     * @param context The present circumstances. They only matter if the
+     *                history says they do (see RadioTuning::contextStrength).
      */
     virtual RadioPick radioNext( int64_t stationId, int64_t previousWorkId,
-                                 int64_t previousMediaId = 0 ) = 0;
+                                 int64_t previousMediaId = 0,
+                                 const RadioContext& context = RadioContext{} ) = 0;
     /**
      * @brief radioAnotherVersion Chooses a different recording of a work
      * @param currentMediaId Any movement of the recording to move away from

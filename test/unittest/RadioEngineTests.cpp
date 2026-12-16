@@ -528,6 +528,168 @@ static void SameComposerIsLessLikely( RadioEngineTests* T )
     ASSERT_TRUE( counts[sameComposer] > 40 );
 }
 
+/* ------------------------------------------------------------- context */
+
+static void ContextFeatures( RadioEngineTests* )
+{
+    Tuning t;
+    auto f = contextFeatures( 20, 6, 12, RadioContext::Rain, RadioContext::Cold,
+                              RadioContext::WebApp, t );
+    ASSERT_EQ( 4, f[KindTime] );
+    ASSERT_EQ( 2, f[KindWeekend] );
+    ASSERT_EQ( 1, f[KindSeason] );
+    ASSERT_EQ( RadioContext::Rain, f[KindWeather] );
+    ASSERT_EQ( RadioContext::Cold, f[KindWarmth] );
+    ASSERT_EQ( RadioContext::WebApp, f[KindDevice] );
+    ASSERT_EQ( 1, contextFeatures( 3, 2, 7, 0, 0, 0, t )[KindTime] );
+    ASSERT_EQ( 2, contextFeatures( 5, 2, 7, 0, 0, 0, t )[KindTime] );
+    ASSERT_EQ( 3, contextFeatures( 12, 2, 7, 0, 0, 0, t )[KindTime] );
+    ASSERT_EQ( 1, contextFeatures( 12, 3, 7, 0, 0, 0, t )[KindWeekend] );
+    ASSERT_EQ( 3, contextFeatures( 12, 3, 7, 0, 0, 0, t )[KindSeason] );
+    ASSERT_EQ( 1, contextFeatures( 12, 3, 1, 0, 0, 0, t )[KindSeason] );
+    ASSERT_EQ( 2, contextFeatures( 12, 3, 3, 0, 0, 0, t )[KindSeason] );
+    ASSERT_EQ( 4, contextFeatures( 12, 3, 11, 0, 0, 0, t )[KindSeason] );
+    /* Unknown stays unknown */
+    f = contextFeatures( 12, 3, 7, 0, 0, 0, t );
+    ASSERT_EQ( 0, f[KindWeather] );
+    ASSERT_EQ( 0, f[KindWarmth] );
+    ASSERT_EQ( 0, f[KindDevice] );
+    /* Seasons are reversed in the south */
+    t.southernHemisphere = true;
+    ASSERT_EQ( 1, contextFeatures( 12, 3, 7, 0, 0, 0, t )[KindSeason] );
+    ASSERT_EQ( 3, contextFeatures( 12, 3, 1, 0, 0, 0, t )[KindSeason] );
+    /* Switched off */
+    t.contextTimeOfDay = t.contextWeekend = t.contextSeason = false;
+    t.contextWeather = t.contextDevice = false;
+    f = contextFeatures( 20, 6, 12, RadioContext::Rain, RadioContext::Cold,
+                         RadioContext::WebApp, t );
+    for ( auto v : f )
+        ASSERT_EQ( 0, v );
+}
+
+static void ContextModelLearns( RadioEngineTests* )
+{
+    Tuning t;
+    ContextModel m;
+    Features now{};
+    now[KindTime] = 4;
+    ASSERT_EQ( 1.0, m.factor( now, 1, 0, t ) );
+    Features evening{}, morning{};
+    evening[KindTime] = 4;
+    morning[KindTime] = 2;
+    /* Composer 1 is finished in the evening and skipped in the morning,
+     * composer 2 the other way round */
+    for ( auto i = 0; i < 12; ++i )
+    {
+        m.add( evening, 1, 0, true );
+        m.add( morning, 1, 0, false );
+        m.add( evening, 2, 0, false );
+        m.add( morning, 2, 0, true );
+    }
+    ASSERT_TRUE( m.factor( evening, 1, 0, t ) > 1.3 );
+    ASSERT_TRUE( m.factor( morning, 1, 0, t ) < 0.75 );
+    ASSERT_TRUE( m.factor( evening, 2, 0, t ) < 0.75 );
+    ASSERT_TRUE( m.factor( morning, 2, 0, t ) > 1.3 );
+    /* A composer never heard says nothing, nor does an unknown moment */
+    ASSERT_EQ( 1.0, m.factor( evening, 3, 0, t ) );
+    ASSERT_EQ( 1.0, m.factor( Features{}, 1, 0, t ) );
+    /* The effect has limits, and a strength of 0 switches it off */
+    t.contextStrength = 1.f;
+    ASSERT_TRUE( m.factor( evening, 1, 0, t ) <= 2.0 );
+    ASSERT_TRUE( m.factor( morning, 1, 0, t ) >= 0.5 );
+    t.contextStrength = 0.f;
+    ASSERT_EQ( 1.0, m.factor( evening, 1, 0, t ) );
+}
+
+static void ContextModelDistrustsSmallSamples( RadioEngineTests* )
+{
+    Tuning t;
+    ContextModel m;
+    Features evening{};
+    evening[KindTime] = 4;
+    /* One skip in the evening isn't a pattern */
+    for ( auto i = 0; i < 20; ++i )
+        m.add( Features{}, 1, 0, true );
+    m.add( evening, 1, 0, false );
+    ASSERT_TRUE( m.factor( evening, 1, 0, t ) > 0.85 );
+}
+
+static void ContextIsRecorded( RadioEngineTests* T )
+{
+    auto c = T->ml->createComposer( "Mozart" );
+    auto a = T->addWork( c->id(), "A" );
+    RadioContext ctx;
+    ctx.hour = 21;
+    ctx.weekday = 6;
+    ctx.month = 12;
+    ctx.weather = RadioContext::Snow;
+    ctx.warmth = RadioContext::Freezing;
+    ctx.device = RadioContext::Desktop;
+    ASSERT_TRUE( T->ml->recordPlayEvent( T->firstMedia( a ), a, 0,
+                                         PlayEventAction::Finished, 1.f, ctx ) );
+    ASSERT_TRUE( T->ml->recordPlayEvent( T->firstMedia( a ), a, 0,
+                                         PlayEventAction::Finished, 1.f ) );
+    auto events = T->ml->playEventsForWork( a, 10 );
+    ASSERT_EQ( 2u, events.size() );
+    /* Most recent first: the one without a context has the real time and
+     * knows nothing else */
+    ASSERT_EQ( 0, events[0].weather );
+    ASSERT_EQ( 0, events[0].device );
+    ASSERT_EQ( 21, events[1].localHour );
+    ASSERT_EQ( 6, events[1].weekday );
+    ASSERT_EQ( 12, events[1].month );
+    ASSERT_EQ( RadioContext::Snow, events[1].weather );
+    ASSERT_EQ( RadioContext::Freezing, events[1].warmth );
+    ASSERT_EQ( RadioContext::Desktop, events[1].device );
+}
+
+/* Two composers whose pieces are enjoyed at opposite times of the day */
+static void ContextShiftsTheOdds( RadioEngineTests* T )
+{
+    auto day = T->ml->createComposer( "Haydn" );
+    auto night = T->ml->createComposer( "Satie" );
+    auto a = T->addWork( day->id(), "Morning piece" );
+    auto b = T->addWork( night->id(), "Night piece" );
+    /* Only the context should move the odds */
+    auto t = T->ml->radioTuning();
+    t.finished = t.midSkip = t.earlySkip = 0.f;
+    t.repeatHours = 0;
+    t.repeatWorks = 0;
+    t.sameComposerFactor = 1.f;
+    T->ml->setRadioTuning( t );
+    RadioContext morning, evening;
+    morning.hour = 8;
+    evening.hour = 21;
+    for ( auto i = 0; i < 15; ++i )
+    {
+        T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Finished, 1.f, morning );
+        T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Skipped, 0.5f, evening );
+        T->ml->recordPlayEvent( T->firstMedia( b ), b, 0, PlayEventAction::Skipped, 0.5f, morning );
+        T->ml->recordPlayEvent( T->firstMedia( b ), b, 0, PlayEventAction::Finished, 1.f, evening );
+    }
+    auto drawAt = [&]( const RadioContext& ctx ) {
+        std::map<int64_t, int> counts;
+        for ( auto i = 0; i < 600; ++i )
+            counts[T->ml->radioNext( 0, 0, 0, ctx ).workId]++;
+        return counts;
+    };
+    auto m = drawAt( morning );
+    ASSERT_TRUE( m[a] > m[b] * 2 );
+    auto e = drawAt( evening );
+    ASSERT_TRUE( e[b] > e[a] * 2 );
+    /* Without a strength, the time makes no difference */
+    t.contextStrength = 0.f;
+    T->ml->setRadioTuning( t );
+    auto flat = drawAt( morning );
+    ASSERT_TRUE( flat[a] > 220 && flat[a] < 380 );
+    /* Neither without the time of day counting */
+    t.contextStrength = 0.5f;
+    t.contextTimeOfDay = false;
+    T->ml->setRadioTuning( t );
+    flat = drawAt( morning );
+    ASSERT_TRUE( flat[a] > 220 && flat[a] < 380 );
+}
+
 static void AnotherVersion( RadioEngineTests* T )
 {
     auto c = T->ml->createComposer( "Beethoven" );
@@ -595,6 +757,11 @@ int main( int ac, char** av )
     ADD_TEST( RatingOverridesThumbs );
     ADD_TEST( SameComposerIsLessLikely );
     ADD_TEST( AnotherVersion );
+    ADD_TEST( ContextFeatures );
+    ADD_TEST( ContextModelLearns );
+    ADD_TEST( ContextModelDistrustsSmallSamples );
+    ADD_TEST( ContextIsRecorded );
+    ADD_TEST( ContextShiftsTheOdds );
 
     END_TESTS
 }

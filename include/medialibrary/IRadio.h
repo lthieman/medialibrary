@@ -49,6 +49,12 @@ struct PlayEventInfo
     uint8_t localHour;  ///< 0-23
     uint8_t weekday;    ///< 0-6, Sunday is 0
     uint8_t month;      ///< 1-12
+    /// What the weather was (RadioContext::weather), 0 when unknown
+    uint8_t weather = 0;
+    /// How warm it was (RadioContext::warmth), 0 when unknown
+    uint8_t warmth = 0;
+    /// Where it was played (RadioContext::device), 0 when unknown
+    uint8_t device = 0;
     PlayEventAction action;
     /// Share of the piece that was heard, 0 to 1
     float fraction;
@@ -92,6 +98,45 @@ struct RadioTuning
     /// works played, isn't picked again
     uint32_t repeatHours = 12;
     uint32_t repeatWorks = 20;
+
+    /**
+     * How much the circumstances (RadioContext) move the odds, from 0 (they
+     * don't) to 1. The radio compares how often a composer or genre is
+     * finished, rather than skipped, in the present circumstances with how
+     * often it is finished at all. At 0.5 the difference is taken at face
+     * value; the effect is always limited to between half and double.
+     */
+    float contextStrength = 0.5f;
+    /// Which circumstances count
+    bool contextTimeOfDay = true;
+    bool contextWeekend = true;
+    bool contextSeason = true;
+    bool contextWeather = true;
+    bool contextDevice = true;
+    /// Flips the seasons
+    bool southernHemisphere = false;
+};
+
+/**
+ * The circumstances of a moment, which the radio learns from: what you tend
+ * to finish on a rainy evening, in a car, on a winter weekend. Time is read
+ * from the clock; the rest is told by the application, and is 0 (unknown)
+ * when it doesn't know. Unknown values are never learned from.
+ */
+struct RadioContext
+{
+    /// Local time, or -1 for "now" (only tests set these)
+    int8_t hour = -1;     ///< 0-23
+    int8_t weekday = -1;  ///< 0-6, Sunday is 0
+    int8_t month = -1;    ///< 1-12
+
+    enum Weather : uint8_t { WeatherUnknown = 0, Clear, Cloudy, Fog, Rain, Snow, Storm };
+    enum Warmth : uint8_t { WarmthUnknown = 0, Freezing, Cold, Mild, Warm, Hot };
+    enum Device : uint8_t { DeviceUnknown = 0, Desktop, WebApp };
+
+    uint8_t weather = WeatherUnknown;
+    uint8_t warmth = WarmthUnknown;
+    uint8_t device = DeviceUnknown;
 };
 
 struct StationInfo

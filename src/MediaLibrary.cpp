@@ -1710,6 +1710,11 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
                 migrateModel49to50();
                 previousVersion = 50;
             }
+            if ( previousVersion == 50 )
+            {
+                migrateModel50to51();
+                previousVersion = 51;
+            }
             // To be continued in the future!
 
             migrationEpilogue( originalPreviousVersion );
@@ -2604,6 +2609,23 @@ void MediaLibrary::migrateModel49to50()
         throw std::runtime_error( "Failed to create the built-in station" );
 
     m_settings.setDbModelVersion( 50 );
+    t->commit();
+}
+
+void MediaLibrary::migrateModel50to51()
+{
+    auto dbConn = getConn();
+    sqlite::Connection::WeakDbContext weakConnCtx{ dbConn };
+    auto t = dbConn->newTransaction();
+
+    std::string reqs[] = {
+        #       include "database/migrations/migration50-51.sql"
+    };
+
+    for ( const auto& req : reqs )
+        sqlite::Tools::executeRequest( dbConn, req );
+
+    m_settings.setDbModelVersion( 51 );
     t->commit();
 }
 

@@ -41,7 +41,8 @@ public:
     static bool checkDbModel( MediaLibraryPtr ml );
 
     static bool record( MediaLibraryPtr ml, int64_t mediaId, int64_t workId,
-                        int64_t stationId, PlayEventAction action, float fraction );
+                        int64_t stationId, PlayEventAction action, float fraction,
+                        const RadioContext& context = RadioContext{} );
     static std::vector<PlayEventInfo> list( MediaLibraryPtr ml,
                                             const char* column, int64_t id,
                                             uint32_t limit );

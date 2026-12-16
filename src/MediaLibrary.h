@@ -282,7 +282,8 @@ public:
 
     virtual bool recordPlayEvent( int64_t mediaId, int64_t workId,
                                   int64_t stationId, PlayEventAction action,
-                                  float fraction ) override;
+                                  float fraction,
+                                  const RadioContext& context = RadioContext{} ) override;
     virtual std::vector<PlayEventInfo> playEventsForWork( int64_t workId,
                                                           uint32_t limit ) const override;
     virtual std::vector<PlayEventInfo> playEventsForMedia( int64_t mediaId,
@@ -296,7 +297,8 @@ public:
     virtual bool deleteStation( int64_t stationId ) override;
     virtual std::vector<StationInfo> stations() const override;
     virtual RadioPick radioNext( int64_t stationId, int64_t previousWorkId,
-                                 int64_t previousMediaId = 0 ) override;
+                                 int64_t previousMediaId = 0,
+                                 const RadioContext& context = RadioContext{} ) override;
     virtual RadioPick radioAnotherVersion( int64_t workId, int64_t currentMediaId ) override;
     virtual void setRadioTuning( const RadioTuning& tuning ) override;
     virtual RadioTuning radioTuning() const override;
@@ -388,6 +390,7 @@ private:
     void migrateModel47to48();
     void migrateModel48to49();
     void migrateModel49to50();
+    void migrateModel50to51();
     void backupDatabase( unsigned int previousVersion );
     /**
      * Runs some migration steps that depend on the actual C++ code, and that
