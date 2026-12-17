@@ -690,6 +690,71 @@ static void ContextShiftsTheOdds( RadioEngineTests* T )
     ASSERT_TRUE( flat[a] > 220 && flat[a] < 380 );
 }
 
+static void ExplainShowsScoreAndFactors( RadioEngineTests* T )
+{
+    auto day = T->ml->createComposer( "Haydn" );
+    auto night = T->ml->createComposer( "Satie" );
+    auto a = T->addWork( day->id(), "Morning piece" );
+    auto b = T->addWork( night->id(), "Night piece" );
+    auto t = T->ml->radioTuning();
+    t.repeatHours = 0;
+    t.repeatWorks = 0;
+    T->ml->setRadioTuning( t );
+    RadioContext morning, evening;
+    morning.hour = 8;
+    evening.hour = 21;
+    for ( auto i = 0; i < 15; ++i )
+    {
+        T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Finished, 1.f, morning );
+        T->ml->recordPlayEvent( T->firstMedia( b ), b, 0, PlayEventAction::Skipped, 0.05f, morning );
+    }
+    T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::ThumbUp, 1.f, morning );
+
+    auto e = T->ml->radioExplain( a, T->firstMedia( a ), morning );
+    ASSERT_TRUE( e.found );
+    ASSERT_EQ( "Morning piece", e.title );
+    ASSERT_EQ( "Haydn", e.composer );
+    ASSERT_EQ( 15u, e.nbFinished );
+    ASSERT_EQ( 1u, e.nbThumbsUp );
+    ASSERT_EQ( 0u, e.nbSkipped );
+    ASSERT_NE( 0, e.lastPlayed );
+    ASSERT_TRUE( e.stars > 4.9f );
+    ASSERT_FALSE( e.neverPlayed );
+    ASSERT_TRUE( e.recent.size() == 10u );
+    /* the score makes it worth more than the average piece */
+    ASSERT_TRUE( e.scoreWeight > e.averageWeight );
+    /* the factors multiply to the context factor (within its limits) */
+    double product = 1;
+    bool hasTime = false;
+    for ( const auto& f : e.factors )
+    {
+        product *= f.multiplier;
+        if ( f.kind == 0 )
+        {
+            hasTime = true;
+            ASSERT_EQ( 2u, f.value );
+            ASSERT_TRUE( f.composerPlays >= 15u );
+        }
+    }
+    ASSERT_TRUE( hasTime );
+    ASSERT_TRUE( std::abs( std::min( 2.0, std::max( 0.5, product ) ) - e.contextFactor ) < 1e-9 );
+    /* the same piece is worth the same, however the circumstances: it is
+     * only history that can change it, and there is none for the evening */
+    auto bad = T->ml->radioExplain( b, T->firstMedia( b ), morning );
+    ASSERT_TRUE( bad.stars < 1.5f );
+    ASSERT_TRUE( bad.scoreWeight < bad.averageWeight );
+    ASSERT_EQ( 15u, bad.nbSkipped );
+    /* unknown piece */
+    ASSERT_FALSE( T->ml->radioExplain( 99999, 99999, morning ).found );
+    /* without a strength, no factors */
+    t.contextStrength = 0.f;
+    T->ml->setRadioTuning( t );
+    auto flat = T->ml->radioExplain( a, T->firstMedia( a ), morning );
+    ASSERT_TRUE( flat.found );
+    ASSERT_EQ( 0u, flat.factors.size() );
+    ASSERT_EQ( 1.0, flat.contextFactor );
+}
+
 static void AnotherVersion( RadioEngineTests* T )
 {
     auto c = T->ml->createComposer( "Beethoven" );
@@ -756,6 +821,7 @@ int main( int ac, char** av )
     ADD_TEST( TuningIsKeptInRange );
     ADD_TEST( RatingOverridesThumbs );
     ADD_TEST( SameComposerIsLessLikely );
+    ADD_TEST( ExplainShowsScoreAndFactors );
     ADD_TEST( AnotherVersion );
     ADD_TEST( ContextFeatures );
     ADD_TEST( ContextModelLearns );

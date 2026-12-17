@@ -157,11 +157,12 @@ void ContextModel::add( const Features& f, int64_t composerId, int64_t genreId,
     }
 }
 
-double ContextModel::factor( const Features& now, int64_t composerId,
-                             int64_t genreId, const Tuning& t ) const
+std::vector<RadioFactor> ContextModel::explain( const Features& now, int64_t composerId,
+                                                int64_t genreId, const Tuning& t ) const
 {
+    std::vector<RadioFactor> res;
     if ( t.contextStrength <= 0.f || m_all.n == 0 )
-        return 1.0;
+        return res;
     /* How much a sample is worth next to what we already know: with this many
      * observations the circumstance counts as much as the rest */
     constexpr double k = 8.0;
@@ -170,7 +171,8 @@ double ContextModel::factor( const Features& now, int64_t composerId,
     /* Each circumstance that makes the piece more or less welcome counts,
      * those that make no difference add nothing. A composer and a genre are
      * two opinions on the same piece, so they are averaged. */
-    double logSum = 0;
+    std::array<double, NbFeatureKinds> logSum{};
+    std::array<RadioFactor, NbFeatureKinds> detail{};
     int nbAttributes = 0;
     const Attribute attributes[] = { { 0, composerId }, { 1, genreId } };
     for ( const auto& a : attributes )
@@ -190,13 +192,41 @@ double ContextModel::factor( const Features& now, int64_t composerId,
             if ( by != m_by.end() )
                 c = by->second;
             const double here = ( c.enjoyed + k * base ) / ( c.n + k );
-            logSum += std::log( here / base );
+            logSum[kind] += std::log( here / base );
+            if ( a.first == 0 )
+            {
+                detail[kind].composerPlays = c.n;
+                detail[kind].composerEnjoyed = c.enjoyed;
+            }
+            else
+            {
+                detail[kind].genrePlays = c.n;
+                detail[kind].genreEnjoyed = c.enjoyed;
+            }
         }
         ++nbAttributes;
     }
     if ( nbAttributes == 0 )
-        return 1.0;
-    const double f = std::exp( 2.0 * t.contextStrength * logSum / nbAttributes );
+        return res;
+    for ( size_t kind = 0; kind < NbFeatureKinds; ++kind )
+    {
+        if ( now[kind] == 0 )
+            continue;
+        auto f = detail[kind];
+        f.kind = static_cast<uint8_t>( kind );
+        f.value = now[kind];
+        f.multiplier = std::exp( 2.0 * t.contextStrength * logSum[kind] / nbAttributes );
+        res.push_back( f );
+    }
+    return res;
+}
+
+double ContextModel::factor( const Features& now, int64_t composerId,
+                             int64_t genreId, const Tuning& t ) const
+{
+    double f = 1.0;
+    for ( const auto& c : explain( now, composerId, genreId, t ) )
+        f *= c.multiplier;
     return std::min( 2.0, std::max( 0.5, f ) );
 }
 
@@ -765,6 +795,106 @@ RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId,
     }
     const auto& chosen = *pool[chooseIndex( weights, random01() )];
     return toPick( chosen, drawRecording( chosen, t, nullptr ), stationId );
+}
+
+RadioExplanation MediaLibrary::radioExplain( int64_t workId, int64_t mediaId,
+                                             const RadioContext& context )
+{
+    RadioExplanation res;
+    const Tuning t = radioTuning();
+    const auto pieceId = workId != 0 ? workId : -mediaId;
+    auto candidates = loadCandidates( this, Filter{} );
+    scoreRecordings( this, t, candidates );
+
+    const Candidate* piece = nullptr;
+    double total = 0;
+    for ( const auto& c : candidates )
+    {
+        double sum = 0;
+        for ( const auto& r : c.recordings )
+            sum += weight( r.score, r.neverPlayed, t );
+        total += sum / c.recordings.size();
+        if ( c.pieceId == pieceId )
+            piece = &c;
+    }
+    if ( piece == nullptr )
+        return res;
+
+    const Recording* rec = &piece->recordings[0];
+    for ( const auto& r : piece->recordings )
+    {
+        if ( std::find( r.mediaIds.begin(), r.mediaIds.end(), mediaId ) != r.mediaIds.end() )
+            rec = &r;
+    }
+    res.found = true;
+    res.workId = piece->workId;
+    res.mediaId = mediaId;
+    res.title = piece->title;
+    res.nbRecordings = static_cast<uint32_t>( piece->recordings.size() );
+    res.stars = rec->score;
+    res.neverPlayed = rec->neverPlayed;
+    res.ratedStars = mediaId != 0 ? rating( mediaId ) : 0;
+    double sum = 0;
+    for ( const auto& r : piece->recordings )
+        sum += weight( r.score, r.neverPlayed, t );
+    res.scoreWeight = sum / piece->recordings.size();
+    res.averageWeight = total / candidates.size();
+
+    if ( piece->composerId != 0 )
+    {
+        auto c = Composer::fetch( this, piece->composerId );
+        if ( c != nullptr )
+            res.composer = c->name();
+    }
+    {
+        OPEN_READ_CONTEXT( ctx, getConn() );
+        if ( piece->genreId != 0 )
+        {
+            sqlite::Statement stmt{ ctx.handle(),
+                "SELECT name FROM Genre WHERE id_genre = ?" };
+            stmt.execute( piece->genreId );
+            auto row = stmt.row();
+            if ( row != nullptr )
+                res.genre = row.load<std::string>( 0 );
+        }
+        sqlite::Statement stmt{ ctx.handle(),
+            "SELECT action, COUNT(*), MAX(ts) FROM " + PlayEvent::Table::Name +
+            " WHERE " + ( piece->workId != 0 ? "work_id" : "media_id" ) +
+            " = ? GROUP BY action" };
+        stmt.execute( piece->workId != 0 ? piece->workId : mediaId );
+        sqlite::Row row;
+        while ( ( row = stmt.row() ) != nullptr )
+        {
+            const auto n = row.load<uint32_t>( 1 );
+            switch ( static_cast<PlayEventAction>( row.load<uint32_t>( 0 ) ) )
+            {
+                case PlayEventAction::Finished:
+                    res.nbFinished = n;
+                    res.lastPlayed = std::max( res.lastPlayed, row.load<int64_t>( 2 ) );
+                    break;
+                case PlayEventAction::Skipped:
+                    res.nbSkipped = n;
+                    res.lastPlayed = std::max( res.lastPlayed, row.load<int64_t>( 2 ) );
+                    break;
+                case PlayEventAction::ThumbUp: res.nbThumbsUp = n; break;
+                case PlayEventAction::ThumbDown: res.nbThumbsDown = n; break;
+                default: break;
+            }
+        }
+    }
+    res.recent = piece->workId != 0 ?
+            PlayEvent::list( this, "work_id", piece->workId, 10 ) :
+            PlayEvent::list( this, "media_id", mediaId, 10 );
+
+    if ( t.contextStrength > 0.f )
+    {
+        const auto model = loadContextModel( this, t );
+        res.factors = model.explain( currentFeatures( context, t ), piece->composerId,
+                                     piece->genreId, t );
+        res.contextFactor = model.factor( currentFeatures( context, t ),
+                                          piece->composerId, piece->genreId, t );
+    }
+    return res;
 }
 
 RadioPick MediaLibrary::radioAnotherVersion( int64_t workId, int64_t currentMediaId )

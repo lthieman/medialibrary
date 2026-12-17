@@ -302,6 +302,8 @@ public:
     virtual RadioPick radioNext( int64_t stationId, int64_t previousWorkId,
                                  int64_t previousMediaId = 0,
                                  const RadioContext& context = RadioContext{} ) override;
+    virtual RadioExplanation radioExplain( int64_t workId, int64_t mediaId,
+                                           const RadioContext& context = RadioContext{} ) override;
     virtual RadioPick radioAnotherVersion( int64_t workId, int64_t currentMediaId ) override;
     virtual void setRadioTuning( const RadioTuning& tuning ) override;
     virtual RadioTuning radioTuning() const override;

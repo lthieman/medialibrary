@@ -1335,6 +1335,16 @@ public:
                                  int64_t previousMediaId = 0,
                                  const RadioContext& context = RadioContext{} ) = 0;
     /**
+     * @brief radioExplain Tells why a piece is played as often as it is: the
+     *        score of the recording, what the history says about the
+     *        circumstances, and what was done with the piece so far
+     * @param workId The work, or 0 for a track that belongs to none
+     * @param mediaId Any movement of the recording (the track for a lone one)
+     * @param context The present circumstances
+     */
+    virtual RadioExplanation radioExplain( int64_t workId, int64_t mediaId,
+                                           const RadioContext& context = RadioContext{} ) = 0;
+    /**
      * @brief radioAnotherVersion Chooses a different recording of a work
      * @param currentMediaId Any movement of the recording to move away from
      * @return An empty pick if the work has no other recording

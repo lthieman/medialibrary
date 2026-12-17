@@ -81,6 +81,10 @@ public:
      */
     double factor( const Features& now, int64_t composerId, int64_t genreId,
                    const Tuning& t ) const;
+    /// What each circumstance of @a now contributes to factor() (before the
+    /// limit to 0.5 - 2): their product is the unlimited factor
+    std::vector<RadioFactor> explain( const Features& now, int64_t composerId,
+                                      int64_t genreId, const Tuning& t ) const;
 
 private:
     struct Counts { uint32_t n = 0; uint32_t enjoyed = 0; };

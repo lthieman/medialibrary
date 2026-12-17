@@ -200,4 +200,61 @@ struct RadioPick
     std::string workTitle;
 };
 
+/// How one circumstance changes the odds of a piece
+struct RadioFactor
+{
+    /// 0 time of day, 1 weekday or weekend, 2 season, 3 weather, 4 temperature, 5 device
+    uint8_t kind;
+    /// The state of that circumstance now: for the time of day 1 night, 2 morning,
+    /// 3 afternoon, 4 evening; weekday 1 weekday, 2 weekend; season 1 winter,
+    /// 2 spring, 3 summer, 4 autumn; the others as in RadioContext
+    uint8_t value;
+    /// Odds multiplier of this circumstance alone (above 1: more likely).
+    /// Their product, limited to 0.5 to 2, is RadioExplanation::contextFactor
+    double multiplier;
+    /// How many times pieces by the same composer were played in this
+    /// circumstance, and in how many of those they were enjoyed
+    uint32_t composerPlays = 0;
+    uint32_t composerEnjoyed = 0;
+    /// The same for the genre
+    uint32_t genrePlays = 0;
+    uint32_t genreEnjoyed = 0;
+};
+
+/// Why the radio plays a piece as often as it does
+struct RadioExplanation
+{
+    /// false when the piece is not in the library
+    bool found = false;
+    /// The piece: a work (workId), or a track that belongs to none (mediaId only)
+    int64_t workId = 0;
+    int64_t mediaId = 0;
+    std::string title;
+    std::string composer;
+    std::string genre;
+    /// The recording asked about: its score, 1 to 5 stars, with fractions;
+    /// and the stars the listener gave it by hand, 0 if none
+    float stars = 0;
+    uint8_t ratedStars = 0;
+    /// Never played: it gets the novelty boost
+    bool neverPlayed = true;
+    uint32_t nbRecordings = 1;
+    /// What the score alone makes the piece worth, and what an average piece
+    /// of the library is worth by the same measure
+    double scoreWeight = 0;
+    double averageWeight = 0;
+    /// All circumstances together (1 when none matter)
+    double contextFactor = 1;
+    std::vector<RadioFactor> factors;
+    /// What was done with the piece (all its recordings)
+    uint32_t nbFinished = 0;
+    uint32_t nbSkipped = 0;
+    uint32_t nbThumbsUp = 0;
+    uint32_t nbThumbsDown = 0;
+    /// Seconds since the epoch, 0 if never played
+    int64_t lastPlayed = 0;
+    /// The latest events, newest first
+    std::vector<PlayEventInfo> recent;
+};
+
 }
