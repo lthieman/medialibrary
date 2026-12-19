@@ -263,7 +263,7 @@ bool PlayEvent::record( MediaLibraryPtr ml, int64_t mediaId, int64_t workId,
         fraction = 0.f;
     else if ( fraction > 1.f )
         fraction = 1.f;
-    const int64_t now = ::time( nullptr );
+    const int64_t now = context.time != 0 ? context.time : ::time( nullptr );
     time_t t = static_cast<time_t>( now );
     struct tm local;
 #ifdef _WIN32

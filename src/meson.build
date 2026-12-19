@@ -61,6 +61,7 @@ medialib_src = [
   'utils/Date.cpp',
   'Bookmark.cpp',
   'Radio.cpp',
+  'RadioCalendar.cpp',
   'RadioEngine.cpp',
   'MediaGroup.cpp',
   'utils/XxHasher.cpp',

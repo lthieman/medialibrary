@@ -21,6 +21,7 @@
 #include "Media.h"
 #include "Radio.h"
 #include "RadioEngine.h"
+#include "RadioCalendar.h"
 #include "Work.h"
 #include "MediaLibraryTester.h"
 #include "database/SqliteTools.h"
@@ -755,6 +756,239 @@ static void MoodShiftsTheOdds( RadioEngineTests* T )
     ASSERT_TRUE( found );
 }
 
+static int64_t utc( int y, int m, int d, int hour = 12, int minute = 0 )
+{
+    return daysFromCivil( { y, m, d } ) * 86400 + hour * 3600 + minute * 60;
+}
+
+/* Dates that are known: Easter, the church year, the holidays, the sun */
+static void CalendarKnownDates( RadioEngineTests* )
+{
+    auto easter = []( int y ) { auto e = easterSunday( y ); return std::to_string( e.month ) + "-" + std::to_string( e.day ); };
+    ASSERT_EQ( "3-31", easter( 2024 ) );
+    ASSERT_EQ( "4-20", easter( 2025 ) );
+    ASSERT_EQ( "4-5", easter( 2026 ) );
+    ASSERT_EQ( "3-28", easter( 2027 ) );
+
+    ASSERT_EQ( (int)OrdinaryTime, (int)churchSeason( { 2026, 11, 28 } ) );
+    ASSERT_EQ( (int)Advent, (int)churchSeason( { 2026, 11, 29 } ) );
+    ASSERT_EQ( (int)Advent, (int)churchSeason( { 2026, 12, 24 } ) );
+    ASSERT_EQ( (int)Christmastide, (int)churchSeason( { 2026, 12, 25 } ) );
+    ASSERT_EQ( (int)Christmastide, (int)churchSeason( { 2027, 1, 5 } ) );
+    ASSERT_EQ( (int)OrdinaryTime, (int)churchSeason( { 2027, 1, 6 } ) );
+    ASSERT_EQ( (int)Lent, (int)churchSeason( { 2026, 2, 18 } ) );
+    ASSERT_EQ( (int)Lent, (int)churchSeason( { 2026, 3, 28 } ) );
+    ASSERT_EQ( (int)HolyWeek, (int)churchSeason( { 2026, 3, 29 } ) );
+    ASSERT_EQ( (int)HolyWeek, (int)churchSeason( { 2026, 4, 4 } ) );
+    ASSERT_EQ( (int)Eastertide, (int)churchSeason( { 2026, 4, 5 } ) );
+    ASSERT_EQ( (int)Eastertide, (int)churchSeason( { 2026, 5, 24 } ) );
+    ASSERT_EQ( (int)OrdinaryTime, (int)churchSeason( { 2026, 5, 25 } ) );
+
+    ASSERT_EQ( 10, (int)nationalHoliday( "US", { 2026, 11, 26 } ) );  // Thanksgiving
+    ASSERT_EQ( 0, (int)nationalHoliday( "US", { 2026, 11, 19 } ) );
+    ASSERT_EQ( 2, (int)nationalHoliday( "US", { 2026, 1, 19 } ) );    // Martin Luther King Jr. Day
+    ASSERT_EQ( 4, (int)nationalHoliday( "US", { 2026, 5, 25 } ) );    // Memorial Day
+    ASSERT_EQ( 7, (int)nationalHoliday( "US", { 2026, 9, 7 } ) );     // Labor Day
+    ASSERT_EQ( 6, (int)nationalHoliday( "US", { 2026, 7, 4 } ) );
+    ASSERT_EQ( 15, (int)nationalHoliday( "GB", { 2026, 4, 3 } ) );    // Good Friday
+    ASSERT_EQ( 16, (int)nationalHoliday( "GB", { 2026, 4, 6 } ) );    // Easter Monday
+    ASSERT_EQ( 19, (int)nationalHoliday( "GB", { 2026, 5, 25 } ) );   // Spring bank holiday
+    ASSERT_EQ( 14, (int)nationalHoliday( "CA", { 2026, 5, 18 } ) );   // Victoria Day
+    ASSERT_EQ( 22, (int)nationalHoliday( "DE", { 2026, 5, 14 } ) );   // Ascension
+    ASSERT_EQ( 25, (int)nationalHoliday( "FR", { 2026, 7, 14 } ) );
+    ASSERT_EQ( 0, (int)nationalHoliday( "XX", { 2026, 12, 25 } ) );
+    ASSERT_EQ( 0, (int)nationalHoliday( "", { 2026, 12, 25 } ) );
+
+    /* Greenwich at the December solstice: the sun rises about 08:04 and sets about 15:53 */
+    const double lat = 51.48, lon = 0.0;
+    ASSERT_EQ( (int)Day, (int)daylightPhase( utc( 2026, 12, 21, 12 ), lat, lon ) );
+    ASSERT_EQ( (int)Dawn, (int)daylightPhase( utc( 2026, 12, 21, 8, 30 ), lat, lon ) );
+    ASSERT_EQ( (int)Dusk, (int)daylightPhase( utc( 2026, 12, 21, 16, 30 ), lat, lon ) );
+    ASSERT_EQ( (int)Night, (int)daylightPhase( utc( 2026, 12, 21, 20 ), lat, lon ) );
+    ASSERT_EQ( (int)Night, (int)daylightPhase( utc( 2026, 12, 21, 4 ), lat, lon ) );
+    ASSERT_EQ( (int)PhaseNone, (int)daylightPhase( utc( 2026, 12, 21, 12 ), 0, 0 ) );
+    /* the sun is higher in June */
+    ASSERT_TRUE( solarAltitude( utc( 2026, 6, 21, 12 ), lat, lon ) > 58.0 );
+    ASSERT_TRUE( solarAltitude( utc( 2026, 6, 21, 12 ), lat, lon ) < 63.0 );
+    /* and below the horizon at noon above the arctic circle in December: never night, never full day */
+    auto polar = daylightPhase( utc( 2026, 12, 21, 11 ), 69.65, 18.96 );
+    ASSERT_TRUE( polar == Dawn || polar == Dusk );
+}
+
+/* Two composers whose pieces are enjoyed in daylight and after dark */
+static void DaylightShiftsTheOdds( RadioEngineTests* T )
+{
+    auto sun = T->ml->createComposer( "Haydn" );
+    auto dark = T->ml->createComposer( "Satie" );
+    auto a = T->addWork( sun->id(), "Day piece" );
+    auto b = T->addWork( dark->id(), "Night piece" );
+    auto t = T->ml->radioTuning();
+    t.finished = t.midSkip = t.earlySkip = 0.f;
+    t.repeatHours = 0;
+    t.repeatWorks = 0;
+    t.sameComposerFactor = 1.f;
+    t.momentum = 0;
+    t.contextTimeOfDay = t.contextWeekend = t.contextSeason = false;
+    T->ml->setRadioTuning( t );
+    RadioContext day, night;
+    day.latitude = night.latitude = 51.48;
+    day.time = utc( 2026, 12, 21, 12 );
+    night.time = utc( 2026, 12, 21, 20 );
+    for ( auto i = 0; i < 15; ++i )
+    {
+        T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Finished, 1.f, day );
+        T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Skipped, 0.5f, night );
+        T->ml->recordPlayEvent( T->firstMedia( b ), b, 0, PlayEventAction::Skipped, 0.5f, day );
+        T->ml->recordPlayEvent( T->firstMedia( b ), b, 0, PlayEventAction::Finished, 1.f, night );
+    }
+    auto drawIn = [&]( const RadioContext& ctx ) {
+        std::map<int64_t, int> counts;
+        for ( auto i = 0; i < 600; ++i )
+            counts[T->ml->radioNext( 0, 0, 0, ctx ).workId]++;
+        return counts;
+    };
+    auto d = drawIn( day );
+    ASSERT_TRUE( d[a] > d[b] * 2 );
+    auto n = drawIn( night );
+    ASSERT_TRUE( n[b] > n[a] * 2 );
+    /* the explanation names the phase */
+    auto why = T->ml->radioExplain( a, T->firstMedia( a ), day );
+    auto found = false;
+    for ( const auto& f : why.factors )
+        if ( f.kind == 7 )
+        {
+            found = true;
+            ASSERT_EQ( (int)Day, (int)f.value );
+            ASSERT_TRUE( f.multiplier > 1.0 );
+        }
+    ASSERT_TRUE( found );
+    /* without a position there is nothing to go on, nor when it is switched off */
+    RadioContext lost = day;
+    lost.latitude = 0;
+    auto flat = drawIn( lost );
+    ASSERT_TRUE( flat[a] > 220 && flat[a] < 380 );
+    t.contextDaylight = false;
+    T->ml->setRadioTuning( t );
+    flat = drawIn( day );
+    ASSERT_TRUE( flat[a] > 220 && flat[a] < 380 );
+}
+
+/* Music enjoyed in Advent, and on Thanksgiving */
+static void SeasonsAndHolidaysShiftTheOdds( RadioEngineTests* T )
+{
+    auto carols = T->ml->createComposer( "Praetorius" );
+    auto other = T->ml->createComposer( "Ravel" );
+    auto a = T->addWork( carols->id(), "Advent piece" );
+    auto b = T->addWork( other->id(), "Ordinary piece" );
+    auto t = T->ml->radioTuning();
+    t.finished = t.midSkip = t.earlySkip = 0.f;
+    t.repeatHours = 0;
+    t.repeatWorks = 0;
+    t.sameComposerFactor = 1.f;
+    t.momentum = 0;
+    t.country = "US";
+    t.contextTimeOfDay = t.contextWeekend = t.contextSeason = false;
+    T->ml->setRadioTuning( t );
+    RadioContext advent, ordinary, thanksgiving;
+    advent.time = utc( 2026, 12, 9 );
+    ordinary.time = utc( 2026, 3, 3 );
+    thanksgiving.time = utc( 2026, 11, 26 );
+    for ( auto i = 0; i < 15; ++i )
+    {
+        T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Finished, 1.f, advent );
+        T->ml->recordPlayEvent( T->firstMedia( b ), b, 0, PlayEventAction::Skipped, 0.5f, advent );
+        T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Skipped, 0.5f, ordinary );
+        T->ml->recordPlayEvent( T->firstMedia( b ), b, 0, PlayEventAction::Finished, 1.f, ordinary );
+        /* the holiday: b is the favourite, whatever the season of the year */
+        T->ml->recordPlayEvent( T->firstMedia( b ), b, 0, PlayEventAction::Finished, 1.f, thanksgiving );
+        T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Skipped, 0.5f, thanksgiving );
+    }
+    auto drawIn = [&]( const RadioContext& ctx ) {
+        std::map<int64_t, int> counts;
+        for ( auto i = 0; i < 600; ++i )
+            counts[T->ml->radioNext( 0, 0, 0, ctx ).workId]++;
+        return counts;
+    };
+    auto adv = drawIn( advent );
+    ASSERT_TRUE( adv[a] > adv[b] * 2 );
+    auto ord = drawIn( ordinary );
+    ASSERT_TRUE( ord[b] > ord[a] * 2 );
+    auto thx = drawIn( thanksgiving );
+    ASSERT_TRUE( thx[b] > thx[a] * 2 );
+    auto why = T->ml->radioExplain( a, T->firstMedia( a ), thanksgiving );
+    auto kinds = std::vector<int>();
+    for ( const auto& f : why.factors )
+        kinds.push_back( f.kind );
+    ASSERT_TRUE( std::find( kinds.begin(), kinds.end(), 9 ) != kinds.end() );
+    /* the church year off, the holidays off, no country: nothing to go on */
+    t.contextChurchYear = false;
+    T->ml->setRadioTuning( t );
+    auto flat = drawIn( advent );
+    ASSERT_TRUE( flat[a] > 150 && flat[a] < 450 );
+    t.contextChurchYear = true;
+    t.country.clear();
+    T->ml->setRadioTuning( t );
+    auto none = drawIn( thanksgiving );
+    ASSERT_TRUE( none[b] < none[a] * 2 );
+}
+
+/* What the last pieces of the sitting do to the next */
+static void MomentumLeansAndVaries( RadioEngineTests* T )
+{
+    auto c1 = T->ml->createComposer( "Haydn" );
+    auto c2 = T->ml->createComposer( "Bartok" );
+    auto a = T->addWork( c1->id(), "A symphony", 1, 0, 0 );
+    auto b = T->addWork( c2->id(), "A concerto", 1, 0, 1 );
+    auto t = T->ml->radioTuning();
+    t.finished = t.midSkip = t.earlySkip = 0.f;
+    t.repeatHours = 0;
+    t.repeatWorks = 0;
+    t.sameComposerFactor = 1.f;
+    t.contextStrength = 0.f;
+    T->ml->setRadioTuning( t );
+    /* both have been played, long ago */
+    RadioContext past;
+    past.time = static_cast<int64_t>( ::time( nullptr ) ) - 5 * 3600;
+    T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Finished, 1.f, past );
+    T->ml->recordPlayEvent( T->firstMedia( b ), b, 0, PlayEventAction::Finished, 1.f, past );
+    auto drawn = [&]() {
+        std::map<int64_t, int> counts;
+        for ( auto i = 0; i < 4000; ++i )
+            counts[T->ml->radioNext( 0, 0, 0 ).workId]++;
+        return counts;
+    };
+    auto start = drawn();
+    ASSERT_TRUE( start[a] > 1850 && start[a] < 2150 );
+    /* the symphony has just been enjoyed, several times */
+    RadioContext lately;
+    lately.time = static_cast<int64_t>( ::time( nullptr ) ) - 600;
+    for ( auto i = 0; i < 6; ++i )
+        T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Finished, 1.f, lately );
+    auto lean = drawn();
+    ASSERT_TRUE( lean[a] > lean[b] * 1.1 );
+    auto why = T->ml->radioExplain( a, T->firstMedia( a ) );
+    ASSERT_TRUE( why.momentumFactor > 1.1 );
+    ASSERT_EQ( 6u, why.momentumEvents );
+    /* leaning the other way, to variety */
+    t.momentum = 2;
+    T->ml->setRadioTuning( t );
+    auto vary = drawn();
+    ASSERT_TRUE( vary[b] > vary[a] * 1.1 );
+    /* and off */
+    t.momentum = 0;
+    T->ml->setRadioTuning( t );
+    auto off = drawn();
+    ASSERT_TRUE( off[a] > 1850 && off[a] < 2150 );
+    /* a run of skips turns the lean around */
+    t.momentum = 1;
+    T->ml->setRadioTuning( t );
+    lately.time += 300;
+    for ( auto i = 0; i < 14; ++i )
+        T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Skipped, 0.05f, lately );
+    auto away = drawn();
+    ASSERT_TRUE( away[b] > away[a] * 1.1 );
+}
+
 static void ExplainShowsScoreAndFactors( RadioEngineTests* T )
 {
     auto day = T->ml->createComposer( "Haydn" );
@@ -894,6 +1128,10 @@ int main( int ac, char** av )
     ADD_TEST( ContextIsRecorded );
     ADD_TEST( ContextShiftsTheOdds );
     ADD_TEST( MoodShiftsTheOdds );
+    ADD_TEST( CalendarKnownDates );
+    ADD_TEST( DaylightShiftsTheOdds );
+    ADD_TEST( SeasonsAndHolidaysShiftTheOdds );
+    ADD_TEST( MomentumLeansAndVaries );
 
     END_TESTS
 }

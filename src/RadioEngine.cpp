@@ -12,6 +12,7 @@
 #endif
 
 #include "RadioEngine.h"
+#include "RadioCalendar.h"
 
 #include <algorithm>
 #include <cmath>
@@ -134,6 +135,21 @@ Features contextFeatures( int hour, int weekday, int month, uint8_t weather,
     if ( t.contextMood )
         f[KindMood] = mood <= RadioContext::Focus ? mood : 0;
     return f;
+}
+
+void calendarFeatures( Features& f, int64_t timestamp, double latitude, double longitude,
+                       const Tuning& t )
+{
+    if ( t.contextDaylight )
+        f[KindDaylight] = daylightPhase( timestamp, latitude, longitude );
+    if ( t.contextChurchYear || ( t.contextHoliday && !t.country.empty() ) )
+    {
+        const auto date = localDate( timestamp );
+        if ( t.contextChurchYear )
+            f[KindChurch] = churchSeason( date );
+        if ( t.contextHoliday && !t.country.empty() )
+            f[KindHoliday] = nationalHoliday( t.country, date );
+    }
 }
 
 void ContextModel::add( const Features& f, int64_t composerId, int64_t genreId,
@@ -421,6 +437,8 @@ struct Candidate
     int64_t composerId;
     /// Genre of the first track, 0 when it has none
     int64_t genreId;
+    /// Kind of work (the work's category), -1 when unknown
+    int64_t category = -1;
     std::string title;
     std::vector<Recording> recordings;
 };
@@ -457,7 +475,7 @@ static std::vector<Candidate> loadCandidates( MediaLibraryPtr ml, const Filter& 
         " COALESCE(m.album_id, 0),"
         /* a work's recordings are told apart by album, a lone track is its own */
         " CASE WHEN m.work_id IS NULL THEN m.id_media ELSE COALESCE(m.album_id, 0) END,"
-        " m.id_media, COALESCE(m.genre_id, 0) FROM " + Media::Table::Name +
+        " m.id_media, COALESCE(m.genre_id, 0), COALESCE(w.category, -1) FROM " + Media::Table::Name +
         " m LEFT JOIN " + Work::Table::Name + " w ON w.id_work = m.work_id" + where +
         " ORDER BY COALESCE(m.work_id, -m.id_media), 6, m.disc_number,"
         /* Same order as IWork::tracks: numbered movements first, in order */
@@ -475,6 +493,7 @@ static std::vector<Candidate> loadCandidates( MediaLibraryPtr ml, const Filter& 
             c.workId = row.load<int64_t>( 1 );
             c.composerId = row.load<int64_t>( 2 );
             c.genreId = row.load<int64_t>( 7 );
+            c.category = row.load<int64_t>( 8 );
             c.title = row.load<std::string>( 3 );
             res.push_back( std::move( c ) );
         }
@@ -566,14 +585,15 @@ static std::set<int64_t> recentWorks( MediaLibraryPtr ml, const Tuning& t )
 }
 
 /* What the history says about the circumstances (see ContextModel) */
-static ContextModel loadContextModel( MediaLibraryPtr ml, const Tuning& t )
+static ContextModel loadContextModel( MediaLibraryPtr ml, const Tuning& t,
+                                      const RadioContext& context )
 {
     ContextModel model;
     OPEN_READ_CONTEXT( ctx, ml->getConn() );
     sqlite::Statement stmt{ ctx.handle(),
         "SELECT COALESCE(w.composer_id, 0), COALESCE(m.genre_id, 0),"
         " e.local_hour, e.weekday, e.month, e.weather, e.warmth, e.device,"
-        " e.action, e.fraction, e.mood FROM " + PlayEvent::Table::Name + " e JOIN " +
+        " e.action, e.fraction, e.mood, e.ts FROM " + PlayEvent::Table::Name + " e JOIN " +
         Media::Table::Name + " m ON m.id_media = e.media_id LEFT JOIN " +
         Work::Table::Name + " w ON w.id_work = m.work_id"
         " WHERE e.action IN (" +
@@ -592,31 +612,103 @@ static ContextModel loadContextModel( MediaLibraryPtr ml, const Tuning& t )
         const bool enjoyed = action == PlayEventAction::Finished ||
                 action == PlayEventAction::ThumbUp ||
                 ( action == PlayEventAction::Skipped && fraction >= t.finishedFraction );
-        model.add( contextFeatures( static_cast<int>( row.load<uint32_t>( 2 ) ),
+        auto features = contextFeatures( static_cast<int>( row.load<uint32_t>( 2 ) ),
                                     static_cast<int>( row.load<uint32_t>( 3 ) ),
                                     static_cast<int>( row.load<uint32_t>( 4 ) ),
                                     static_cast<uint8_t>( row.load<uint32_t>( 5 ) ),
                                     static_cast<uint8_t>( row.load<uint32_t>( 6 ) ),
                                     static_cast<uint8_t>( row.load<uint32_t>( 7 ) ),
-                                    static_cast<uint8_t>( row.load<uint32_t>( 10 ) ), t ),
-                   row.load<int64_t>( 0 ), row.load<int64_t>( 1 ), enjoyed );
+                                    static_cast<uint8_t>( row.load<uint32_t>( 10 ) ), t );
+        calendarFeatures( features, row.load<int64_t>( 11 ), context.latitude,
+                          context.longitude, t );
+        model.add( features, row.load<int64_t>( 0 ), row.load<int64_t>( 1 ), enjoyed );
     }
     return model;
 }
 
+/* ------------------------------------------------------------- momentum */
+
+namespace
+{
+struct Recent
+{
+    int64_t genreId;
+    int64_t category;
+    bool enjoyed;
+};
+}
+
+/* The last few pieces of this sitting (within t.momentumMinutes), newest first */
+static std::vector<Recent> loadRecent( MediaLibraryPtr ml, const Tuning& t, int64_t nowTs )
+{
+    std::vector<Recent> res;
+    if ( t.momentum == 0 )
+        return res;
+    OPEN_READ_CONTEXT( ctx, ml->getConn() );
+    sqlite::Statement stmt{ ctx.handle(),
+        "SELECT COALESCE(m.genre_id, 0), COALESCE(w.category, -1), e.action, e.fraction FROM " +
+        PlayEvent::Table::Name + " e JOIN " + Media::Table::Name +
+        " m ON m.id_media = e.media_id LEFT JOIN " + Work::Table::Name +
+        " w ON w.id_work = m.work_id WHERE e.ts >= ? AND e.action IN (" +
+        std::to_string( static_cast<int>( PlayEventAction::Finished ) ) + "," +
+        std::to_string( static_cast<int>( PlayEventAction::Skipped ) ) + "," +
+        std::to_string( static_cast<int>( PlayEventAction::ThumbUp ) ) + "," +
+        std::to_string( static_cast<int>( PlayEventAction::ThumbDown ) ) +
+        ") ORDER BY e.ts DESC, e.id_event DESC LIMIT 8" };
+    stmt.execute( nowTs - static_cast<int64_t>( t.momentumMinutes ) * 60 );
+    sqlite::Row row;
+    while ( ( row = stmt.row() ) != nullptr )
+    {
+        const auto action = static_cast<PlayEventAction>( row.load<uint32_t>( 2 ) );
+        const auto fraction = static_cast<float>( row.load<double>( 3 ) );
+        Recent r;
+        r.genreId = row.load<int64_t>( 0 );
+        r.category = row.load<int64_t>( 1 );
+        r.enjoyed = action == PlayEventAction::Finished || action == PlayEventAction::ThumbUp ||
+                ( action == PlayEventAction::Skipped && fraction >= t.finishedFraction );
+        res.push_back( r );
+    }
+    return res;
+}
+
+/* What the last pieces do to the odds of one with this genre and kind of work:
+ * mode 1 leans toward what was enjoyed, mode 2 away from what keeps coming.
+ * Each piece counts less than the one after it, one neutral piece is added so
+ * that a single piece moves little, and the effect is never beyond 1.5 times. */
+static double momentumFactor( const std::vector<Recent>& recent, int64_t genreId,
+                              int64_t category, uint8_t mode )
+{
+    if ( mode == 0 || recent.empty() )
+        return 1.0;
+    double sumW = 1.0, score = 0, w = 1.0;
+    for ( const auto& r : recent )
+    {
+        const int hits = ( genreId != 0 && r.genreId == genreId ? 1 : 0 ) +
+                         ( category >= 0 && r.category == category ? 1 : 0 );
+        score += w * hits * ( mode == 1 ? ( r.enjoyed ? 1 : -1 ) : 1 );
+        sumW += w;
+        w *= 0.75;
+    }
+    score /= 2.0 * sumW;
+    return std::pow( 1.5, mode == 1 ? score : -score );
+}
+
 static Features currentFeatures( const RadioContext& c, const Tuning& t )
 {
-    time_t now = ::time( nullptr );
+    time_t now = c.time != 0 ? static_cast<time_t>( c.time ) : ::time( nullptr );
     struct tm local;
 #ifdef _WIN32
     localtime_s( &local, &now );
 #else
     localtime_r( &now, &local );
 #endif
-    return contextFeatures( c.hour >= 0 ? c.hour : local.tm_hour,
-                            c.weekday >= 0 ? c.weekday : local.tm_wday,
-                            c.month >= 0 ? c.month : local.tm_mon + 1,
-                            c.weather, c.warmth, c.device, c.mood, t );
+    auto f = contextFeatures( c.hour >= 0 ? c.hour : local.tm_hour,
+                              c.weekday >= 0 ? c.weekday : local.tm_wday,
+                              c.month >= 0 ? c.month : local.tm_mon + 1,
+                              c.weather, c.warmth, c.device, c.mood, t );
+    calendarFeatures( f, c.time != 0 ? c.time : static_cast<int64_t>( now ),
+                      c.latitude, c.longitude, t );
+    return f;
 }
 
 static RadioPick toPick( const Candidate& c, const Recording& r, int64_t stationId )
@@ -779,9 +871,12 @@ RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId,
     Features now{};
     if ( useContext )
     {
-        model = loadContextModel( this, t );
+        model = loadContextModel( this, t, context );
         now = currentFeatures( context, t );
     }
+
+    const int64_t nowTs = context.time != 0 ? context.time : static_cast<int64_t>( ::time( nullptr ) );
+    const auto session = loadRecent( this, t, nowTs );
 
     std::vector<double> weights;
     for ( auto c : pool )
@@ -794,6 +889,7 @@ RadioPick MediaLibrary::radioNext( int64_t stationId, int64_t previousWorkId,
             w *= t.sameComposerFactor;
         if ( useContext )
             w *= model.factor( now, c->composerId, c->genreId, t );
+        w *= momentumFactor( session, c->genreId, c->category, t.momentum );
         weights.push_back( w );
     }
     const auto& chosen = *pool[chooseIndex( weights, random01() )];
@@ -891,11 +987,17 @@ RadioExplanation MediaLibrary::radioExplain( int64_t workId, int64_t mediaId,
 
     if ( t.contextStrength > 0.f )
     {
-        const auto model = loadContextModel( this, t );
+        const auto model = loadContextModel( this, t, context );
         res.factors = model.explain( currentFeatures( context, t ), piece->composerId,
                                      piece->genreId, t );
         res.contextFactor = model.factor( currentFeatures( context, t ),
                                           piece->composerId, piece->genreId, t );
+    }
+    {
+        const auto session = loadRecent( this, t, context.time != 0 ? context.time :
+                                         static_cast<int64_t>( ::time( nullptr ) ) );
+        res.momentumEvents = static_cast<uint32_t>( session.size() );
+        res.momentumFactor = momentumFactor( session, piece->genreId, piece->category, t.momentum );
     }
     return res;
 }

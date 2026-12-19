@@ -140,6 +140,25 @@ struct RadioTuning
     bool contextWeather = true;
     bool contextDevice = true;
     bool contextMood = true;
+    /// Whether it is night, dawn, day or dusk where you are (needs the position
+    /// in RadioContext), worked out from the date: nothing is looked up
+    bool contextDaylight = true;
+    /// The church year: Advent, Christmas, Lent, Holy Week, Eastertide
+    bool contextChurchYear = true;
+    /// Public holidays of `country`
+    bool contextHoliday = true;
+    /// ISO code of the country whose public holidays count (US, CA, GB, DE, FR
+    /// or AU), empty for none
+    std::string country;
+    /**
+     * Session momentum: after pieces you finished or liked (or skipped), the
+     * radio leans a little, never beyond 1.5 times or below two thirds,
+     * 0 off, 1 toward the genres and kinds of work you have been enjoying
+     * in this sitting, 2 away from the ones that keep coming
+     */
+    uint8_t momentum = 1;
+    /// How far back the sitting reaches
+    uint32_t momentumMinutes = 90;
     /// Flips the seasons
     bool southernHemisphere = false;
 };
@@ -167,6 +186,11 @@ struct RadioContext
     uint8_t warmth = WarmthUnknown;
     uint8_t device = DeviceUnknown;
     uint8_t mood = MoodNone;
+    /// Where the listener is, for the daylight; (0, 0) when not known
+    double latitude = 0;
+    double longitude = 0;
+    /// The moment, in seconds since the epoch; 0 for now (only tests set it)
+    int64_t time = 0;
 };
 
 struct StationInfo
@@ -209,7 +233,9 @@ struct RadioPick
 /// How one circumstance changes the odds of a piece
 struct RadioFactor
 {
-    /// 0 time of day, 1 weekday or weekend, 2 season, 3 weather, 4 temperature, 5 device, 6 mood
+    /// 0 time of day, 1 weekday or weekend, 2 season, 3 weather, 4 temperature, 5 device, 6 mood, 7 daylight
+    /// (1 night, 2 dawn, 3 day, 4 dusk), 8 church year (1 Advent, 2 Christmas, 3 Lent,
+    /// 4 Holy Week, 5 Eastertide), 9 public holiday (value: see RadioCalendar.cpp)
     uint8_t kind;
     /// The state of that circumstance now: for the time of day 1 night, 2 morning,
     /// 3 afternoon, 4 evening; weekday 1 weekday, 2 weekend; season 1 winter,
@@ -251,6 +277,10 @@ struct RadioExplanation
     double averageWeight = 0;
     /// All circumstances together (1 when none matter)
     double contextFactor = 1;
+    /// What the last pieces of this sitting do to the odds (1 when nothing),
+    /// and how many events it rests on
+    double momentumFactor = 1;
+    uint32_t momentumEvents = 0;
     std::vector<RadioFactor> factors;
     /// What was done with the piece (all its recordings)
     uint32_t nbFinished = 0;

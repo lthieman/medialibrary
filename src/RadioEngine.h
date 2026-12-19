@@ -57,6 +57,9 @@ enum FeatureKind : size_t
     KindWarmth, ///< RadioContext::Warmth
     KindDevice, ///< RadioContext::Device
     KindMood,   ///< RadioContext::Mood
+    KindDaylight,///< 1 night, 2 dawn, 3 day, 4 dusk
+    KindChurch, ///< 1 Advent, 2 Christmas, 3 Lent, 4 Holy Week, 5 Eastertide
+    KindHoliday,///< a public holiday of the country, see RadioCalendar.cpp
     NbFeatureKinds
 };
 using Features = std::array<uint8_t, NbFeatureKinds>;
@@ -64,6 +67,11 @@ using Features = std::array<uint8_t, NbFeatureKinds>;
 /// @param hour 0-23, weekday 0-6 (Sunday is 0), month 1-12
 Features contextFeatures( int hour, int weekday, int month, uint8_t weather,
                           uint8_t warmth, uint8_t device, uint8_t mood, const Tuning& t );
+
+/// Adds the circumstances that come from the calendar and the position (daylight,
+/// church year, holidays) for a moment, in seconds since the epoch
+void calendarFeatures( Features& f, int64_t timestamp, double latitude, double longitude,
+                       const Tuning& t );
 
 /**
  * What the history says about the circumstances. For a composer or a genre,
