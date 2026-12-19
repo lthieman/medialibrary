@@ -55,6 +55,8 @@ struct PlayEventInfo
     uint8_t warmth = 0;
     /// Where it was played (RadioContext::device), 0 when unknown
     uint8_t device = 0;
+    /// The mood that was declared (RadioContext::mood), 0 when none
+    uint8_t mood = 0;
     PlayEventAction action;
     /// Share of the piece that was heard, 0 to 1
     float fraction;
@@ -137,6 +139,7 @@ struct RadioTuning
     bool contextSeason = true;
     bool contextWeather = true;
     bool contextDevice = true;
+    bool contextMood = true;
     /// Flips the seasons
     bool southernHemisphere = false;
 };
@@ -157,10 +160,13 @@ struct RadioContext
     enum Weather : uint8_t { WeatherUnknown = 0, Clear, Cloudy, Fog, Rain, Snow, Storm };
     enum Warmth : uint8_t { WarmthUnknown = 0, Freezing, Cold, Mild, Warm, Hot };
     enum Device : uint8_t { DeviceUnknown = 0, Desktop, WebApp };
+    /// The mood the listener declared, 0 when none (or when it has lapsed)
+    enum Mood : uint8_t { MoodNone = 0, Calm, Cheerful, Wistful, Dramatic, Energetic, Focus };
 
     uint8_t weather = WeatherUnknown;
     uint8_t warmth = WarmthUnknown;
     uint8_t device = DeviceUnknown;
+    uint8_t mood = MoodNone;
 };
 
 struct StationInfo
@@ -203,7 +209,7 @@ struct RadioPick
 /// How one circumstance changes the odds of a piece
 struct RadioFactor
 {
-    /// 0 time of day, 1 weekday or weekend, 2 season, 3 weather, 4 temperature, 5 device
+    /// 0 time of day, 1 weekday or weekend, 2 season, 3 weather, 4 temperature, 5 device, 6 mood
     uint8_t kind;
     /// The state of that circumstance now: for the time of day 1 night, 2 morning,
     /// 3 afternoon, 4 evening; weekday 1 weekday, 2 weekend; season 1 winter,

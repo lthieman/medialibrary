@@ -1,0 +1,1 @@
+"ALTER TABLE " + PlayEvent::Table::Name + " ADD COLUMN mood UNSIGNED INTEGER NOT NULL DEFAULT 0",

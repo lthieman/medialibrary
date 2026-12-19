@@ -176,7 +176,10 @@ std::string PlayEvent::schema( const std::string& tableName, uint32_t dbModel )
         std::string( dbModel >= 51 ?
             ", weather UNSIGNED INTEGER NOT NULL DEFAULT 0"
             ", warmth UNSIGNED INTEGER NOT NULL DEFAULT 0"
-            ", device UNSIGNED INTEGER NOT NULL DEFAULT 0" : "" ) + ","
+            ", device UNSIGNED INTEGER NOT NULL DEFAULT 0" : "" ) +
+        /* Model 52: the mood the listener had declared */
+        std::string( dbModel >= 52 ?
+            ", mood UNSIGNED INTEGER NOT NULL DEFAULT 0" : "" ) + ","
         "FOREIGN KEY(media_id) REFERENCES " + Media::Table::Name +
             "(id_media) ON DELETE SET NULL,"
         "FOREIGN KEY(work_id) REFERENCES " + Work::Table::Name +
@@ -270,8 +273,8 @@ bool PlayEvent::record( MediaLibraryPtr ml, int64_t mediaId, int64_t workId,
 #endif
     const std::string req = "INSERT INTO " + Table::Name +
             "(media_id, work_id, station_id, ts, local_hour, weekday, month,"
-            " action, fraction, media_title, work_title, weather, warmth, device)"
-            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            " action, fraction, media_title, work_title, weather, warmth, device, mood)"
+            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     /* Snapshot the titles, the media and work can disappear later */
     std::string mediaTitle, workTitle;
     if ( mediaId != 0 )
@@ -299,7 +302,8 @@ bool PlayEvent::record( MediaLibraryPtr ml, int64_t mediaId, int64_t workId,
                     mediaTitle, workTitle,
                     static_cast<uint32_t>( context.weather ),
                     static_cast<uint32_t>( context.warmth ),
-                    static_cast<uint32_t>( context.device ) ) != 0;
+                    static_cast<uint32_t>( context.device ),
+                    static_cast<uint32_t>( context.mood ) ) != 0;
     }
     catch ( const sqlite::errors::ConstraintForeignKey& )
     {
@@ -319,7 +323,7 @@ std::vector<PlayEventInfo> PlayEvent::list( MediaLibraryPtr ml, const char* colu
         " warmth, device,"
         " (SELECT c.name FROM " + Work::Table::Name + " w JOIN " + Composer::Table::Name +
         " c ON c.id_composer = w.composer_id WHERE w.id_work = " + Table::Name +
-        ".work_id) FROM " + Table::Name +
+        ".work_id), mood FROM " + Table::Name +
         ( column != nullptr ? std::string{ " WHERE " } + column + " = ?" : std::string{} ) +
         ( column != nullptr ? " ORDER BY ts DESC, id_event DESC LIMIT ?"
                             : " ORDER BY ts ASC, id_event ASC LIMIT ?" ) };
@@ -347,6 +351,7 @@ std::vector<PlayEventInfo> PlayEvent::list( MediaLibraryPtr ml, const char* colu
         e.warmth = static_cast<uint8_t>( row.load<uint32_t>( 13 ) );
         e.device = static_cast<uint8_t>( row.load<uint32_t>( 14 ) );
         e.composer = row.load<std::string>( 15 );
+        e.mood = static_cast<uint8_t>( row.load<uint32_t>( 16 ) );
         res.push_back( e );
     }
     return res;
@@ -406,7 +411,7 @@ PlayEventImportResult MediaLibrary::importPlayEvents( const std::vector<PlayEven
         const auto& e = in.event;
         if ( e.timestamp <= 0 || e.localHour > 23 || e.weekday > 6 ||
              e.month < 1 || e.month > 12 || e.weather > 6 || e.warmth > 5 ||
-             e.device > 2 || static_cast<int>( e.action ) < 1 ||
+             e.device > 2 || e.mood > 6 || static_cast<int>( e.action ) < 1 ||
              static_cast<int>( e.action ) > 6 || !( e.fraction >= 0.f ) )
         {
             ++res.rejected;
@@ -459,8 +464,8 @@ PlayEventImportResult MediaLibrary::importPlayEvents( const std::vector<PlayEven
 
         const std::string req = "INSERT INTO " + eventTable +
                 "(media_id, work_id, station_id, ts, local_hour, weekday, month,"
-                " action, fraction, media_title, work_title, weather, warmth, device)"
-                " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                " action, fraction, media_title, work_title, weather, warmth, device, mood)"
+                " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try
         {
             sqlite::Tools::executeInsert( getConn(), req,
@@ -469,7 +474,8 @@ PlayEventImportResult MediaLibrary::importPlayEvents( const std::vector<PlayEven
                     static_cast<uint32_t>( e.weekday ), static_cast<uint32_t>( e.month ),
                     static_cast<uint32_t>( e.action ), static_cast<double>( fraction ),
                     e.mediaTitle, e.workTitle, static_cast<uint32_t>( e.weather ),
-                    static_cast<uint32_t>( e.warmth ), static_cast<uint32_t>( e.device ) );
+                    static_cast<uint32_t>( e.warmth ), static_cast<uint32_t>( e.device ),
+                    static_cast<uint32_t>( e.mood ) );
         }
         catch ( const sqlite::errors::ConstraintForeignKey& )
         {

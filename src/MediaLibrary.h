@@ -396,6 +396,7 @@ private:
     void migrateModel48to49();
     void migrateModel49to50();
     void migrateModel50to51();
+    void migrateModel51to52();
     void backupDatabase( unsigned int previousVersion );
     /**
      * Runs some migration steps that depend on the actual C++ code, and that

@@ -534,35 +534,35 @@ static void ContextFeatures( RadioEngineTests* )
 {
     Tuning t;
     auto f = contextFeatures( 20, 6, 12, RadioContext::Rain, RadioContext::Cold,
-                              RadioContext::WebApp, t );
+                              RadioContext::WebApp, 0, t );
     ASSERT_EQ( 4, f[KindTime] );
     ASSERT_EQ( 2, f[KindWeekend] );
     ASSERT_EQ( 1, f[KindSeason] );
     ASSERT_EQ( RadioContext::Rain, f[KindWeather] );
     ASSERT_EQ( RadioContext::Cold, f[KindWarmth] );
     ASSERT_EQ( RadioContext::WebApp, f[KindDevice] );
-    ASSERT_EQ( 1, contextFeatures( 3, 2, 7, 0, 0, 0, t )[KindTime] );
-    ASSERT_EQ( 2, contextFeatures( 5, 2, 7, 0, 0, 0, t )[KindTime] );
-    ASSERT_EQ( 3, contextFeatures( 12, 2, 7, 0, 0, 0, t )[KindTime] );
-    ASSERT_EQ( 1, contextFeatures( 12, 3, 7, 0, 0, 0, t )[KindWeekend] );
-    ASSERT_EQ( 3, contextFeatures( 12, 3, 7, 0, 0, 0, t )[KindSeason] );
-    ASSERT_EQ( 1, contextFeatures( 12, 3, 1, 0, 0, 0, t )[KindSeason] );
-    ASSERT_EQ( 2, contextFeatures( 12, 3, 3, 0, 0, 0, t )[KindSeason] );
-    ASSERT_EQ( 4, contextFeatures( 12, 3, 11, 0, 0, 0, t )[KindSeason] );
+    ASSERT_EQ( 1, contextFeatures( 3, 2, 7, 0, 0, 0, 0, t )[KindTime] );
+    ASSERT_EQ( 2, contextFeatures( 5, 2, 7, 0, 0, 0, 0, t )[KindTime] );
+    ASSERT_EQ( 3, contextFeatures( 12, 2, 7, 0, 0, 0, 0, t )[KindTime] );
+    ASSERT_EQ( 1, contextFeatures( 12, 3, 7, 0, 0, 0, 0, t )[KindWeekend] );
+    ASSERT_EQ( 3, contextFeatures( 12, 3, 7, 0, 0, 0, 0, t )[KindSeason] );
+    ASSERT_EQ( 1, contextFeatures( 12, 3, 1, 0, 0, 0, 0, t )[KindSeason] );
+    ASSERT_EQ( 2, contextFeatures( 12, 3, 3, 0, 0, 0, 0, t )[KindSeason] );
+    ASSERT_EQ( 4, contextFeatures( 12, 3, 11, 0, 0, 0, 0, t )[KindSeason] );
     /* Unknown stays unknown */
-    f = contextFeatures( 12, 3, 7, 0, 0, 0, t );
+    f = contextFeatures( 12, 3, 7, 0, 0, 0, 0, t );
     ASSERT_EQ( 0, f[KindWeather] );
     ASSERT_EQ( 0, f[KindWarmth] );
     ASSERT_EQ( 0, f[KindDevice] );
     /* Seasons are reversed in the south */
     t.southernHemisphere = true;
-    ASSERT_EQ( 1, contextFeatures( 12, 3, 7, 0, 0, 0, t )[KindSeason] );
-    ASSERT_EQ( 3, contextFeatures( 12, 3, 1, 0, 0, 0, t )[KindSeason] );
+    ASSERT_EQ( 1, contextFeatures( 12, 3, 7, 0, 0, 0, 0, t )[KindSeason] );
+    ASSERT_EQ( 3, contextFeatures( 12, 3, 1, 0, 0, 0, 0, t )[KindSeason] );
     /* Switched off */
     t.contextTimeOfDay = t.contextWeekend = t.contextSeason = false;
     t.contextWeather = t.contextDevice = false;
     f = contextFeatures( 20, 6, 12, RadioContext::Rain, RadioContext::Cold,
-                         RadioContext::WebApp, t );
+                         RadioContext::WebApp, 0, t );
     for ( auto v : f )
         ASSERT_EQ( 0, v );
 }
@@ -688,6 +688,71 @@ static void ContextShiftsTheOdds( RadioEngineTests* T )
     T->ml->setRadioTuning( t );
     flat = drawAt( morning );
     ASSERT_TRUE( flat[a] > 220 && flat[a] < 380 );
+}
+
+/* Two composers whose pieces are enjoyed in opposite moods */
+static void MoodShiftsTheOdds( RadioEngineTests* T )
+{
+    auto soft = T->ml->createComposer( "Satie" );
+    auto loud = T->ml->createComposer( "Stravinsky" );
+    auto a = T->addWork( soft->id(), "Gymnopedie" );
+    auto b = T->addWork( loud->id(), "Rite of Spring" );
+    auto t = T->ml->radioTuning();
+    t.finished = t.midSkip = t.earlySkip = 0.f;
+    t.repeatHours = 0;
+    t.repeatWorks = 0;
+    t.sameComposerFactor = 1.f;
+    T->ml->setRadioTuning( t );
+    RadioContext calm, energetic, none;
+    calm.mood = RadioContext::Calm;
+    energetic.mood = RadioContext::Energetic;
+    for ( auto i = 0; i < 15; ++i )
+    {
+        T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Finished, 1.f, calm );
+        T->ml->recordPlayEvent( T->firstMedia( a ), a, 0, PlayEventAction::Skipped, 0.5f, energetic );
+        T->ml->recordPlayEvent( T->firstMedia( b ), b, 0, PlayEventAction::Skipped, 0.5f, calm );
+        T->ml->recordPlayEvent( T->firstMedia( b ), b, 0, PlayEventAction::Finished, 1.f, energetic );
+    }
+    /* the mood is remembered with the event */
+    auto events = T->ml->playEventsForWork( a, 100 );
+    ASSERT_FALSE( events.empty() );
+    auto nbCalm = 0u;
+    for ( const auto& e : events )
+        nbCalm += e.mood == RadioContext::Calm;
+    ASSERT_EQ( 15u, nbCalm );
+    auto drawIn = [&]( const RadioContext& ctx ) {
+        std::map<int64_t, int> counts;
+        for ( auto i = 0; i < 600; ++i )
+            counts[T->ml->radioNext( 0, 0, 0, ctx ).workId]++;
+        return counts;
+    };
+    auto c = drawIn( calm );
+    ASSERT_TRUE( c[a] > c[b] * 2 );
+    auto en = drawIn( energetic );
+    ASSERT_TRUE( en[b] > en[a] * 2 );
+    /* with no mood declared the radio has nothing to go on, and neither
+     * does it when moods are switched off */
+    auto flat = drawIn( none );
+    ASSERT_TRUE( flat[a] > 220 && flat[a] < 380 );
+    t.contextMood = false;
+    T->ml->setRadioTuning( t );
+    flat = drawIn( calm );
+    ASSERT_TRUE( flat[a] > 220 && flat[a] < 380 );
+    /* the explanation names it */
+    t.contextMood = true;
+    T->ml->setRadioTuning( t );
+    auto why = T->ml->radioExplain( a, T->firstMedia( a ), calm );
+    auto found = false;
+    for ( const auto& f : why.factors )
+    {
+        if ( f.kind == 6 )
+        {
+            found = true;
+            ASSERT_EQ( RadioContext::Calm, f.value );
+            ASSERT_TRUE( f.multiplier > 1.0 );
+        }
+    }
+    ASSERT_TRUE( found );
 }
 
 static void ExplainShowsScoreAndFactors( RadioEngineTests* T )
@@ -828,6 +893,7 @@ int main( int ac, char** av )
     ADD_TEST( ContextModelDistrustsSmallSamples );
     ADD_TEST( ContextIsRecorded );
     ADD_TEST( ContextShiftsTheOdds );
+    ADD_TEST( MoodShiftsTheOdds );
 
     END_TESTS
 }

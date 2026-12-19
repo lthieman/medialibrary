@@ -1715,6 +1715,11 @@ InitializeResult MediaLibrary::updateDatabaseModel( unsigned int previousVersion
                 migrateModel50to51();
                 previousVersion = 51;
             }
+            if ( previousVersion == 51 )
+            {
+                migrateModel51to52();
+                previousVersion = 52;
+            }
             // To be continued in the future!
 
             migrationEpilogue( originalPreviousVersion );
@@ -2626,6 +2631,23 @@ void MediaLibrary::migrateModel50to51()
         sqlite::Tools::executeRequest( dbConn, req );
 
     m_settings.setDbModelVersion( 51 );
+    t->commit();
+}
+
+void MediaLibrary::migrateModel51to52()
+{
+    auto dbConn = getConn();
+    sqlite::Connection::WeakDbContext weakConnCtx{ dbConn };
+    auto t = dbConn->newTransaction();
+
+    std::string reqs[] = {
+        #       include "database/migrations/migration51-52.sql"
+    };
+
+    for ( const auto& req : reqs )
+        sqlite::Tools::executeRequest( dbConn, req );
+
+    m_settings.setDbModelVersion( 52 );
     t->commit();
 }
 

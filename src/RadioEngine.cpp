@@ -100,7 +100,7 @@ size_t chooseIndex( const std::vector<double>& weights, double r )
 /* ---------------------------------------------------------------- context */
 
 Features contextFeatures( int hour, int weekday, int month, uint8_t weather,
-                          uint8_t warmth, uint8_t device, const Tuning& t )
+                          uint8_t warmth, uint8_t device, uint8_t mood, const Tuning& t )
 {
     Features f{};
     if ( t.contextTimeOfDay )
@@ -131,6 +131,8 @@ Features contextFeatures( int hour, int weekday, int month, uint8_t weather,
     }
     if ( t.contextDevice )
         f[KindDevice] = device <= RadioContext::WebApp ? device : 0;
+    if ( t.contextMood )
+        f[KindMood] = mood <= RadioContext::Focus ? mood : 0;
     return f;
 }
 
@@ -571,7 +573,7 @@ static ContextModel loadContextModel( MediaLibraryPtr ml, const Tuning& t )
     sqlite::Statement stmt{ ctx.handle(),
         "SELECT COALESCE(w.composer_id, 0), COALESCE(m.genre_id, 0),"
         " e.local_hour, e.weekday, e.month, e.weather, e.warmth, e.device,"
-        " e.action, e.fraction FROM " + PlayEvent::Table::Name + " e JOIN " +
+        " e.action, e.fraction, e.mood FROM " + PlayEvent::Table::Name + " e JOIN " +
         Media::Table::Name + " m ON m.id_media = e.media_id LEFT JOIN " +
         Work::Table::Name + " w ON w.id_work = m.work_id"
         " WHERE e.action IN (" +
@@ -595,7 +597,8 @@ static ContextModel loadContextModel( MediaLibraryPtr ml, const Tuning& t )
                                     static_cast<int>( row.load<uint32_t>( 4 ) ),
                                     static_cast<uint8_t>( row.load<uint32_t>( 5 ) ),
                                     static_cast<uint8_t>( row.load<uint32_t>( 6 ) ),
-                                    static_cast<uint8_t>( row.load<uint32_t>( 7 ) ), t ),
+                                    static_cast<uint8_t>( row.load<uint32_t>( 7 ) ),
+                                    static_cast<uint8_t>( row.load<uint32_t>( 10 ) ), t ),
                    row.load<int64_t>( 0 ), row.load<int64_t>( 1 ), enjoyed );
     }
     return model;
@@ -613,7 +616,7 @@ static Features currentFeatures( const RadioContext& c, const Tuning& t )
     return contextFeatures( c.hour >= 0 ? c.hour : local.tm_hour,
                             c.weekday >= 0 ? c.weekday : local.tm_wday,
                             c.month >= 0 ? c.month : local.tm_mon + 1,
-                            c.weather, c.warmth, c.device, t );
+                            c.weather, c.warmth, c.device, c.mood, t );
 }
 
 static RadioPick toPick( const Candidate& c, const Recording& r, int64_t stationId )

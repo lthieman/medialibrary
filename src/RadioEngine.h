@@ -56,13 +56,14 @@ enum FeatureKind : size_t
     KindWeather,///< RadioContext::Weather
     KindWarmth, ///< RadioContext::Warmth
     KindDevice, ///< RadioContext::Device
+    KindMood,   ///< RadioContext::Mood
     NbFeatureKinds
 };
 using Features = std::array<uint8_t, NbFeatureKinds>;
 
 /// @param hour 0-23, weekday 0-6 (Sunday is 0), month 1-12
 Features contextFeatures( int hour, int weekday, int month, uint8_t weather,
-                          uint8_t warmth, uint8_t device, const Tuning& t );
+                          uint8_t warmth, uint8_t device, uint8_t mood, const Tuning& t );
 
 /**
  * What the history says about the circumstances. For a composer or a genre,
